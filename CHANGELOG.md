@@ -1,0 +1,633 @@
+# Historia zmian
+
+## 0.9.26 – 2026-12-11
+
+### Wydanie
+- Pierwsze publiczne wydanie na GitHubie: opis wydania `docs/release-0.9.26.md` (PL + EN), workflow nadaje wydaniu nazwę i opis z tego pliku, DMG z sumą `.sha256` (sama nazwa pliku – `shasum -c` działa w Pobranych). Adres repozytorium `SP5XTF/QSOStudio` w README i wiki; README i wiki *Instalacja* z opisem pobrania DMG.
+
+### O programie
+- Menu *QSO Studio → O programie QSO Studio*: autor – **Tomasz SP5XTF**; podziękowania za wsparcie, testy i pomysły w rozwoju aplikacji – **Tomasz SP5BOM**. To samo w README i na stronie głównej wiki.
+
+### Jak mnie słychać
+- Mapa *Satelita*: domyślnie **tylko duże miasta** (stolice i największe miasta świata, duże miasta Polski) w delikatnym kolorze jak w Mapach Apple (#DAE4ED) zamiast gęstych nazw wszystkich miejscowości; przy oddaleniu nachodzące nazwy same się chowają. Przełącznik *Tylko duże miasta* (wyłączony – nazwy MapKit jak dotąd).
+- Panel boczny z marginesami i szerszy (340 pt) – przełącznik okresów z liczbami odbiorców mieści się w całości, treść nie wchodzi na mapę ani poza prawą krawędź.
+- Panel boczny nie „skacze” po zaznaczeniu PSKReporter / RBN: jest przyklejony do góry, a lista odbiorców zajmuje tylko pozostałą wysokość (wcześniej długa lista ściskała cały panel i przesuwała przełączniki).
+
+### Poprawki
+- Icom: tryb **DATA** (USB-D / LSB-D / FM-D) ustawiany komendą CI-V **26** (tryb, DATA i filtr naraz) w IC-7300MK2, IC-7300, IC-705, IC-9700, IC-7610 i IC-905 – IC-7300MK2 po wybraniu DATA-U zostawał w USB. Radio, które nie zna komendy 26 (NG), dostaje jak dotąd 06 + 1A 06; Dziennik CAT podaje teraz, którą komendę radio odrzuciło.
+- Tryb DATA: program nie oznacza już na stałe IC-7300 / IC-7300MK2 / IC-705 / IC-9700 / IC-7610 / IC-905 (i innych Iconów z DATA) jako „radio bez DATA” po jednej nieudanej próbie – przez to FT8, przyciski pasm i nawet wybór DATA-U w oknie głównym wysyłały do radia USB. Stare zapamiętane oznaczenia są skasowane, a ręczny wybór DATA-U / DATA-L w oknie głównym kasuje oznaczenie także w innych radiach.
+- Okna paneli otwierają się bez animacji, a pasek kart pojawia się dopiero, gdy okno jest na ekranie – przy otwieraniu panelu FT8 zostawał czasem pusty, rozmyty prostokąt.
+- Zamknięcie osobnego okna **Karty stacji** albo **Dziennika** (czerwony przycisk) przywraca je do okna głównego – wcześniej karta znikała do czasu restartu. Nowa pozycja menu *Narzędzia → Karta stacji w osobnym oknie*. Przy zamykaniu programu odpięte okna zostają odpięte i wracają po starcie.
+- FT8: uchwyty między kolumnami zmieniają tylko kolumnę po swojej lewej stronie (wcześniej obie listy dekodów skalowały się razem, więc przeciąganie jednego uchwytu zmieniało też drugą kolumnę). Przeciąganie liczy się od widocznej szerokości (bez martwej strefy), gdy brakuje miejsca „Częstotliwość odbioru” ustępuje do 260 pt, a panel nadawania zwęża się do 360 pt.
+- POTA w wąskim oknie: statystyki, filtry i przełączniki przechodzą do kolejnego wiersza (wcześniej treść była ucięta z lewej, a „Wyróżnianie:” łamało się pionowo); poniżej 620 pt okno przewija się w poziomie.
+
+## 0.9.25 – 2026-12-10
+
+### Okna – karty i zapisane układy
+- **Pasek kart** w oknach paneli i narzędzi (FT8, DX Cluster, skop RF, Dziennik, Jak mnie słychać, Pomiar SWR…): okno przeciąga się za kartę na pasek innego okna i robią się karty; kartę można wyciągnąć z powrotem do osobnego okna. Wyłączenie: *Okno → Pasek kart w oknach paneli*.
+- *Okno → Zgrupuj wszystkie okna w karty* (⌥⌘G) i *Rozdziel wszystkie karty*; to samo w menu kart (ikona ⧉) w nagłówku okna.
+- **Układy okien** (*Okno → Układy okien*): *Zapisz bieżący układ…* pamięta, które panele są w osobnych oknach, które okna są otwarte, ich położenie i wielkość (także na drugim monitorze), grupy kart z kolejnością i wybraną kartą oraz okno główne (położenie, panel na dole i jego wysokość, karta stacji). Przełączanie z menu albo ⌥⌘1…⌥⌘9 – okna spoza układu się zamykają, brakujące otwierają. Można zastąpić układ bieżącym albo go usunąć.
+- *Przy starcie przywracaj ostatni układ* – program zapamiętuje układ przy zamknięciu i odtwarza go po uruchomieniu (z kartami).
+
+### DX Cluster i POTA
+- DX Cluster: **strzałki ↑↓** na liście spotów od razu stroją radio (jak w POTA); kliknięcie myszą – jak dotąd znak do dziennika, dwuklik – strojenie.
+- DX Cluster w wąskim oknie: pasek połączenia, kafelki pasm i filtry przechodzą do kolejnego wiersza zamiast być ucięte po prawej.
+- Dodatkowe węzły (Konfiguracja → DX Cluster i okienko w panelu): pola z podpowiedzią w środku (adres, port, znak, hasło) zamiast etykiet łamanych w formularzu („Por t”), przycisk *Połącz / Rozłącz* i pole *Łącz automatycznie*; bez podwójnego nagłówka.
+- POTA: **kafelki pasm** jak w DX Cluster – kilka pasm naraz (np. 20–6 m), przy paśmie liczba spotów.
+
+### Skop RF
+- Widok 3D: przy przestrajaniu (tryb CENTER) historia przesuwa się razem z waterfallem – sygnały biegną prosto w głąb, a odsłonięty brzeg jest pusty (wcześniej po lewej zostawały płaskie „schodki” i czarne ząbki ze starych linii). Wyczyszczenie waterfalla czyści też widok 3D.
+- Widok 2D: **linię między widmem a waterfallem można przeciągać** (kursor ↕), dwuklik – domyślne 30%. Zakres jak suwak w Konfiguracji → Ekran (teraz 10–75%).
+
+### Jak mnie słychać
+- Osobne przełączniki **PSKReporter** i **RBN** (z liczbą odbiorców) – mapa i lista pokazują wybrane źródła; na liście znacznik P / R.
+- Napisy „Mapa” i „Kolor” nad przełącznikami (w wąskim panelu „Mapa” łamała się pionowo).
+
+### Audio
+- Na pasku narzędzi **wyjście odsłuchu** (głośniki / słuchawki) zamiast wejścia z radia – przełączane bez zatrzymywania odsłuchu, obok głośności. Wejście i wyjście radia (przypisane do radia) – w tym samym menu, niżej.
+
+### Poprawki
+- Dziennik w osobnym oknie: w wąskim oknie treść przewija się w poziomie (wcześniej była wyśrodkowana i ucięta z lewej strony).
+
+## 0.9.24 – 2026-12-10
+
+### Radio
+- **PTT linią DTR albo RTS** (Ustawienia radia → PTT): dla interfejsów bez PTT przez CAT (Digirig, SignaLink z portem
+  COM, kable z kluczowaniem PTT) i radiów bez PTT w CAT (IC-706, IC-718…). Port linii: osobny port interfejsu albo
+  port CAT radia (wbudowane sterowniki - np. Icom z „USB SEND” = DTR). Działa wszędzie tam, gdzie PTT CAT: FT8/FT4,
+  RTTY, SSTV, nadawanie głosu z Maca, limit czasu nadawania. Port linii trzymany otwarty, linie zerowane po otwarciu.
+
+### Zawody
+- TTC: w nagłówku zawodów bieżący etap i czas do jego końca (np. „Etap II · 06:12”), poza rundą – informacja
+  o terminie.
+
+### Satelity
+- Lista satelitów i przelotów: **klik** – podgląd na mapie, **dwuklik** – od razu śledzenie radiem (albo przestawienie
+  śledzenia na tego satelitę). Śledzony satelita ma na liście mocne niebieskie tło, podglądany – jasne.
+
+### Skop RF
+- W widoku 3D suwak **perspektywy** na pasku skopu (w lewo - bez pochylenia, linie równoległe).
+- Przełącznik **2D / 3D** na pasku skopu (obok Kroku) – wcześniej tylko w Konfiguracji.
+- Kursor łapki nad tabliczkami spotów ustawiany przy każdym ruchu myszy (widok skopu przestawiał go na strzałkę).
+- Waterfall bez wysokich prostokątnych bloków przy wolnym CI-V: między ramkami przejście od poprzedniej do najnowszej
+  (bez uśredniania w czasie).
+
+### Przemienniki
+- **Dwuklik** w przemiennik na liście od razu ustawia go w radiu (jak *Ustaw do pracy*: duplex i ton FM-TSQ;
+  emisja cyfrowa - nasłuch na wyjściu). Prawy klik - menu Słuchaj / Ustaw do pracy / Ulubione.
+
+### CW
+- **Podsłuch w Macu** (sidetone): ton własnego kluczowania w głośnikach / słuchawkach Maca - przy linii DTR/RTS
+  i przy kluczu radia przez CAT (radio przez USB w czasie nadawania nie podaje dźwięku); wysokość tonu i głośność
+  obok prędkości.
+- *Sprawdź radio* przy kluczu radia (CAT): zielony ✓ „Klucz radia - CI-V 17 przez port CAT”; przy BK-IN opis
+  „nie do odczytu przez CAT - włącz w radiu” zamiast samego „ustaw w radiu” (ⓘ to nie błąd).
+- Model językowy dekodera (AI) domyślnie wyłączony - w testach na żywo częściej psuł odczyt niż pomagał.
+
+### Audio
+- Zmiana urządzeń (z radia, głośniki / słuchawki, do radia) **bez zatrzymywania odsłuchu** - tory dźwięku startują
+  od nowa same. W menu audio na pasku narzędzi nowa sekcja **Odsłuch (głośniki / słuchawki)**.
+
+### Jak mnie słychać
+- **RBN na żywo** (reversebeacon.net, skimmery CW / RTTY) obok PSKReporter: spoty z Twoim znakiem z
+  telnet.reversebeacon.net, na mapie i liście (położenie skimmera - środek kraju).
+
+### Poprawki
+- Odpięte okno Dziennika w węższym oknie: zawartość była szersza niż okno (wszystkie polecenia w jednym rzędzie)
+  i ucinała się z obu stron. Polecenia okna (Dodaj QSO, Statystyki, Mapa, Dyplomy, QSL, Usługi, Plik) są w osobnym
+  rzędzie, a rzędy ustawień i poleceń przewijają się w poziomie zamiast rozpychać okno; tabela ma szerokość okna.
+- DX Cluster w węższym (odpiętym) oknie: przyciski pasm i przełączniki nie są ściskane do liter w pionie -
+  lista ma najmniejszą szerokość, a gdy okno jest za wąskie, pojawia się suwak poziomy. Przycisk dodatkowych węzłów
+  krótszy (ikona i liczba połączonych).
+- **Satelity i przemienniki w radiu KF.** Śledzenie satelity wysyłało częstotliwości 2 m / 70 cm także do radia,
+  które ich nie ma (FT-710 dostał 436,795 / 145,850 MHz i ustawił przypadkowo 3,577 / 6,999 MHz w FM ze splitem).
+  Teraz program sprawdza zakres radia (Najwyższe pasmo w profilu radia): śledzenie się nie włącza, a w panelu
+  i Dzienniku CAT jest komunikat, np. „FT-710 nie odbiera 436,795 MHz”. To samo przy ustawianiu przemiennika.
+- **Satelity: właściwe radio.** Śledzenie szło zawsze do aktywnego radia - po przełączeniu na FT-710 zamiast
+  IC-706 przestrajał się FT-710. Nowe pole **Radio** w panelu satelitów (przy kilku radiach): wybrane radio staje się
+  aktywnym przy włączaniu śledzenia; *Aktywne* – obecne radio, a gdy nie ma pasma satelity, pierwsze, które je ma
+  (jak przy strojeniu w trybie kilku radiostacji). Zmiana aktywnego radia w trakcie śledzenia je wyłącza –
+  do innego radia nic nie jest wysyłane.
+- **Przemienniki: właściwe radio.** *Ustaw do pracy* / *Słuchaj* / dwuklik szły do aktywnego radia (FT-710 zamiast
+  IC-706). Teraz - jak przy strojeniu w trybie kilku radiostacji - przemiennik trafia do radia z tym pasmem
+  (lista pasm w profilu, potem zakres radia); gdy trzeba je najpierw połączyć, ustawienie czeka na połączenie.
+- **Zawieszenie programu przy skopie FT-710 (FT4222).** Każda ramka skopu (ok. 28/s) była osobnym zadaniem
+  dla głównego wątku; gdy ten był chwilę zajęty (np. okno FT8), kolejka rosła bez końca - po dwóch godzinach
+  24 GB pamięci (szczyt 77 GB) i program nie odpowiadał. Teraz na główny wątek czeka najwyżej jedno zadanie
+  z dwiema najnowszymi ramkami, starsze są odrzucane. Do tego wiersz waterfalla liczony bez odczytu ustawień
+  dla każdego piksela (mniej pracy na każdą ramkę).
+- CW, *Sprawdź radio* dla radia innego niż FT-710: sprawdza port klucza (wybrany, inny niż CAT, podłączony);
+  dla Icomów z dwoma portami USB (IC-7300MK2, IC-705, IC-9700, IC-905) podpowiedź „USB Keying (CW) = USB (B) DTR”
+  - port B to drugi port radia. Domyślny port klucza zgadywany też dla Icoma (cu.usbmodem…1 → …3).
+- CW i RTTY: w węższym oknie dekoder nie jest już ściskany do wąskiej kolumny (napis „DEKODER” i „WPM” w pionie,
+  skrócone przyciski) - ma stałą najmniejszą szerokość, a gdy okno jest za wąskie, pojawia się suwak poziomy.
+
+## 0.9.23 – 2026-12-09
+
+### Zawody – cotygodniowe mini-zawody CW
+- **CWops Test (CWT)**, **K1USN Slow Speed Test (SST)**, **ICWC Medium Speed Test (MST)** i
+  **Tuesday's Telegraphy Contest (TTC, SPCWC)** w *Nowe zawody… → Cotygodniowe mini-zawody CW*.
+- CWT / SST / MST: pole **Imię** i wymiana bez RST; moja wymiana z imieniem (domyślnie z Profilu stacji);
+  MST – imię + numer kolejny. Cabrillo bez RST (CWOPS-CWT, K1USN-SST, ICWC-MST).
+- **Historia znaków**: imię i wymiana z poprzednich tygodni wpisują się same po wpisaniu znaku.
+- Punktacja: 1 pkt za QSO (raz na pasmo); mnożnik CWT / MST / TTC – różne znaki, SST – stany, prowincje i kraje.
+- TTC: dubel liczony na pasmo w każdym 15-minutowym etapie (do 8 QSO z jedną stacją), pasma 80 i 40 m,
+  numer ciągły przez rundę, Cabrillo `TTC-SPCWC`.
+
+### DX Cluster
+- **Do 3 dodatkowych węzłów** naraz (np. RBN CW, RBN FT8, drugi DXSpider) – każdy z własnym adresem, znakiem,
+  hasłem i łączeniem po starcie. Spoty trafiają do jednej listy bez dubli (ten sam znak ±1 kHz w 10 minut);
+  komendy i konsola – główny węzeł.
+
+### Satelity
+- Po wybraniu innego satelity mapa (Mapa świata i Globus) przesuwa się na niego, przybliżenie zostaje.
+- Śledzenie radiem: kliknięcie innego satelity na liście w trakcie śledzenia nie rusza już radia. Wcześniej radio
+  od razu przestrajało się na nowego satelitę (tryb satelitarny, tryby, a przy satelicie bez częstotliwości
+  odbioru - wyłączenie trybu satelitarnego), co w IC-9700 przełączało, skąd słychać dźwięk (głośnik radia /
+  odsłuch w Macu). Radio zostaje na śledzonym satelicie.
+- **IC-9700: odsłuch satelity w Macu.** IC-9700 przez USB daje dźwięk stereo – lewy kanał MAIN, prawy SUB.
+  Program brał zawsze lewy (MAIN), a w trybie satelitarnym odbiór jest na SUB, więc w Macu było słychać pasmo
+  nadawania (przy satelitach FM - szum otwartej blokady na częstotliwości uplinku), a satelitę tylko w głośniku
+  radia. Nowe ustawienie **Kanał z radia** (Audio): *Auto* – SUB podczas śledzenia satelity w trybie
+  satelitarnym, poza tym MAIN; do wyboru też lewy, prawy i oba. Wybrany kanał trafia do odsłuchu, widma i dekoderów.
+
+### Skop RF
+- Nowa paleta **Yaesu** i przycisk **Styl Yaesu** (EKRAN): spokojne, prawie czarne tło szumu, sygnały jasnoniebieskie
+  → biel → żółć, jasnoniebieska linia widma z wypełnieniem - jak w FT-710 i FTDX10.
+- Tabliczki spotów nad widmem: klikalna cała tabliczka (wcześniej tylko litery - kliknięcie obok stroiło na widmo),
+  nad tabliczką kursor łapki (ustawiany przy każdym ruchu myszy - widok skopu przestawiał go na strzałkę)
+  i podświetlenie; kliknięcie tabliczki ma pierwszeństwo przed strojeniem skopu.
+- Waterfall ostry jak w radiu: wiersze z surowych ramek, bez uśredniania w czasie (między ramkami tylko przejście
+  od poprzedniej do najnowszej - przy wolnym CI-V bez wysokich prostokątnych bloków); punkty radia bez interpolacji
+  (IC-7300: 475 punktów na 850 kolumn rozmywało sąsiednie sygnały). Suwak **Wygładzanie** działa już tylko
+  na linię widma.
+
+### Poprawki
+- Okno główne: przy zmniejszaniu okna dziennik nie znika (wcześniej z otwartym panelem dolnym chował się
+  zupełnie). Zostaje co najmniej ok. 200 pt dziennika, a gdy okno jest za niskie - suwak z prawej strony okna.
+- FT8 / FT4: crash dekodera (EXC_BAD_ACCESS w ftxw_decode) przy sygnale zaczętym przed początkiem cyklu
+  (DT poniżej ok. −0,6 s) – przy odejmowaniu zdekodowanych sygnałów odczyt wychodził przed spektrogram.
+
+## 0.9.22 – 2026-12-08
+
+### Przemienniki
+- Nowy panel **Przemienniki** (Narzędzia): baza z **przemienniki.net** (Polska, eksport RXF za zgodą SQ5LWN)
+  i **HearHam** (cały świat, darmowe API), odświeżana co tydzień i trzymana na dysku (działa bez internetu).
+- **Import plików**: CHIRP CSV (np. eksport z RepeaterBook, przemienniki.net), KML i GPX z map.
+- Lista z filtrami (pasmo, emisja, promień 25–500 km od lokatora, tylko działające, ulubione, wyszukiwanie po znaku,
+  QTH, częstotliwości), sortowana wg odległości; **mapa** z grupowaniem punktów (2 m – niebieskie, 70 cm – pomarańczowe).
+- Szczegóły: wyjście / wejście, przesunięcie, CTCSS, emisja, lokator, odległość i azymut, stan, opis.
+- **Strojenie przez CAT**: *Słuchaj* (wyjście, FM, simpleks) i *Ustaw do pracy* – jak ustawienie przemiennika
+  w radiu: **duplex DUP− / DUP+** z przesunięciem i ton z blokadą szumów **FM-TSQ** (Icom 0F 11/12, 0D, 1B 00/01,
+  16 43; Yaesu OS, CN, CT01; Kenwood OS, OF, CN, CT; FT-817 09, F9, 0A 2A; Hamlib / rigctld – R, O, ctcss_sql,
+  TSQL). Przemiennik międzypasmowy – split VFO A/B. *Koniec* – simpleks bez tonu.
+- Radio odrzucające częstotliwość tonu (np. IC-706MKIIG – CI-V bez tej komendy): czytelny komunikat w Dzienniku CAT,
+  duplex i TSQL włączone, ton ustawia się w radiu.
+- Dziennik: *Łączności przez ten przemiennik* – PROP_MODE=RPT i „via ZNAK” w uwagach.
+- IC-9700: split VFO A/B w jednym paśmie (bez komendy 25, która w tym radiu dotyczy drugiego pasma).
+
+### FT8 / FT4
+- Szare dekody (stacja już w dzienniku) tylko przy łączności na tym paśmie **i w tej samej emisji** – FT8 osobno
+  od FT4; podpowiedź „Już w dzienniku na tym paśmie w FT8/FT4”.
+
+### Poprawki
+- Satelity, Icom bez komendy 25 (IC-706MKIIG i starsze): tryby odbioru i nadawania trafiają na właściwe VFO.
+  Pierwsza aktualizacja Dopplera usuwała z kolejki przełączenia VFO z przygotowania, więc oba tryby lądowały na
+  jednym VFO (np. VFO A w LSB albo zostawało FM z poprzedniego satelity).
+- Satelity, IC-706MKIIG: radio nie zostaje już na VFO B z częstotliwością odbioru. Gdy poprzednia aktualizacja
+  jest jeszcze w kolejce, następna jest pomijana (zamiast wycinać jej komendy w połowie przełączania VFO);
+  po wyłączeniu śledzenia radio wraca na VFO A.
+- Satelity przez rigctld / CAT2RIG (np. IC-706MKIIG): bez narastającej kolejki komend – gdy serwer nie odpowiedział
+  na poprzednie, aktualizacja Dopplera jest pomijana (wcześniej kolejka rosła, CAT2RIG zgłaszał RPRT -5 i radio
+  przestrajało się jeszcze długo po wyłączeniu śledzenia); w trakcie śledzenia odpytywane są tylko częstotliwość
+  i PTT (bez S-metra i trybu); po przerwanym przełączaniu VFO następna aktualizacja zaczyna od VFO A.
+- Satelity, Globus: zasięg rysowany jako prawdziwe koło na kuli (punkty na kole wielkim). Wcześniej MKCircle
+  (koło w rzucie Mercatora) przy dużym promieniu i dalekiej północy był przesunięty na południe i za duży.
+- rigctld / CAT2RIG: moc (`l RFPOWER`) i tuner (`u TUNER`) nie są już odpytywane, gdy radio ich nie podaje
+  (RPRT -11) – mniej ruchu na wolnym łączu.
+- Audio: wybór urządzeń w menu na pasku narzędzi zapisuje się na stałe (dla radia i w ustawieniach Audio)
+  i wraca po uruchomieniu programu – wcześniej po restarcie wracały stare ustawienia z zakładki Audio.
+- Karta stacji: mapa z obiema stacjami z marginesem – pinezki nie są już przy krawędziach.
+
+## 0.9.21 – 2026-12-08
+
+### Osobne logi (Generic logbooks)
+- Nowa pozycja **Osobne logi…** w menu Dziennik: oddzielne pliki łączności (np. wtorkowe RGR, aktywacja, próby) –
+  **bez wysyłki** do QRZ, LoTW, eQSL, Club Log i innych serwisów, z **eksportem ADIF** (cały log albo zaznaczone).
+- Przełącznik *Zapisuj tu łączności z okna głównego*: formularz (z danymi z QRZ / HamQTH, do poprawienia na żywo),
+  FT8, CW, zawody i WSJT-X zapisują do tego logu zamiast do dziennika; w oknie głównym widać pomarańczowy pasek
+  z nazwą logu i przyciskiem *Wróć do dziennika*.
+- *Dopisz do uwag każdej łączności* (np. „Sesja nr 12”) – dopisywane przy zapisie, także do już zapisanych.
+- Edycja łączności (dwuklik), usuwanie, wiele logów naraz; usunięty log trafia do Kosza.
+
+### Okno główne
+- **Dziennik i karta stacji (QRZ + mapa) w osobnych oknach**: przycisk w rogu dziennika / karty (albo *Dziennik
+  w osobnym oknie* na pasku narzędzi) – w oknie głównym zostaje radio i formularz, resztę ustawiasz, gdzie chcesz
+  (np. drugi monitor). *Do okna głównego* w oknie dziennika / karty przywraca je; odpięte okna otwierają się
+  z programem. Zaznaczona łączność w odpiętym dzienniku pokazuje się w karcie stacji.
+
+### FT8 / FT4
+- Przycisk **Tune** (jak w WSJT-X): ciągły ton na częstotliwości nadawania z poziomem TX – strojenie tunera / anteny
+  i ustawienie ALC; wyłącza się ponownym kliknięciem, po 2 minutach, przy nadawaniu komunikatu albo cofnięciu
+  „Odblokuj TX”.
+
+### Poprawki
+- Stabilność: usuwanie kreski pod paskiem tytułu raz na okno, bez trzymania zamkniętych widoków (po awarii
+  w AppKit przy sprzątaniu widoku w tle).
+- FT8 / FT4: włączenie nadawania w trakcie „swojego” cyklu nadaje od razu, jak w WSJT-X (FT8 – do 7 s po
+  początku cyklu, FT4 – do 2,5 s), z obciętym początkiem i łagodnym wejściem; wcześniej po 2 s czekało na następny
+  cykl. Status pokazuje, o ile start był spóźniony.
+- FT8 / FT4: wodospad w trakcie własnego nadawania – poziom szumu zamrożony; wcześniej śledził spadek szumu
+  w czasie TX i własny sygnał rozlewał się na boki („tornado”). Sam sygnał TX jest poprawny (GFSK jak w WSJT-X,
+  szerokość ok. 50 Hz przy −20 dB).
+- Satelity, IC-9700 / IC-910H / IC-9100: *half-duplex (split)* działa przez tryb satelitarny – MAIN nadaje,
+  SUB odbiera, tryb nadawania (np. LSB w transponderze odwracającym) ustawiany na MAIN. Wcześniej zwykły split
+  ustawiał nadawanie na niewłaściwym paśmie i zostawiał tam FM.
+
+## 0.9.20 – 2026-12-07
+
+### Satelity
+- Mapa satelity: **Mapa świata** (domyślna) – cała Ziemia naraz jak w klasycznych programach do śledzenia (podkład
+  satelitarny powtarzany w poziomie, noc ze zmierzchem, Słońce, ślad przez południk 180° bez przerw), przybliżanie
+  przyciskami + / − / ⟲, kółkiem i szczypaniem, przesuwanie myszą; albo **Globus** (MapKit) – oddalanie przyciskiem −
+  i kółkiem nie jest już cofane.
+- Radia bez komendy VFO nadawczego (IC-706MKIIG i starsze Icomy, FT-817/857/897, rigctld bez splitu): VFO nie
+  przełącza się już co sekundę – odbiór poprawiany co 10 Hz bez przełączania, nadawanie dopiero po zmianie o *krok
+  nadawania* (domyślnie 250 Hz); odczyt VFO B w chwili przełączenia nie jest brany za strojenie gałką.
+
+### Alerty
+- **Przelot satelity**: alert (dźwięk, powiadomienie macOS, lista) przed początkiem przelotu ulubionego satelity –
+  do wyboru 2–30 min wcześniej i najwyższa elewacja od 10° do 60° (domyślnie 5 min, od 20°). Treść: za ile minut,
+  godzina, najwyższa elewacja, kierunek, czas trwania, częstotliwość odbioru i tryb; kliknięcie otwiera panel
+  Satelity z tym satelitą. Jeden alert na przelot; źródło *Satelity* w ustawieniach alertów.
+
+### Poprawki
+- Pasek boczny: przy przewijaniu nie pojawia się już pozioma kreska pod paskiem tytułu okna.
+
+## 0.9.19 – 2026-12-07
+
+### Satelity – etap 2: śledzenie radiem
+- **Poprawka Dopplera przez CAT** (pole *Radio* w panelu Satelity): co sekundę odbiór i nadawanie wybranego nadajnika
+  z poprawką. Układy: tylko odbiór, **half-duplex** (split VFO A/B, także między pasmami – np. IC-706MKIIG, FT-817),
+  **full duplex** (tryb satelitarny MAIN/SUB – IC-9700, IC-910H) i **dwa radia** (drugie połączone w tle nadaje).
+- FM: przestrajanie co wybrany krok (500 Hz – 5 kHz), **CTCSS** nadawania (podpowiedź: SO-50, AO-91 – 67 Hz,
+  PO-101 – 141,3 Hz; zapamiętywany dla satelity).
+- Transpondery liniowe: poprawka co 10 Hz, strojenie gałką odbioru przesuwa nadawanie (odwracający – w przeciwną
+  stronę), przycisk *Środek transpondera*; tryby USB/LSB wg transpondera.
+- Obsługa: Icom CI-V (0F, 25, 16 5A, 1B/16 42), Yaesu (FB, ST, CN/CT), FT-817/857/897 (CAT binarny), Kenwood (FB,
+  FR/FT, TN/TO), Hamlib wbudowany i rigctld.
+- Dziennik przy śledzeniu zapisuje częstotliwości nominalne po strojeniu gałką.
+- rigctld / CAT2RIG bez komend splitu (S, I, X) i tonu (C, U TONE): po pierwszej odmowie (RPRT -11) nadawanie na
+  VFO B przez przełączanie VFO (V VFOB, F, V VFOA), bez ponawiania odrzuconych komend; SPLIT i ton włącza się w radiu.
+- Mapa satelity: przyciski przybliżania + / − / widok startowy, przełącznik Globus / Płaska.
+
+### Dziennik
+- **Eksport ADIF tylko zaznaczonych łączności**: przycisk *Eksportuj…* obok *Edytuj… / Usuń…*, pozycja
+  *Eksportuj do ADIF…* w menu pod prawym przyciskiem, a w menu *Plik i kopie* – cały dziennik, zaznaczone albo
+  widoczne wg filtra. Nazwa pliku z datą i liczbą QSO (jedna łączność – znak stacji).
+
+### Poprawki
+- Mapa łączności (kula): przesuwanie góra-dół nie przybliża już samo – przybliżenie tylko kółkiem, szczypaniem,
+  dwuklikiem i przyciskami.
+
+## 0.9.17 – 2026-12-07
+
+### Poprawki
+- Skop RF FT-710: wodospad i linia widma znów się wyświetlają. Widok skopu zostawał podpięty do modelu Icom
+  (tworzonego jako pierwszy) i po przełączeniu na FT-710 był czarny, mimo że ramki przychodziły (ok. 28 kl./s).
+  Teraz przy zmianie źródła obraz przełącza się na dane aktywnego radia.
+
+## 0.9.16 – 2026-12-07
+
+### Poprawki
+- Naprawiony błąd kompilacji w oknie głównym (wybór kierunków przewijania, `Axis.Set`).
+- Wyszukiwanie przelotów satelitów kończy pracę na głównym wątku bez ostrzeżenia Swift 6 o przechwyconym `self`.
+
+## 0.9.15 – 2026-12-07
+
+### Dodane
+- **Satelity** (Narzędzia → Satelity) – śledzenie satelitów amatorskich, etap 1:
+  - orbity z CelesTrak (grupa „amateur”, odświeżane raz na dobę, zapisane na dysku), nadajniki, przemienniki
+    i transpondery z SatNOGS DB;
+  - własny propagator SGP4 (orbity niskie, sprawdzony na wzorcowym teście Vallado);
+  - lista przelotów ulubionych satelitów nad lokatorem stacji (najbliższa doba, filtr elewacji, odliczanie),
+    lista wszystkich satelitów z wyszukiwaniem i gwiazdką ulubionych;
+  - mapa: ślad satelity, koło zasięgu, położenie na żywo, Twoja stacja, noc;
+  - wykres biegunowy bieżącego / następnego przelotu, azymut, elewacja, odległość, prędkość radialna;
+  - częstotliwości odbioru i nadawania z poprawką na efekt Dopplera (do ustawienia ręcznie - sterowanie
+    radiem przez CAT w kolejnym etapie);
+  - dziennik: łączności z formularza jako satelitarne – PROP_MODE=SAT, SAT_NAME, SAT_MODE, FREQ (nadawanie)
+    i FREQ_RX / BAND_RX (odbiór), jak wymaga LoTW.
+
+## 0.9.14 – 2026-12-07
+
+### Poprawione
+- **Zawijanie w oknie głównym** (jak pasek FT8): w węższym oknie elementy schodzą do kolejnych rzędów zamiast
+  wychodzić poza okno – pasek radia (sterowanie, częstotliwość i S-metr w jednym rzędzie, gdy jest miejsce,
+  a w węższym oknie pod sobą), przyciski pasm (koniec przewijania w bok), pola formularza nowej łączności
+  (emisja / znak / raporty, imię / QTH / lokator, czas i przyciski). Najmniejsza szerokość środka okna 720 pt.
+
+## 0.9.13 – 2026-12-07
+
+### Dodane
+- **Wskaźnik ALC w panelu FT8** (obok suwaka *Poziom TX*): wysterowanie radia odczytywane przez CAT podczas
+  nadawania – Yaesu (RM4), Icom (15 13), Hamlib („l ALC”), Kenwood (RM3); kolor zielony / żółty / czerwony,
+  po nadawaniu zostaje ostatnia wartość. Przydatne zwłaszcza przy pracy zdalnej.
+
+### Poprawione
+- **Układ okna w niższym oknie** (np. 3/4 ekranu Full HD z panelem FT8): dziennik może zniknąć zupełnie, gdy
+  otwarty panel potrzebuje miejsca (wraca, gdy jest miejsce), panel ma mniejszą najmniejszą wysokość, a suwak
+  przewijania pojawia się tylko w kierunku, w którym brakuje miejsca (wcześniej brak wysokości włączał też suwak
+  poziomy). Najmniejsza szerokość środka okna 1010 pt zamiast 1180.
+
+## 0.9.12 – 2026-12-07
+
+### Zmienione
+- **Skop FT-710 jak w FT710Control**: osobny model obrazu dla FT-710 z ustawieniami i działaniem z FT710Control
+  (wiersz waterfalla na każdą ramkę z FT4222, 320 wierszy, uśrednianie 0,6, gamma 1, prędkość *Waterfall*
+  jak w FT710Control). Skop Icom zostaje przy odświeżaniu z częstotliwością ekranu. Ustawienia wyglądu (Tło,
+  Kontrast, Gamma, Wygładzanie) zapamiętywane osobno dla FT-710 i dla Icom.
+- **Sterowniki FTDI wbudowane w aplikację** (jak w FT710Control): `build_app.sh` dołącza D2XX i LibFT4222
+  z Maca, na którym budujesz, z pełną licencją FTDI obok bibliotek i w obrazie .dmg – użytkownik nic nie instaluje.
+  Dodatkowe zezwolenie do GPL-3 dla bibliotek FTDI (THIRD_PARTY_NOTICES). Dziennik skopu pokazuje, z której
+  biblioteki korzysta.
+- Waterfall (także widmo audio) znów z surowej linii widma, jak w FT710Control.
+
+## 0.9.11 – 2026-12-07
+
+### Poprawione
+- **Skop RF – prędkość waterfalla** liczona jako czas przejścia przez całą wysokość obrazu: szybko 2,5 s,
+  średnio 5 s, wolno 10 s, bardzo wolno 20 s – w każdym rozmiarze okna przesuw jest równy (przy „średnio” mniej
+  więcej piksel na klatkę ekranu), a nie co kilka klatek o piksel.
+- **Skop RF – pasek ustawień**: listy *Waterfall*, *Krok* i *Radio* zwijały się do samej strzałki mimo wolnego
+  miejsca; mają teraz stałą szerokość i osobną etykietę.
+
+## 0.9.10 – 2026-12-07
+
+### Poprawione
+- **Skop RF płynny jak w radiu / SDR**: obraz odświeżany z częstotliwością ekranu (CVDisplayLink), a nie
+  w rytmie ramek z radia - linia widma przechodzi płynnie między ramkami (szczyty nie „klatkują”), waterfall
+  przesuwa się równo. Prędkość ustawia tylko **Waterfall** (szybko / średnio / wolno / bardzo wolno), jak w radiu;
+  „szybko” jest kilka razy szybsze niż dotąd. Menu *Przesuw* usunięte. Wygładzanie domyślnie mniejsze.
+- Peak hold opada w stałym tempie (ok. 6 s) niezależnie od liczby odświeżeń linii.
+
+## 0.9.9 – 2026-12-07
+
+### Dodane
+- **CAT Share** (Konfiguracja → CAT Share) – jak w FT710Control: serwer zgodny z Hamlib rigctld na 127.0.0.1:4532.
+  WSJT-X, JTDX, programy do logów i inne sterują **aktywnym radiem** QSO Studio (dowolny model, także przy kilku
+  radiach naraz): częstotliwość, tryb, PTT (tylko z włączonym „Pozwól na PTT”; rozłączenie programu zawsze
+  wysyła TX0), SWR i S-metr. Tylko połączenia z tego Maca.
+
+## 0.9.8 – 2026-12-06
+
+### Poprawione
+- Błąd kompilacji w 0.9.7 (`SpectrumModel.swift`: sklejone deklaracje, nazwa zmiennej taka jak metody).
+
+## 0.9.7 – 2026-12-06
+
+### Poprawione
+- **Skop RF – płynność**: ramki z radia wypuszczane na ekran w równych odstępach (CI-V i USB przysyłają je
+  nierówno, w paczkach); każda ramka może dawać kilka wierszy waterfalla z płynnym przejściem (*Przesuw* ×1–×5,
+  domyślnie ×3) i dłuższa historia (600 wierszy); linia z IC-7300 (475 punktów) interpolowana zamiast schodków;
+  waterfall lekko uśredniany w czasie - mniej „ziarna”.
+- **Skop RF – Tło i Kontrast działają na cały obraz**: historia waterfalla trzymana w dB i przemalowywana po każdej
+  zmianie (wcześniej zmieniały się tylko nowe wiersze i powstawał jasny pas); węższy zakres suwaka *Tło*.
+- Nowe suwaki: **Gamma** (krzywa jasności: słabe sygnały vs. szum) i **Wygładzanie** (uśrednianie w czasie, jak
+  „smoothing” w SDR). Ustawienia skopu są zapamiętywane.
+
+## 0.9.6 – 2026-12-06
+
+### Zmienione
+- Wycofana integracja Winlink (Maclink) i serwera CAT z paczki testowej 0.9.5 – kod jak w 0.9.5 ze skopem RF,
+  Maclink zostaje osobnym programem.
+
+## 0.9.5 – 2026-12-05
+
+### Dodane
+- **Skop RF radia (wodospad) wraca** – nowy panel *Narzędzia → Skop RF (wodospad radia)*, na dole okna albo
+  w osobnym oknie. Dwa źródła, wybierane samoczynnie według aktywnego radia:
+  - **FT-710** – jak w FT710Control, przez wbudowany układ USB FT4222 (potrzebna biblioteka FTDI LibFT4222
+    w /usr/local/lib – QSO Studio jej nie zawiera; w radiu SCU-LAN10 = ON);
+  - **Icom IC-7300 i IC-7300MK2** (także IC-705, IC-9700, IC-7610, IC-905) – dane widma przez CI-V
+    (komenda 27) na tym samym porcie co CAT; profil z protokołem „Icom CI-V”, najlepiej 115200 Bd.
+  Kliknięcie stroi radio, kółko stroi krokiem, przeciąganie przesuwa; spoty DX Cluster i POTA nad widmem,
+  plan pasma pod wodospadem, filtr odsłuchu na skopie. Radio wysyła widmo tylko wtedy, gdy panel jest otwarty.
+- **Konfiguracja → Widmo i wodospad** znów w menu: włączenie i źródło skopu RF, paleta, tryb 2D/3D, prędkość,
+  linia widma, spoty na skopie.
+
+### Poprawione
+- **Skop RF – strojenie bez skoków**: przy zmianie częstotliwości w trybie CENTER wodospad przesuwa się razem
+  z widmem (jak na ekranie radia), zamiast przeskakiwać; czerwona linia VFO bierze środek z ramki skopu, więc nie
+  „pływa”, gdy odczyt CAT spóźnia się za widmem; kolejne ząbki kółka i przeciąganie liczą się od ostatniego celu,
+  a nie od opóźnionego odczytu z radia (strojenie się nie cofa). Linia widma mniej uśredniona.
+- **Skop Icom – mniejsze opóźnienie**: wybór prędkości skopu w radiu (szybko / średnio / wolno, domyślnie średnio) –
+  mniej danych widma na łączu CI-V, więc radio szybciej odpowiada; przy szybkim strojeniu komenda przełączenia na VFO
+  (07) nie idzie już przed każdą częstotliwością; odczyt częstotliwości wysłany przed strojeniem nie cofa wyświetlacza.
+
+## 0.9.4 – 2026-12-05
+
+### Dodane
+- **Audio osobno dla każdego radia (RX i TX)**: menu audio na pasku narzędzi ma teraz *Z radia (RX)* i *Do radia
+  (TX)*; wybór – w menu albo w zakładce Audio – zapamiętuje się sam dla aktywnego radia i przełącza razem z radiem
+  (także w trybie kilku radiostacji). Dwa urządzenia o tej samej nazwie („USB Audio Device”) mają wyróżnik portu USB.
+- **GridTracker / JTAlert**: QSO Studio wysyła UDP w formacie WSJT-X (Konfiguracja → FT8/FT4): status radia,
+  dekody FT8/FT4 i zapisane łączności (QSO Logged, Logged ADIF). Podwójne kliknięcie stacji w GridTracker wywołuje
+  ją w QSO Studio (Reply), „Halt Tx” zatrzymuje nadawanie. Domyślnie 127.0.0.1:2238.
+- **Kilka radiostacji naraz** (Radiostacje → „Kilka radiostacji naraz”): wszystkie radia połączone jednocześnie,
+  każde na swoich pasmach (nowa sekcja „Pasma tego radia”, np. FT-710: 160 m – 4 m, IC-706: 2 m i 70 cm).
+  Przycisk pasma, spot z klastra/POTA albo wpisana częstotliwość na pasmo innego radia samo przełącza aktywne radio
+  (bez rozłączania; dźwięk przełącza się razem z radiem). Pasek radia pokazuje radia w tle z ich częstotliwością –
+  kliknięcie przełącza na nie.
+- **Karty okien**: okno panelu (Klaster, Bandmapa, Propagacja…) oraz okna Pomiar SWR, „Jak mnie słychać”, Dziennik,
+  Radiostacje, Konfiguracja i Dziennik CAT można ręcznie dołączyć jako kartę do innego okna i odłączyć z powrotem
+  (przycisk z kwadratami w nagłówku albo na pasku okna). Okna same się nie łączą.
+- **FT8/FT4 – szerokość kolumn**: „Aktywność pasma” i „Częstotliwość odbioru” mają uchwyty do zmiany szerokości
+  (zapamiętane, dwuklik – domyślna); kolumny wyrównane do lewej zamiast rozciągania aktywności na całe okno.
+- **Kółko myszy na suwakach FT8** (jasność, kontrast, poziom TX).
+- **FT8/FT4 i formularz**: gdy odpowiadasz stacji (albo ona Tobie), jej znak od razu trafia do formularza dziennika
+  (dane z QRZ, „Zrobione”, DX Stats). Po pełnym cyklu (wysłane RR73 / 73) QSO zapisuje się samo, a formularz
+  z tym znakiem się czyści – bez ryzyka podwójnego zapisu.
+
+### Poprawione
+- **Odbiór QSO z WSJT-X / JTDX** jest teraz też w Konfiguracja → Dziennik i serwisy (wcześniej tylko w osobnym
+  oknie Dziennika, trudno go było znaleźć).
+- **Wyjście audio przy dwóch radiach**: wybór RX dobierał wyjście TX po nazwie – przy dwóch „USB Audio Device”
+  trafiało w złe radio i po zmianie radia nadawanie szło dalej do poprzedniego.
+- **Uchwyty panelu dolnego i karty stacji** czasem „nie działały”: gdy zapamiętana wysokość/szerokość była większa
+  niż mieści się w oknie, przeciąganie zmieniało niewidoczną wartość. Teraz zaczyna od tego, co widać. Panel można
+  powiększać kosztem dziennika (do paska filtrów, najwyżej 75 % okna) – wcześniej rezerwa na dziennik blokowała panel
+  na najmniejszej wysokości; ramka informacji o stacji zwęża się, żeby karta stacji miała więcej miejsca.
+- **FT8/FT4 w wąskim oknie**: pasek sterowania zawija się do kolejnych rzędów (najpierw suwaki i zegar, potem
+  pasma) zamiast łamać zegar literami; pasek stanu też; kolumny dekodów zwężają się, zanim wyjdą poza okno.
+- **Konfiguracja**: ukryta sekcja „Widmo i wodospad” – dotyczyła skopu RF z FT710Control, którego tu nie ma
+  (wodospad FT8 ma własne suwaki jasności i kontrastu).
+- **GridTracker (Call Roster)**: kliknięcie stacji zaczyna z nią QSO i od razu włącza TX (jak w RUMlog) – nie
+  trzeba wcześniej klikać „Włącz TX”, także po wyczerpaniu limitu wywołań.
+- „Trzymaj TX” w opcjach FT8 nazywa się teraz **„Trzymaj częstotliwość TX”** (jak „Hold Tx Freq” w WSJT-X) – opcja
+  dotyczy częstotliwości nadawania, nie utrzymywania włączonego TX.
+- **FT8/FT4, PSK, SWR w radiu bez trybu DATA** (IC-706MKIIG, IC-718, TS-480, FT-817/857/897…): emisje cyfrowe
+  w zwykłym **USB** – FT8 nie żąda już DATA-U i nie blokuje nadawania, przycisk ustawia „USB”. Spoty i pasma
+  z trybem DATA-U/DATA-L ustawiają w takim radiu USB/LSB. Radio bez DATA rozpoznawane po adresie CI-V (IC-706/MKII/
+  MKIIG, IC-718, IC-746PRO, IC-910H – także w starszych profilach) i w pracy: gdy po „Ustaw radio: DATA-U” radio
+  zostaje w USB, program to zapamiętuje dla tego radia.
+- **Wywracanie przy starcie** (powtórzony klucz w tłumaczeniach angielskich). `build_app.sh` sprawdza teraz
+  powtórzenia przed kompilacją.
+- **Konfiguracja → Audio**: szeroka sekcja (dwa korektory) wypychała pasek sekcji poza lewą krawędź okna. Część
+  z ustawieniami ma teraz stałą szerokość (okno nieco szersze), sekcje się nie przesuwają.
+- **Poziom TX w FT8/FT4 w dB** (jak „Pwr” w WSJT-X, 0 … -45 dB) zamiast procentów – procenty były za zgrubne
+  i przy głośności 100 % urządzenia „Do radia” ALC wychodziło poza skalę. Zmiana działa od razu, także w trakcie
+  nadawania. Dawne ustawienie przelicza się samo (50 % = -6 dB).
+- **Wodospad FT8**: zapisana jasność i kontrast działają od startu (wcześniej dopiero po ruszeniu suwaka), a zmiana
+  suwakiem przemalowuje **cały** wodospad, nie tylko wiersze od tej chwili.
+- **Dziennik**: pasek filtrów nie ucina się z boków – filtry w pierwszym rzędzie, a Edytuj / Usuń / Filtry /
+  Kolumny / licznik w drugim; kolumny tabeli mają szerokość mieszczącą nagłówek (np. „Godzina”).
+- **FT8/FT4 „Wyłącz TX po 73”** nie działało razem z „Po QSO odpowiadaj następnemu wołającemu” – po QSO z CQ
+  program wracał do wołania CQ. Teraz po 73 nadawanie kończy się; jeśli ktoś już czeka, odpowiadamy jemu,
+  ale do CQ nie wracamy.
+- **Okno główne w węższym oknie**: formularz i dziennik uciekały w lewo poza okno, a karta stacji i pasek TX w prawo
+  (formularz + karta 360 pt były szersze niż okno). Teraz karta zwęża się do wolnego miejsca, a gdy go brak, chowa się
+  sama (wraca po poszerzeniu okna); przyciski formularza przechodzą do drugiego rzędu, gdy nie mieszczą się obok czasu.
+- **Usługi online**: kropka przy serwisie ma opis (zielona – wysyła sam, pomarańczowa – działa, wysyłka ręczna,
+  czerwona – błąd, szara – brak ustawień); LoTW sprawdza program TQSL w pakiecie `tqsl.app`.
+- **Menu szczytu S-metra** migało i nie dało się nic wybrać przy podłączonym radiu (odczyty kilka razy na sekundę
+  odświeżały menu). Menu jest teraz poza odświeżaną częścią miernika; doszedł też mały przycisk 📌 w rogu miernika.
+
+## 0.9.3 – 2026-12-03
+
+### Dodane
+- **Panele w osobnych oknach**: DX Cluster, POTA, Bandmapa, Alerty, Propagacja i Widmo audio wyskakują domyślnie
+  jako osobne okna (jak Pomiar SWR) – można je ustawić obok albo na drugim monitorze. Każdy panel da się odpiąć
+  (przycisk w nagłówku panelu, prawy przycisk w pasku bocznym, Konfiguracja → Program) i przypiąć z powrotem
+  (*Do okna głównego*).
+- **Dziennik – kolumny do wyboru i ułożenia** (przycisk *Kolumny*, macOS 14.4+): nowe kolumny **Nr** (numer
+  łączności), osobno **Data** i **Godzina**, **Pasmo**, **Emisja**, **Odległość**; kolejność strzałkami, zapamiętana.
+  Data w formacie jak w formularzu (3.12.2026).
+- **Formularz**: osobne pola **Data (UTC)** i **Godzina (UTC)** w tym samym stylu co „Pasmo / częstotliwość”
+  (godzinę można wpisać jako 1728, 17:28 albo 17:28:05).
+- **„Jak mnie słychać”**: przy znakach na mapie opcjonalnie raport dB; przy okresie liczba odbiorców i zakres czasu
+  pobranych raportów.
+- **Mapa łączności**: przełącznik *Globus / Płaska*; przybliżanie przez wysokość kamery – przy biegunach mapa nie
+  „skacze” z przybliżeniem.
+- **Pasek boczny**: Radiostacje, Audio i Dziennik CAT w *Ustawieniach*, Widmo audio w *Narzędziach*, *Plik* na dole.
+- **DX Cluster – filtry kafelkami** (jak „DX Spots” w RUMlog): pasma i emisje (CW / fonia / cyfrowe) z wielowyborem,
+  np. tylko 20–10 m i tylko CW + SSB; kontynent spotującego i stacji DX (np. tylko spoty z Europy).
+- **Pomiar SWR z nośną FM**: nośna z samego PTT, bez dźwięku i ustawień DATA w radiu (domyślnie). Tryb „DATA + ton”
+  zostaje do wyboru.
+- **LoTW**: wybór folderu danych TQSL (`.tqsl`), przekazywany do TQSL (`TQSLDIR`) i używany do listy lokalizacji.
+- **Obraz DMG**: `./build_app.sh --dmg` (skrypt `scripts/make_dmg.sh`) – aplikacja, skrót do *Aplikacje*, licencja,
+  instrukcja, suma SHA-256; opcjonalnie podpis Developer ID z hardened runtime i notaryzacja (`SIGN_ID`,
+  `NOTARY_PROFILE`). GitHub Actions buduje DMG po wypchnięciu znacznika `v*`.
+- Budowanie **tylko dla Apple Silicon (arm64)** – aplikacja i Hamlib; opcja `--universal` usunięta (Maki z Intel
+  nie są obsługiwane). Hamlib buduje się dwa razy szybciej.
+- **Bandmapa** (Spoty → Bandmapa): pionowa skala pasma z kolorowym planem pasma (CW, emisje cyfrowe, fonia, FM,
+  beacony, satelity – uproszczony IARU R1), częstotliwością radia i spotami z DX Cluster i POTA. Kliknięcie spotu
+  stroi radio i wpisuje znak, kliknięcie skali stroi radio, kółko myszy przesuwa widok, zakres od 25 kHz do całego pasma.
+- **Siatka DX Stats** w formularzu: pasmo × emisja (CW / fonia / cyfrowe) dla kraju i dla stacji – zrobione
+  i potwierdzone, z podpowiedzią „nowy kraj”, „nowe pasmo”, „nowa emisja”. Wyłączana w Konfiguracja → Program.
+- **Profile stacji**: kilka profili (dom, działka, /P, znak okolicznościowy) ze znakiem, lokatorem, QTH i polami
+  MY_POTA_REF, MY_SOTA_REF, MY_WWFF_REF, MY_IOTA, MY_RIG, MY_ANTENNA. Przełączanie z paska narzędzi.
+- **Aktywności**: jednym kliknięciem profil stacji, radio (z połączeniem) i panel – np. „POTA /P”: profil parku,
+  IC-705, panel POTA.
+- **Zapisane filtry dziennika**: nazwane zestawy (pasmo, emisja, okres, QSL) z warunkami dodatkowymi – kraj,
+  mój znak, komentarz, numer POTA/SOTA/WWFF/IOTA.
+
+### Poprawione
+- **LoTW**: „Final Status: Command Syntax Error (10)” – TQSL dostaje przełączniki w kolejności z dokumentacji
+  (plik na końcu, `-a compliant`), a brak lokalizacji stacji jest zgłaszany przed uruchomieniem TQSL.
+  Ścieżka do TQSL pokazuje samą aplikację `tqsl.app` (jak RUMlog), nie plik w środku pakietu.
+- **Pomiar SWR**: przy nośnej z tonem radio przechodziło w DATA i dawało 0 W, gdy źródłem modulacji DATA nie był USB –
+  stąd domyślna nośna FM.
+- **Szczyt S-metra** nie skacze: po czasie przytrzymania wskazówka opada płynnie zamiast przeskakiwać na bieżący odczyt.
+- **„Jak mnie słychać”**: mapa środkuje się na własnym QTH (wcześniej na Pacyfiku); *Cały świat* też wokół QTH.
+- Dziennik w oknie głównym ma co najmniej kilka widocznych wierszy (mniej miejsca dla panelu dolnego w małym oknie).
+- **Wodospad FT8/FT4** wrócił (jak w FT710Control): po otwarciu panelu FT8 dziennik na środku okna ustępuje miejsca
+  dużemu wodospadowi, a wraca po wybraniu innego panelu. Przełącznik *Wodospad*: na środku / w panelu (nad listami,
+  z regulowaną wysokością) / ukryty. Kliknięcie – częstotliwość odbioru, prawy przycisk albo Shift – nadawania.
+- **Układ okna**: formularz (z siatką DX Stats) nie nachodzi już na pasek radia ani na panel dolny – wysokości są
+  mierzone na bieżąco, panel dostaje tylko wolne miejsce, a gdy go brak, pojawiają się suwaki.
+- **„Jak mnie słychać” – czytelność**: ciemna mapa z wyciszonymi nazwami (albo satelita do wyboru), kropki i linie
+  w kolorze siły sygnału (SNR) albo pasma, grubsze linie, znaki na ciemnych plakietkach, ciemne dymki. Pasmo 2 m
+  ma kolor fioletowy zamiast białego. Przyciski **+ / − / widok startowy** i przybliżanie kółkiem myszy.
+- Strona nocna na mapach („Jak mnie słychać”, Propagacja) bez ciemnych pionowych pasów na łączeniach części; noc
+  wyraźniejsza na mapie satelitarnej.
+
+## 0.9.2 – 2026-12-02
+
+Pierwsze publiczne wydanie (beta).
+
+### Dodane
+- **Szybki wybór audio** na pasku narzędzi i **audio zapamiętane dla radia** – przy dwóch radiostacjach dźwięk
+  przełącza się razem z radiem.
+- „Jak mnie słychać”: **znaki przy kropkach** i przycisk **Cały świat** (mapę można oddalić do całej Ziemi).
+- Częstotliwość wyśrodkowana nad polem wpisu; **grubość cyfr** do wyboru (Konfiguracja → Program).
+- Sterowniki i katalog radiostacji na podstawie **CAT2RIG** (SP5XTF):
+  - binarny CAT **Yaesu FT-817/818, FT-857, FT-897** (częstotliwość, tryb, S-metr, moc, PTT),
+  - nowe modele: Yaesu FTDX1200, FT-2000, FT-950; Icom IC-7200, IC-7410, IC-746PRO, IC-756PROIII, IC-718;
+    Xiegu G90, X6100, X5105, X108G; Elecraft K2; QRP Labs QDX/QCX/QMX; (tr)uSDX,
+  - 8-cyfrowa częstotliwość dla FTDX5000/3000/1200, FT-2000, FT-950, FT-450 (wcześniej strojenie nie działało),
+  - ustawienia portu: bity stopu (Yaesu: 2) i RTS/CTS (Yaesu z „CAT RTS”), otwieranie portu na wyłączność
+    z komunikatem „port zajęty”,
+  - Icom: PTT przez CI-V tylko w radiach, które je mają, miernik mocy wg modelu, kalibracje S-metra i mocy z Hamlib,
+    przejście z pamięci na VFO przed zmianą częstotliwości, pomijanie ramek z kolizją CI-V.
+- **Wbudowany Hamlib**: biblioteka `libhamlib` dołączana do aplikacji i wczytywana przez `dlopen` – ponad 300
+  radiostacji Hamlib bez osobnego programu `rigctld`. Wyszukiwarka modeli w oknie Radiostacje, częstotliwość, tryb,
+  PTT, S-metr, moc, SWR, moc nadajnika, tuner, VFO, MAIN/SUB i klucz CW – o ile radio podaje je przez Hamlib.
+  `build_app.sh` buduje Hamlib 4.7.2 (`scripts/build_hamlib.sh`, za CAT2RIG); `SKIP_HAMLIB=1` – bez niego.
+- Sterownik **rigctld** używa zwykłego protokołu rigctl – działa z Hamlib `rigctld` i z **CAT2RIG**, więc jedno
+  radio może obsługiwać równocześnie QSO Studio i WSJT-X/JTDX.
+- Oznaczenie ✓ przy modelach sprawdzonych przy prawdziwym radiu (FT-710, IC-9700, IC-706MKIIG).
+- Przycisk **⇅ MAIN ⇄ SUB** – zamiana pasm odbiorników (IC-9700/9100/910H/7610: `07 B0`, FTDX101: `SV`,
+  Elecraft: A/B, Hamlib: `XCHG`). W IC-9700 nadaje tylko MAIN.
+- Nowa ikona programu: większy rysunek wypełniający całą ikonę. Na macOS 26 (Tahoe) ikona w formacie Icon Composer
+  (`Design/AppIcon.icon`, kompilowana przez Xcode 26 do `Assets.car`) – bez szarej ramki, którą Tahoe dodaje
+  starym ikonom; na macOS 13–15 klasyczna `AppIcon.icns`.
+- Automatyczne pobieranie bazy krajów `cty.dat` przy pierwszym uruchomieniu i co 14 dni.
+
+### Poprawione
+- **Mapa nocy** („Jak mnie słychać”, Propagacja): strona nocna rysowała się jako ukośny pas przez całą mapę.
+- **Mały ekran**: gdy okno jest mniejsze niż treść, pojawiają się suwaki (wcześniej treść była ucinana z boków).
+- **Formularz**: emisja na równi z polem częstotliwości, przyciski w rzędzie czasu na jednej linii (bez „schodków”).
+- **„Szukaj w QRZ”** pobiera dane stacji ponownie (wcześniej przy pokazanej stacji nic się nie działo).
+- **Widmo audio**: wodospad rośnie razem z panelem.
+- Zmiana trybu (np. DATA-U dla FT8) nie jest cofana przez spóźniony odczyt z radia.
+- **Icom: jedna ramka CI-V naraz** z czekaniem na odpowiedź (jak w CAT2RIG). Wysyłanie kilku ramek naraz radio
+  gubiło – połączenie „zawieszało się” (IC-9700), a odczyty mocy i SWR nie przychodziły (IC-7300MK2).
+- **Import i eksport ADIF z menu bocznego** – okno wyboru pliku zamykało się od razu.
+- **LoTW**: wybór programu TQSL wskazuje `tqsl.app` (bez wchodzenia do środka pakietu), lokalizacje stacji do wyboru
+  z TQSL (*Z TQSL*).
+- **Club Log i HRDLog**: przycisk *Test* sprawdza wpisane dane i połączenie z serwerem.
+- **Zawody**: duże pola wpisu i czytelniejszy wynik, jak w formularzu nowej łączności.
+- Panel TX: przy nadawaniu bez mocy (np. sam PTT w SSB) zamiast pustego SWR – „brak mocy” z wyjaśnieniem.
+- Środek okna zawsze mieści się na ekranie (panel dolny maks. 40 % wysokości, dziennik się kurczy).
+- Płynne przeciąganie uchwytów dolnego panelu i karty stacji (bez „trzęsienia”).
+- Ramka informacji o stacji nie zmienia wysokości co sekundę.
+- Nazwa programu w raportach PSKReporter i w nagłówku plików Cabrillo.
+- Opisy w panelu CW i Audio dopasowane do wielu radiostacji (bez odniesień tylko do FT-710 i pracy zdalnej).
+
+## 0.9.1 – 2026-12-01
+
+### Dodane
+- Formularz nowej łączności w stylu QLog: duży znak i raporty, czas UTC z odliczaniem, ramka informacji o stacji
+  (flaga, kraj, strefy, odległość i azymut, czas lokalny, „Nowa stacja” / „Pracowana”), filtr dziennika po znaku.
+- Częstotliwość na środku paska radia z większym polem wpisu.
+- S-metr: druga wskazówka szczytu, przytrzymanie 1–5 s albo do naciśnięcia PTT (sesje RGR); SWR na mierniku.
+- Klawisz PTT (spacja, `, F1–F12), przytrzymanie albo przełączanie.
+- Tuner: włącz/wyłącz i strojenie. VFO A/B, odbiorniki MAIN/SUB.
+- Zdjęcie stacji z QRZ/HamQTH z podglądem. Karta stacji z mapą o zmiennej szerokości.
+- Icom IC-7300MK2 (CI-V B6). Diagnostyka w Dzienniku CAT, w tym błędny adres CI-V.
+
+### Poprawione
+- Połączone radio bez odczytu nie pokazuje już częstotliwości ręcznej jako odczytu z radia.
+- Podgląd zdjęcia w pełnym rozmiarze.
+
+## 0.9.0 – 2026-12-01
+
+- Zmiana nazwy z **MacLogger** na **QSO Studio**. Dane, ustawienia i hasła przenoszą się automatycznie
+  z MacLoggera albo FT710Control.
+
+## 0.1.0 (MacLogger) – 2026-11-30
+
+- Wydzielenie z FT710Control: dziennik z usługami jako pierwsze okno, obsługa wielu radiostacji (Yaesu, Kenwood,
+  Elecraft, Icom CI-V, Hamlib), pasma do 23 cm, układ z paskiem bocznym i panelem funkcji, S-metr i miernik mocy,
+  DX Cluster, POTA, alerty, audio, FT8/FT4, CW, RTTY, PSK, SSTV, zawody, pomiar SWR, propagacja, „Jak mnie słychać”.

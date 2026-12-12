@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- QSO Studio: otwarta książka (dziennik) z anteną - warstwa pierwszego planu, przezroczyste tło -->
+  <g fill="none" stroke="#FFC67A" stroke-width="40" stroke-linecap="butt">
+    <path d="M 433 255 A 105 105 0 0 0 407 375"/>
+    <path d="M 591 255 A 105 105 0 0 1 617 375"/>
+    <path d="M 395 178 A 190 190 0 0 0 330 402"/>
+    <path d="M 629 178 A 190 190 0 0 1 694 402"/>
+    <path d="M 358 100 A 275 275 0 0 0 252 430"/>
+    <path d="M 666 100 A 275 275 0 0 1 772 430"/>
+  </g>
+  <rect x="499" y="318" width="26" height="250" rx="6" fill="#EEF0F5"/>
+  <circle cx="512" cy="318" r="42" fill="#FFB340"/>
+  <!-- okładka -->
+  <path d="M 80 590 Q 300 545 512 590 Q 724 545 944 590 L 944 900 Q 728 830 512 880 Q 296 830 80 900 Z" fill="#F0882A"/>
+  <!-- kartki -->
+  <path d="M 120 560 Q 330 490 506 560 L 506 860 Q 330 800 120 852 Z" fill="#F6F2E8"/>
+  <path d="M 904 560 Q 694 490 518 560 L 518 860 Q 694 800 904 852 Z" fill="#FAF7EF"/>
+  <path d="M 120 820 Q 330 770 506 830 L 506 860 Q 330 800 120 852 Z" fill="#D9D1C0"/>
+  <path d="M 904 820 Q 694 770 518 830 L 518 860 Q 694 800 904 852 Z" fill="#D9D1C0"/>
+  <rect x="506" y="560" width="12" height="300" fill="#B8AC96"/>
+  <!-- linie tekstu -->
+  <g fill="none" stroke="#97A3BA" stroke-width="16" stroke-linecap="round">
+    <path d="M 175 615 Q 330 575 465 610"/>
+    <path d="M 250 655 Q 360 635 465 655"/>
+    <path d="M 175 700 Q 330 665 465 700"/>
+    <path d="M 250 742 Q 360 722 465 742"/>
+    <path d="M 175 785 Q 330 752 465 785"/>
+    <path d="M 560 610 Q 700 575 850 615"/>
+    <path d="M 560 655 Q 660 635 770 655"/>
+    <path d="M 560 700 Q 700 665 850 700"/>
+    <path d="M 560 742 Q 660 722 770 742"/>
+  </g>
+</svg>

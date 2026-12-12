@@ -1,2 +1,171 @@
-# QSOStudio
-QSO Studio łączy w jednym oknie dziennik łączności, sterowanie radiem przez CAT, DX Cluster, POTA, emisje cyfrowe i narzędzia stacji. Działa z wieloma radiostacjami (Yaesu, Kenwood, Elecraft, Icom i każde radio obsługiwane przez Hamlib) na pasmach od 160 m do 23 cm. Można też logować bez radia, wpisując częstotliwość ręcznie.
+<p align="center">
+  <img src="docs/icon.png" width="128" alt="QSO Studio">
+</p>
+
+<h1 align="center">QSO Studio</h1>
+
+<p align="center">
+  Dziennik łączności i stanowisko pracy krótkofalowca dla macOS<br>
+  <sub>Ham radio logbook and operating station for macOS · <a href="#english">English below</a></sub>
+</p>
+
+<p align="center">
+  <img alt="Wersja" src="https://img.shields.io/badge/wersja-0.9.26_beta-orange">
+  <img alt="macOS" src="https://img.shields.io/badge/macOS-13%2B-blue">
+  <img alt="Swift" src="https://img.shields.io/badge/Swift-5.9-F05138">
+  <img alt="Licencja" src="https://img.shields.io/badge/licencja-GPL--3.0-green">
+</p>
+
+---
+
+QSO Studio łączy w jednym oknie dziennik łączności, sterowanie radiem przez CAT, DX Cluster, POTA, emisje
+cyfrowe i narzędzia stacji. Działa z wieloma radiostacjami (Yaesu, Kenwood, Elecraft, Icom i każde radio
+obsługiwane przez Hamlib) na pasmach od 160 m do 23 cm. Można też logować bez radia, wpisując częstotliwość ręcznie.
+
+> **Wersja beta (0.9.x).** Program jest używany na co dzień, ale nie każdy model radia był sprawdzony przy
+> sprzęcie. Zgłaszaj problemy w [Issues](../../issues) – najlepiej z zawartością okna **Radio → Dziennik CAT**.
+
+<!-- Zrzut ekranu: dodaj docs/screenshot.png (bez danych osobowych innych stacji) i odkomentuj poniższą linię.
+<p align="center"><img src="docs/screenshot.png" width="900" alt="Okno główne QSO Studio"></p>
+-->
+
+## Najważniejsze funkcje
+
+**Dziennik**
+- Formularz nowej łączności w stylu QLog: duży znak, raporty, czas UTC z odliczaniem, kraj z flagą, odległość,
+  azymut (krótka i długa droga), czas lokalny stacji, poprzednie łączności z tą stacją.
+- Karta stacji z QRZ.com / HamQTH (ze zdjęciem) i mapą trasy.
+- Wysyłka i potwierdzenia: **LoTW, eQSL, QRZ Logbook, Club Log, HRDLog, Cloudlog/Wavelog, WRL**.
+- Dyplomy: DXCC, WAZ, WPX, VUCC, IOTA, POTA, SOTA, WWFF, PGA. Statystyki i mapa łączności.
+- Siatka DX Stats (pasmo × emisja dla kraju i stacji), zapisane filtry dziennika.
+- Profile stacji (dom, /P, park POTA…) i aktywności przełączające profil, radio i panel jednym kliknięciem.
+- Import i eksport ADIF, automatyczna kopia w iCloud Drive, odbiór łączności z WSJT-X / JTDX (UDP).
+- Zawody: CQ WW, CQ WPX, IARU HF, SP DX Contest, ARRL DX, zawody ogólne i cotygodniowe mini-zawody CW
+  (CWT, SST, MST, TTC z etapami), eksport Cabrillo.
+
+**Radio**
+- Ponad 45 modeli radiostacji z gotowymi ustawieniami: Yaesu (FT-710, FT-991A, FTDX10/101, FT-891…, także binarny CAT
+  FT-817/857/897), Kenwood (TS-590/890/990, TS-480, TS-2000), Elecraft (K2/K3/K4/KX3), Icom CI-V (IC-7300/MK2, IC-705,
+  IC-9700, IC-7610, IC-905…), Xiegu (G90, X6100…), QRP Labs, (tr)uSDX.
+- **Wbudowany Hamlib** – ponad 300 dalszych radiostacji bez osobnego `rigctld`: biblioteka jest dołączana do aplikacji.
+  Przez sieć: Hamlib `rigctld` albo [CAT2RIG](https://github.com/SP5XTF/CAT2RIG) – jedno radio dla QSO Studio i WSJT-X.
+- Częstotliwość, tryb, pasma 160 m – 23 cm z pamięcią pasma, VFO A/B, odbiorniki MAIN/SUB z zamianą (IC-9700).
+- Analogowy S-metr ze wskazówką szczytu (przytrzymanie 1–5 s albo do PTT), przy nadawaniu moc i SWR.
+- PTT przez CAT albo linią DTR / RTS (port CAT lub osobny interfejs), z przycisku albo klawisza (spacja, F1–F12),
+  limit czasu nadawania, tuner (włącz/wyłącz, strojenie).
+- Kilka radiostacji naraz – spot, przemiennik czy satelita trafia do radia, które obsługuje dane pasmo.
+
+**Spoty i emisje**
+- DX Cluster (do 4 węzłów naraz) i POTA – kliknięcie spotu wypełnia formularz, dwuklik albo strzałki stroją radio.
+  Alerty o stacjach i krajach.
+- Bandmapa z planem pasma: spoty z klastra i POTA na skali częstotliwości obok częstotliwości radia.
+- FT8/FT4, CW (linia DTR/RTS albo klucz radia przez CAT, podsłuch nadawanych znaków w Macu), RTTY, PSK31/63, SSTV –
+  dźwięk przez kodek USB radia.
+- **Przemienniki**: baza przemienniki.net i HearHam, mapa, import CHIRP / KML / GPX, ustawienie w radiu dwuklikiem.
+- **Satelity**: przeloty nad lokatorem, mapa ze śladem i zasięgiem, wykres biegunowy, efekt Dopplera,
+  łączności satelitarne w dzienniku (PROP_MODE=SAT, SAT_NAME) – orbity CelesTrak, nadajniki SatNOGS DB.
+- **CAT Share** – serwer rigctld (127.0.0.1:4532): WSJT-X, JTDX i inne programy sterują radiem przez QSO Studio.
+
+**Narzędzia**
+- **Skop RF radia z wodospadem**: Icom IC-7300 / IC-7300MK2 (i IC-705, IC-9700, IC-7610, IC-905) przez CI-V,
+  Yaesu FT-710 przez wbudowany układ USB FT4222 (biblioteka FTDI LibFT4222 instalowana osobno). Strojenie kliknięciem,
+  spoty i plan pasma na skopie.
+- Pomiar SWR anteny (krzywa pasma, zapis i porównanie), propagacja (indeksy, Kp, mapy NOAA),
+  „Jak mnie słychać” (PSKReporter i Reverse Beacon Network na mapie).
+- Panele w osobnych oknach, grupowanie okien w karty i zapisane układy okien (*Okno → Układy okien*, ⌥⌘1…⌥⌘9).
+
+Pełny opis jest w [Wiki](../../wiki).
+
+## Wymagania
+
+- macOS 13 Ventura lub nowszy, Mac z **Apple Silicon** (M1 i nowsze). Maki z procesorem Intel nie są obsługiwane.
+- Do budowania: Xcode 15 lub nowszy albo Command Line Tools (`xcode-select --install`).
+  Systemowy wygląd „szkła” na macOS 26 wymaga kompilacji w Xcode 26.
+- Radio z CAT przez USB / port szeregowy. Program działa też bez radia.
+- Pierwsze `./build_app.sh` pobiera i kompiluje bibliotekę Hamlib (kilka minut, potrzebny internet);
+  `SKIP_HAMLIB=1 ./build_app.sh` buduje bez niej. Przy `swift run` Hamlib jest szukany w `vendor/hamlib`
+  (po `bash scripts/build_hamlib.sh`) albo w Homebrew (`brew install hamlib`).
+
+## Instalacja ze źródeł
+
+```sh
+git clone https://github.com/SP5XTF/QSOStudio.git
+cd QSOStudio
+./build_app.sh --install      # buduje „QSO Studio.app” i kopiuje do /Applications
+```
+
+Inne warianty:
+
+```sh
+./build_app.sh                # tylko build/QSO Studio.app
+./build_app.sh --dmg          # dodatkowo build/QSO-Studio-<wersja>.dmg do rozesłania
+                              # sterowniki FTDI (skop FT-710) z /usr/local/lib trafiają do aplikacji (SKIP_FTDI=1 - bez)
+./build_dmg.sh                # to samo krócej
+swift run                     # uruchomienie bez budowania .app
+open Package.swift            # praca w Xcode
+```
+
+Obraz **DMG** zawiera aplikację, skrót do *Aplikacje*, licencję i instrukcję. Z podpisem Developer ID
+i notaryzacją Apple: `SIGN_ID="Developer ID Application: … (TEAMID)" NOTARY_PROFILE=<profil notarytool> ./build_app.sh --dmg`.
+Na GitHubie DMG buduje się sam po wypchnięciu znacznika `v*` (`.github/workflows/release.yml`) i trafia do szkicu wydania.
+
+Aplikacja jest podpisana tylko lokalnie (ad-hoc). Przy pierwszym uruchomieniu kopii pobranej z internetu
+otwórz ją prawym przyciskiem → **Otwórz** albo użyj `xattr -dr com.apple.quarantine "/Applications/QSO Studio.app"`.
+
+## Pierwsze kroki
+
+1. **Profil stacji** (otwiera się sam przy pierwszym uruchomieniu, ⇧⌘,): znak, lokator, strefy, konto QRZ/HamQTH.
+2. **Radiostacje** (⌥⌘R): *Dodaj radio* → wybierz model → wskaż port → *Zapisz i połącz*.
+3. Wpisz znak w formularzu, **Enter** zapisuje łączność.
+
+Szczegóły: [Wiki → Pierwsze uruchomienie](../../wiki/Pierwsze-uruchomienie).
+
+## Dane i prywatność
+
+- Dziennik i ustawienia są lokalnie w `~/Library/Application Support/QSO Studio/`.
+- Hasła do serwisów są w pęku kluczy macOS.
+- Program łączy się tylko z serwisami, które sam skonfigurujesz (QRZ, LoTW, klaster itd.), oraz pobiera publiczne
+  dane: bazę krajów `cty.dat`, spoty POTA, indeksy propagacji i dane PSKReporter/RBN.
+
+## Pochodzenie
+
+QSO Studio powstał z programu **FT710Control** (sterowanie Yaesu FT-710). Przy pierwszym uruchomieniu program
+kopiuje dziennik i ustawienia z FT710Control albo z wersji roboczej **MacLogger** – oryginały zostają nietknięte.
+
+## Autor i podziękowania
+
+Autor: **Tomasz SP5XTF**.
+
+Podziękowania dla **Tomasza SP5BOM** za wsparcie, testy i pomysły w rozwoju aplikacji.
+
+## Licencja
+
+GNU General Public License v3.0 – plik [LICENSE](LICENSE). Komponenty zewnętrzne (RNNoise – BSD, ft8_lib – MIT,
+sterowniki i katalog radiostacji z CAT2RIG – MIT, Hamlib – LGPL 2.1, protokół skopu FT-710 z RigControl Web – Apache 2.0) opisuje [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Protokoły FT8/FT4 opracowali K1JT, K9AN i G4WJS
+(WSJT-X); QSO Studio nie zawiera kodu WSJT-X.
+
+---
+
+<a id="english"></a>
+
+## English
+
+QSO Studio is a ham radio logbook and operating station for macOS 13+ on Apple Silicon (arm64 only). One window combines the log, CAT rig
+control, DX Cluster, POTA, digital modes and station tools.
+
+- **Multiple radios:** 45+ models – Yaesu (text and binary CAT), Kenwood, Elecraft, Icom CI-V, Xiegu, QRP Labs,
+  300+ more through built-in Hamlib (no separate `rigctld`), or Hamlib `rigctld` /
+  [CAT2RIG](https://github.com/SP5XTF/CAT2RIG) over the network; 160 m – 23 cm,
+  VFO A/B, MAIN/SUB swap, S-meter with peak hold, power and SWR while transmitting, PTT key, tuner control.
+- **Log:** QLog-style entry form with country, distance, bearing and local time; QRZ/HamQTH lookup with photo;
+  LoTW, eQSL, QRZ Logbook, Club Log, HRDLog, Cloudlog/Wavelog, WRL; awards; DX Stats grid; saved filters;
+  station profiles and activities; ADIF; iCloud backup; WSJT-X UDP.
+- **Spots and modes:** DX Cluster (up to 4 nodes), POTA, bandmap with band plan, alerts; FT8/FT4, CW, RTTY, PSK31/63, SSTV over the radio's USB audio; satellites with Doppler; repeaters; contests incl. CWT/SST/MST/TTC.
+- **Radio extras:** several radios at once (routing by band), PTT via CAT or DTR/RTS lines, CAT Share (rigctld server for WSJT-X/JTDX).
+- **Windows:** detachable panels, window tabs and saved window layouts.
+- **Tools:** radio RF scope with waterfall (IC-7300 / IC-7300MK2 and other Icoms via CI-V, FT-710 via its FT4222 USB chip), antenna SWR sweep, propagation, "who hears me" (PSKReporter, RBN).
+
+Build: `./build_app.sh --install` (or `--dmg` for a disk image; pushing a `v*` tag builds the DMG on GitHub Actions). The interface is available in Polish and English (Settings → Program).
+Licence: GPL-3.0. Status: beta – please report issues with the contents of **Radio → CAT log**.
+
+Author: **Tomasz SP5XTF**. Thanks to **Tomasz SP5BOM** for his support, testing and ideas in developing the application.
