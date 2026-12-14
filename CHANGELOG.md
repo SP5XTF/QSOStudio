@@ -1,5 +1,21 @@
 # Historia zmian
 
+## 0.9.27 – 2026-12-14
+
+### Radio
+- **Yaesu FTX-1** w katalogu radiostacji: *FTX-1 Field (10 W)* i *FTX-1 Optima (SPA-1, 100 W)* – CAT jak FTDX101 (port CAT-1 / Enhanced COM, 38400 bps, firmware MAIN 1.08+), MAIN/SUB, mierniki RM4–6, moc komendą `PC1nnn` / `PC2nnn` (głowica / SPA-1), tryb VFO B przy satelitach `MD1`.
+
+### DX Cluster i bandmapa
+- DX Cluster: **jedno kliknięcie spotu stroi radio** (jak w POTA) – przełącznik *Kliknięcie stroi radio* (domyślnie włączony; wyłączony – kliknięcie wpisuje znak, stroi dwuklik albo strzałki).
+- Bandmapa: wybór **części pasma** – *Całe pasmo / CW / Cyfrowe / Fonia*; wybrany odcinek planu pasma zajmuje całą wysokość (spoty CW nie są ściśnięte). Pasek ustawień zawija się w wąskim panelu.
+
+### Dziennik
+- Statystyki: filtr **emisji** – fonia, CW, wszystkie cyfrowe albo FT8 / FT4 / RTTY / inne cyfrowe.
+
+### Audio
+- Gdy z wejścia radia płynie sama cisza (cyfrowe zera) przez 4 s, panel Audio podpowiada przyczyny: zgoda na mikrofon dla QSO Studio, poziom wyjścia USB w menu radia, kanał z radia. Komunikat o braku zgody wskazuje QSO Studio (wcześniej „Terminal lub Xcode”).
+- **Korektory (EQ odsłuchu i TX)** odświeżone: wartości dB i częstotliwości zawsze w jednej linii (wcześniej łamały się pionowo „+ / 0 / . / 0”), suwaki, gałki i wykres w kolorach systemu – czytelne w jasnym wyglądzie (wcześniej niewidoczna ścieżka i szary prostokąt), wykres z siatką ±6 dB i wypełnieniem, zmienione pasma wyróżnione kolorem. Gdy okno jest za wąskie, korektory układają się jeden pod drugim zamiast się ściskać.
+
 ## 0.9.26 – 2026-12-11
 
 ### Wydanie

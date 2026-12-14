@@ -87,10 +87,18 @@ struct AudioSettingsView: View {
                 }
 
                 // korektory odsłuchu (RX) i nadawania (TX) obok siebie
-                HStack(alignment: .top, spacing: 20) {
-                    EqualizerView(audio: audio)
-                    Divider().frame(height: 160)
-                    TXEqualizerView(audio: audio)
+                // obok siebie, a gdy okno za wąskie - jeden pod drugim (zamiast ściskać suwaki i napisy)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 20) {
+                        EqualizerView(audio: audio)
+                        Divider().frame(height: 160)
+                        TXEqualizerView(audio: audio)
+                    }
+                    VStack(alignment: .leading, spacing: 14) {
+                        EqualizerView(audio: audio)
+                        Divider()
+                        TXEqualizerView(audio: audio)
+                    }
                 }
 
                 // APF - wąski filtr szczytowy dla CW (to samo ustawienie co w zakładce CW)

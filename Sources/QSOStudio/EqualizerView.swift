@@ -24,50 +24,95 @@ struct EqualizerView: View {
                     .frame(width: 190, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(alignment: .bottom, spacing: 6) {
+            HStack(alignment: .bottom, spacing: 4) {
                 ForEach(AudioEqualizer.bands.indices, id: \.self) { index in
                     bandSlider(index)
                 }
             }
+            .fixedSize()
             .disabled(!audio.eqEnabled)
             .opacity(audio.eqEnabled ? 1 : 0.5)
         }
     }
 
     private func bandSlider(_ index: Int) -> some View {
-        let hz = AudioEqualizer.bands[index].hz
-        return VStack(spacing: 2) {
-            Text(String(format: "%+.1f", audio.eqGains[index]))
-                .font(.system(size: 9).monospacedDigit())
-                .foregroundStyle(.secondary)
-            // własny suwak pionowy - obrócony systemowy Slider macOS nie jest rysowany
-            VerticalSlider(value: Binding(get: { audio.eqGains[index] },
-                                          set: { audio.eqGains[index] = ($0 * 2).rounded() / 2 }),   // krok 0,5 dB
-                           range: -12...12, enabled: audio.eqEnabled)
-                .frame(width: 22, height: 110)
-            Text(hz >= 1000 ? String(format: "%.1fk", hz / 1000) : "\(Int(hz))")
-                .font(.system(size: 9).monospacedDigit())
-        }
+        EQBandColumn(hz: AudioEqualizer.bands[index].hz,
+                     value: Binding(get: { audio.eqGains[index] },
+                                    set: { audio.eqGains[index] = ($0 * 2).rounded() / 2 }),   // krok 0,5 dB
+                     enabled: audio.eqEnabled, tint: Theme.accent)
     }
 
     /// Charakterystyka całego korektora 80 Hz … 5 kHz (skala logarytmiczna), ±12 dB.
     private var responseCurve: some View {
+        EQResponseCurve(values: AudioEqualizer.response(audio.eqGains, at: AudioEqualizer.responseGrid),
+                        enabled: audio.eqEnabled, tint: Theme.accent)
+    }
+}
+
+/// Kolumna pasma korektora: wartość dB, suwak pionowy, częstotliwość. Stała szerokość i napisy w jednej linii -
+/// wcześniej w ciasnym oknie wartości i częstotliwości łamały się pionowo („+ / 0 / . / 0”).
+struct EQBandColumn: View {
+    let hz: Double
+    @Binding var value: Double
+    let enabled: Bool
+    let tint: Color
+
+    var body: some View {
+        VStack(spacing: 3) {
+            Text(String(format: "%+.1f", value))
+                .font(.system(size: 9, weight: value == 0 ? .regular : .semibold).monospacedDigit())
+                .foregroundStyle(value == 0 ? Color.secondary : tint)
+                .lineLimit(1)
+                .fixedSize()
+            // własny suwak pionowy - obrócony systemowy Slider macOS nie jest rysowany
+            VerticalSlider(value: $value, range: -12...12, enabled: enabled, tint: tint)
+                .frame(width: 26, height: 110)
+            Text(hz >= 1000 ? String(format: "%.1fk", hz / 1000) : "\(Int(hz))")
+                .font(.system(size: 9).monospacedDigit())
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .fixedSize()
+        }
+        .frame(width: 30)
+    }
+}
+
+/// Wykres charakterystyki korektora (±12 dB): siatka co 6 dB, linia zera, krzywa z delikatnym wypełnieniem.
+/// Kolory z systemu - czytelne w jasnym i ciemnym wyglądzie (wcześniej szary prostokąt w jasnym wyglądzie).
+struct EQResponseCurve: View {
+    let values: [Double]
+    let enabled: Bool
+    let tint: Color
+
+    var body: some View {
         Canvas { context, size in
-            let grid = AudioEqualizer.responseGrid
-            let values = AudioEqualizer.response(audio.eqGains, at: grid)
-            let y = { (db: Double) in size.height / 2 - CGFloat(max(min(db, 12), -12) / 12) * (size.height / 2 - 2) }
+            guard values.count > 1 else { return }
+            let y = { (db: Double) in size.height / 2 - CGFloat(max(min(db, 12), -12) / 12) * (size.height / 2 - 3) }
+            for db in [-6.0, 6.0] {
+                var line = Path()
+                line.move(to: CGPoint(x: 0, y: y(db)))
+                line.addLine(to: CGPoint(x: size.width, y: y(db)))
+                context.stroke(line, with: .color(.primary.opacity(0.08)), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+            }
             var zero = Path()
-            zero.move(to: CGPoint(x: 0, y: size.height / 2))
-            zero.addLine(to: CGPoint(x: size.width, y: size.height / 2))
-            context.stroke(zero, with: .color(.white.opacity(0.2)), lineWidth: 1)
+            zero.move(to: CGPoint(x: 0, y: y(0)))
+            zero.addLine(to: CGPoint(x: size.width, y: y(0)))
+            context.stroke(zero, with: .color(.primary.opacity(0.25)), lineWidth: 1)
             var curve = Path()
             for (i, db) in values.enumerated() {
-                let point = CGPoint(x: size.width * CGFloat(i) / CGFloat(grid.count - 1), y: y(db))
+                let point = CGPoint(x: size.width * CGFloat(i) / CGFloat(values.count - 1), y: y(db))
                 if i == 0 { curve.move(to: point) } else { curve.addLine(to: point) }
             }
-            context.stroke(curve, with: .color(audio.eqEnabled ? Theme.accent : .gray), lineWidth: 1.5)
+            var fill = curve
+            fill.addLine(to: CGPoint(x: size.width, y: y(0)))
+            fill.addLine(to: CGPoint(x: 0, y: y(0)))
+            fill.closeSubpath()
+            let color = enabled ? tint : Color.secondary
+            context.fill(fill, with: .color(color.opacity(0.15)))
+            context.stroke(curve, with: .color(color), lineWidth: 1.5)
         }
-        .background(Color.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 4))
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 5))
+        .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.primary.opacity(0.12), lineWidth: 1))
     }
 }
 
@@ -77,6 +122,7 @@ struct VerticalSlider: View {
     @Binding var value: Double
     let range: ClosedRange<Double>
     var enabled = true
+    var tint: Color = Theme.accent
 
     var body: some View {
         GeometryReader { geo in
@@ -87,23 +133,25 @@ struct VerticalSlider: View {
             let y = knob / 2 + usable * CGFloat(1 - fraction)
             let zeroY = knob / 2 + usable * CGFloat(1 - zeroFraction)
             ZStack(alignment: .top) {
+                // kolory z systemu - ścieżka i gałka widoczne także w jasnym wyglądzie
                 RoundedRectangle(cornerRadius: 2)
-                    .fill(Color.white.opacity(0.12))
+                    .fill(Color.primary.opacity(0.15))
                     .frame(width: 4)
                     .frame(maxWidth: .infinity)
-                Rectangle()                                         // wypełnienie od zera do wartości
-                    .fill(enabled ? Theme.accent : Color.gray)
+                RoundedRectangle(cornerRadius: 2)                   // wypełnienie od zera do wartości
+                    .fill(enabled ? tint : Color.secondary)
                     .frame(width: 4, height: abs(y - zeroY))
                     .offset(y: min(y, zeroY))
                     .frame(maxWidth: .infinity, alignment: .center)
                 Rectangle()                                         // znacznik zera
-                    .fill(Color.white.opacity(0.35))
-                    .frame(width: 12, height: 1)
+                    .fill(Color.primary.opacity(0.35))
+                    .frame(width: 14, height: 1)
                     .offset(y: zeroY)
                 Circle()
-                    .fill(enabled ? Color.white : Color.gray)
+                    .fill(Color(nsColor: .controlColor))
+                    .overlay(Circle().stroke(enabled ? tint.opacity(0.9) : Color.secondary.opacity(0.6), lineWidth: 1.5))
                     .frame(width: knob, height: knob)
-                    .shadow(radius: 1)
+                    .shadow(color: .black.opacity(0.25), radius: 1, y: 0.5)
                     .offset(y: y - knob / 2)
             }
             .contentShape(Rectangle())
@@ -146,48 +194,27 @@ struct TXEqualizerView: View {
                     .frame(width: 190, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(alignment: .bottom, spacing: 5) {
+            HStack(alignment: .bottom, spacing: 4) {
                 ForEach(TXEqualizer.bands.indices, id: \.self) { index in
                     bandSlider(index)
                 }
             }
+            .fixedSize()
             .disabled(!audio.txEQEnabled)
             .opacity(audio.txEQEnabled ? 1 : 0.5)
         }
     }
 
     private func bandSlider(_ index: Int) -> some View {
-        let hz = TXEqualizer.bands[index].hz
-        return VStack(spacing: 2) {
-            Text(String(format: "%+.1f", audio.txEQGains[index]))
-                .font(.system(size: 9).monospacedDigit())
-                .foregroundStyle(.secondary)
-            VerticalSlider(value: Binding(get: { audio.txEQGains[index] },
-                                          set: { audio.txEQGains[index] = ($0 * 2).rounded() / 2 }),   // krok 0,5 dB
-                           range: -12...12, enabled: audio.txEQEnabled)
-                .frame(width: 22, height: 110)
-            Text(hz >= 1000 ? String(format: "%.1fk", hz / 1000) : "\(Int(hz))")
-                .font(.system(size: 9).monospacedDigit())
-        }
+        EQBandColumn(hz: TXEqualizer.bands[index].hz,
+                     value: Binding(get: { audio.txEQGains[index] },
+                                    set: { audio.txEQGains[index] = ($0 * 2).rounded() / 2 }),   // krok 0,5 dB
+                     enabled: audio.txEQEnabled, tint: Theme.tx)
     }
 
     /// Charakterystyka 40 Hz … 4,5 kHz (skala logarytmiczna), ±12 dB.
     private var responseCurve: some View {
-        Canvas { context, size in
-            let grid = TXEqualizer.responseGrid
-            let values = TXEqualizer.response(audio.txEQGains, at: grid)
-            let y = { (db: Double) in size.height / 2 - CGFloat(max(min(db, 12), -12) / 12) * (size.height / 2 - 2) }
-            var zero = Path()
-            zero.move(to: CGPoint(x: 0, y: size.height / 2))
-            zero.addLine(to: CGPoint(x: size.width, y: size.height / 2))
-            context.stroke(zero, with: .color(.white.opacity(0.2)), lineWidth: 1)
-            var curve = Path()
-            for (i, db) in values.enumerated() {
-                let point = CGPoint(x: size.width * CGFloat(i) / CGFloat(grid.count - 1), y: y(db))
-                if i == 0 { curve.move(to: point) } else { curve.addLine(to: point) }
-            }
-            context.stroke(curve, with: .color(audio.txEQEnabled ? Theme.tx : .gray), lineWidth: 1.5)
-        }
-        .background(Color.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 4))
+        EQResponseCurve(values: TXEqualizer.response(audio.txEQGains, at: TXEqualizer.responseGrid),
+                        enabled: audio.txEQEnabled, tint: Theme.tx)
     }
 }

@@ -95,6 +95,9 @@ struct BandmapView: View {
     @AppStorage("bandmap.maxAge") private var maxAgeMinutes = 30
     @AppStorage("bandmap.showPOTA") private var showPOTA = true
     @AppStorage("bandmap.showCluster") private var showCluster = true
+    /// Część pasma: "" - całe, "CW" / "DIGI" / "PHONE" - tylko ten odcinek planu pasma na całą wysokość
+    /// (na 20 m odcinek CW to 70 kHz z 350 - przy całym paśmie spoty CW były ściśnięte).
+    @AppStorage("bandmap.segment") private var segmentRaw = ""
     @State private var follow = true
     @State private var manualCenter: Int?
     @State private var pinnedBand: String?
@@ -108,15 +111,32 @@ struct BandmapView: View {
         Bands.table.first { $0.name == band }?.range ?? 14_000_000...14_350_000
     }
 
+    /// Zakres wybranej części pasma (CW / cyfrowe / fonia) z małym zapasem; całe pasmo, gdy brak takiego odcinka.
+    private var baseRange: ClosedRange<Int> {
+        let band = bandRange
+        guard !segmentRaw.isEmpty else { return band }
+        let kinds: Set<BandSegment.Kind>
+        switch segmentRaw {
+        case "CW": kinds = [.cw]
+        case "DIGI": kinds = [.digi]
+        default: kinds = [.phone, .mixed]
+        }
+        let parts = BandGuide.segments(for: self.band).filter { kinds.contains($0.kind) }
+        guard let low = parts.map(\.low).min(), let high = parts.map(\.high).max(), high > low else { return band }
+        let margin = max((high - low) / 20, 1_000)
+        return max(band.lowerBound, low - margin)...min(band.upperBound, high + margin)
+    }
+
     /// Widoczny zakres (Hz).
     private var window: ClosedRange<Int> {
-        let range = bandRange
+        let range = baseRange
         let width = range.upperBound - range.lowerBound
         var span = spanKHz * 1000
         if spanKHz == 0 { span = width > 2_000_000 ? 500_000 : width }         // UKF: całe pasmo byłoby nieczytelne
         span = min(span, width)
         guard span < width else { return range }
-        let radio = Bands.name(for: rig.activeFreq) == band ? rig.activeFreq : range.lowerBound + width / 2
+        let radio = Bands.name(for: rig.activeFreq) == band && range.contains(rig.activeFreq)
+            ? rig.activeFreq : range.lowerBound + width / 2
         let center = follow ? radio : (manualCenter ?? radio)
         let low = min(max(center - span / 2, range.lowerBound), range.upperBound - span)
         return low...(low + span)
@@ -159,7 +179,7 @@ struct BandmapView: View {
     // MARK: Pasek ustawień
 
     private var controls: some View {
-        HStack(spacing: 10) {
+        FlowLayout(spacing: 10) {                     // w wąskim panelu ustawienia przechodzą do drugiego wiersza
             Picker("", selection: Binding(get: { band }, set: { pinnedBand = $0 == Bands.name(for: rig.activeFreq) ? nil : $0 })) {
                 ForEach(Bands.table.map(\.name), id: \.self) { Text($0).tag($0) }
             }
@@ -172,10 +192,17 @@ struct BandmapView: View {
                 }
             }
             .frame(width: 170)
+            Picker(L("Część"), selection: $segmentRaw) {
+                Text(L("Całe pasmo")).tag("")
+                Text("CW").tag("CW")
+                Text(L("Cyfrowe")).tag("DIGI")
+                Text(L("Fonia")).tag("PHONE")
+            }
+            .frame(width: 170)
+            .help(L("Tylko wybrany odcinek planu pasma na całą wysokość bandmapy - spoty CW nie są ściśnięte"))
             Toggle(L("Za radiem"), isOn: Binding(get: { follow }, set: { follow = $0; if $0 { manualCenter = nil } }))
                 .toggleStyle(.checkbox)
                 .help(L("Widok podąża za częstotliwością radia; kółko myszy przesuwa widok i wyłącza tę opcję"))
-            Divider().frame(height: 16)
             Toggle("DX Cluster", isOn: $showCluster).toggleStyle(.checkbox)
             Toggle("POTA", isOn: $showPOTA).toggleStyle(.checkbox)
             Picker(L("Spoty z"), selection: $maxAgeMinutes) {
@@ -185,7 +212,6 @@ struct BandmapView: View {
                 Text("2 h").tag(120)
             }
             .frame(width: 140)
-            Spacer()
             if let hoverHz {
                 Text(formatFrequency(hoverHz)).font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary)
             }

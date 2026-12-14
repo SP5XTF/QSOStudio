@@ -25,6 +25,8 @@ struct DXClusterView: View {
     @State private var showContinents = false
     @AppStorage("clusterHideWorked") private var hideWorked = false
     @AppStorage("clusterSetsMode") private var setsMode = true
+    /// Jedno kliknięcie spotu stroi radio (jak w POTA); wyłączone - kliknięcie tylko wpisuje znak, stroi dwuklik.
+    @AppStorage("cluster.clickTunes") private var clickTunes = true
     @State private var selection = Set<DXSpot.ID>()
     @State private var password = ""
     @State private var showExtras = false
@@ -142,6 +144,8 @@ struct DXClusterView: View {
                 .popover(isPresented: $showContinents, arrowEdge: .bottom) { continentFilter }
                 .help(L("Kontynent spotującego (np. tylko spoty z Europy) i kontynent stacji DX"))
                 Toggle(L("Ukryj zrobione na tym paśmie"), isOn: $hideWorked)
+                Toggle(L("Kliknięcie stroi radio"), isOn: $clickTunes)
+                    .help(L("Jedno kliknięcie spotu stroi radio i wpisuje znak (jak w POTA). Wyłączone: kliknięcie wpisuje znak, stroi dwuklik albo strzałki ↑↓."))
                 Toggle(L("Ustaw tryb przy strojeniu"), isOn: $setsMode)
                     .help(L("Podwójne kliknięcie ustawia też tryb (CW / SSB / DATA) zgodnie ze spotem"))
                 Text(L("{1} z {2} spotów", filteredSpots.count, cluster.spots.count))
@@ -379,12 +383,12 @@ struct DXClusterView: View {
             // Podwójne kliknięcie: dostrój radio do spotu.
             if let spot = spot(for: ids) { tune(spot) }
         }
-        .help(L("Kliknięcie: znak do dziennika · podwójne kliknięcie albo strzałki ↑↓: dostrój radio · prawy przycisk: więcej"))
+        .help(L("Kliknięcie: znak do dziennika (i strojenie, gdy włączone „Kliknięcie stroi radio”) · podwójne kliknięcie albo strzałki ↑↓: dostrój radio · prawy przycisk: więcej"))
         .onChange(of: selection) { ids in
             guard ids.count == 1, let spot = spot(for: ids) else { return }
             onSelect(spot)
-            // strzałki ↑↓ na liście: od razu strojenie (jak w POTA); kliknięcie myszą - tylko znak do dziennika
-            if NSApp.currentEvent?.type == .keyDown { tune(spot) }
+            // strzałki ↑↓ zawsze stroją; kliknięcie myszą - gdy włączone „Kliknięcie stroi radio” (jak w POTA)
+            if clickTunes || NSApp.currentEvent?.type == .keyDown { tune(spot) }
         }
     }
 

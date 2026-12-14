@@ -8,7 +8,22 @@ struct StatisticsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("stats.period") private var periodRaw = QSOMapPeriod.all.rawValue
 
+    @AppStorage("stats.mode") private var modeFilter = ""
+
     private var period: QSOMapPeriod { QSOMapPeriod(rawValue: periodRaw) ?? .all }
+
+    /// Filtr emisji: "" - wszystkie, "DIGITAL" - wszystkie cyfrowe, albo grupa jak na mapie (PHONE, CW, FT8…).
+    private static let modeFilters: [(tag: String, name: String)] = [
+        ("", L("Wszystkie emisje")), ("PHONE", L("Fonia")), ("CW", "CW"), ("DIGITAL", L("Cyfrowe (wszystkie)")),
+        ("FT8", "FT8"), ("FT4", "FT4"), ("RTTY", "RTTY"), ("DIGI", L("Inne cyfrowe")),
+    ]
+
+    private func matchesMode(_ q: QSO) -> Bool {
+        guard !modeFilter.isEmpty else { return true }
+        let group = QSOMapView.modeGroup(q)
+        if modeFilter == "DIGITAL" { return group != "PHONE" && group != "CW" }
+        return group == modeFilter
+    }
 
     struct Bar: Identifiable {
         let label: String
@@ -25,7 +40,7 @@ struct StatisticsView: View {
 
     private var summary: Summary {
         let since = period.start
-        let list = store.qsos.filter { since == nil || $0.start >= since! }
+        let list = store.qsos.filter { (since == nil || $0.start >= since!) && matchesMode($0) }
         var s = Summary()
         s.qsos = list.count
         s.calls = Set(list.map { QRZClient.baseCall($0.call) }).count
@@ -74,6 +89,10 @@ struct StatisticsView: View {
                     ForEach(QSOMapPeriod.allCases) { Text($0.name).tag($0.rawValue) }
                 }
                 .frame(width: 220)
+                Picker(L("Emisja"), selection: $modeFilter) {
+                    ForEach(Self.modeFilters, id: \.tag) { Text($0.name).tag($0.tag) }
+                }
+                .frame(width: 230)
                 Spacer()
                 Button(L("Zamknij")) { dismiss() }.keyboardShortcut(.cancelAction)
             }

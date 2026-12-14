@@ -207,7 +207,12 @@ final class AudioManager: ObservableObject {
                 if self.listening, self.rx.secondsSinceInput > 5 { self.recoverAudio(L("brak dźwięku z radia")) }
             }
         }
-        rx.onLevel = { [levels = self.levels] level in Task { @MainActor in levels.update(rx: level) } }
+        rx.onLevel = { [weak self, levels = self.levels] level in
+            Task { @MainActor in
+                levels.update(rx: level)
+                self?.checkSilence(level)
+            }
+        }
         tx.onLevel = { [levels = self.levels] level in Task { @MainActor in levels.update(tx: level) } }
         rx.onSamples = { [analyzer = self.analyzer, tap = self.sampleTap, gate = self.spectrumGate] samples, rate in
             if gate.isOpen { analyzer.append(samples, sampleRate: rate) }   // widmo tylko, gdy ktoś je ogląda
@@ -405,6 +410,27 @@ final class AudioManager: ObservableObject {
         return n.contains("usb audio") || n.contains("codec") || n.contains("ft-710") || n.contains("ft710")
     }
 
+    // MARK: - Cisza z radia
+
+    private var silentSince: Date?
+    private var silenceWarned = false
+
+    /// Dźwięk płynie, ale same zera (cyfrowa cisza) przez 4 s: zwykle brak zgody na mikrofon dla QSO Studio
+    /// (macOS podaje wtedy ciszę zamiast błędu) albo zerowy poziom wyjścia USB w menu radia.
+    private func checkSilence(_ level: Float) {
+        guard listening, !keyed else { silentSince = nil; return }        // przy nadawaniu odbiór bywa wyciszony
+        if level > 0.000_001 {
+            silentSince = nil
+            if silenceWarned { silenceWarned = false; message = nil }
+            return
+        }
+        if silentSince == nil { silentSince = Date() }
+        if !silenceWarned, let since = silentSince, Date().timeIntervalSince(since) > 4 {
+            silenceWarned = true
+            message = L("Z „{1}” płynie sama cisza. Sprawdź: Ustawienia systemowe → Prywatność i ochrona → Mikrofon → QSO Studio (włącz i uruchom program ponownie); w menu radia poziom wyjścia audio USB; „Kanał z radia” (Lewy / Prawy).", radioInName)
+        }
+    }
+
     // MARK: - Zgoda na mikrofon
 
     func ensureMicPermission() async -> Bool {
@@ -414,7 +440,7 @@ final class AudioManager: ObservableObject {
         case .notDetermined:
             return await AVCaptureDevice.requestAccess(for: .audio)
         default:
-            message = L("Brak zgody na mikrofon: Ustawienia systemowe → Prywatność i ochrona → Mikrofon (zaznacz Terminal lub Xcode)")
+            message = L("Brak zgody na mikrofon: Ustawienia systemowe → Prywatność i ochrona → Mikrofon → zaznacz QSO Studio (przy „swift run” - Terminal lub Xcode) i uruchom program ponownie")
             return false
         }
     }

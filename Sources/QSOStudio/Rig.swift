@@ -216,6 +216,11 @@ struct RigPreset: Identifiable {
     static let all: [RigPreset] = [
         // Yaesu - nowy CAT tekstowy (FA/MD0)
         RigPreset(model: "Yaesu FT-710", proto: .yaesu, baud: 38400, maxHz: hf4, verified: true),
+        // FTX-1: CAT jak FTDX101 (MD0/MD1, MAIN/SUB, RM4-6), port Enhanced (CAT-1) 38400; PC z numerem głowicy
+        RigPreset(model: "Yaesu FTX-1 Field (10 W)", proto: .yaesu, baud: 38400, maxHz: to70,
+                  note: L("Port CAT-1 (Enhanced COM, pierwszy z dwóch portów USB), 38400 bps; firmware MAIN 1.08 lub nowszy")),
+        RigPreset(model: "Yaesu FTX-1 Optima (SPA-1, 100 W)", proto: .yaesu, baud: 38400, maxHz: to70,
+                  note: L("Port CAT-1 (Enhanced COM, pierwszy z dwóch portów USB), 38400 bps; firmware MAIN 1.08 lub nowszy")),
         RigPreset(model: "Yaesu FTDX10", proto: .yaesu, baud: 38400, maxHz: hf4),
         RigPreset(model: "Yaesu FTDX101D / MP", proto: .yaesu, baud: 38400, maxHz: hf4),
         RigPreset(model: "Yaesu FT-991 / FT-991A", proto: .yaesu, baud: 38400, maxHz: to70),
@@ -288,12 +293,12 @@ struct RigPreset: Identifiable {
     static let noCatPTTModels = ["IC-706", "IC-718", "IC-746PRO", "IC-756PRO", "X108G"]
 
     /// Radiostacje z dwoma odbiornikami (Main/Sub).
-    static let dualReceiverModels = ["IC-9700", "IC-9100", "IC-910H", "IC-7610", "IC-7851", "FTDX101", "TS-990"]
+    static let dualReceiverModels = ["IC-9700", "IC-9100", "IC-910H", "IC-7610", "IC-7851", "FTDX101", "FTX-1", "TS-990"]
 
     /// Radiostacje o mocy innej niż 100 W.
     static let ratedPowers: [String: Int] = [
         "FTDX101D / MP": 200, "FTDX5000": 200, "TS-990": 200, "IC-7851": 200,
-        "IC-705": 10, "IC-905": 10, "KX3": 15, "K4": 100, "K2": 15,
+        "IC-705": 10, "IC-905": 10, "FTX-1 Field": 10, "KX3": 15, "K4": 100, "K2": 15,
         "FT-817": 5, "G90": 20, "X6100": 10, "X5105": 5, "X108G": 20, "QDX": 5, "uSDX": 5
     ]
 
@@ -532,7 +537,17 @@ final class YaesuDriver: SemicolonRigDriver, RigDriver {
     var hasPowerMeter: Bool { true }
 
     func ptt(_ on: Bool) { sendText(on ? "TX1;" : "TX0;", quiet: false) }
-    func setPower(_ watts: Int) { sendText(String(format: "PC%03ld;", min(max(watts, 5), profile.ratedPower)), quiet: false) }
+    /// FTX-1: PC z numerem urządzenia - 1 głowica Field (5-10 W), 2 wzmacniacz SPA-1 (5-100 W).
+    private var isFTX1: Bool { profile.model.contains("FTX-1") }
+
+    func setPower(_ watts: Int) {
+        let w = min(max(watts, 5), profile.ratedPower)
+        if isFTX1 {
+            sendText(String(format: "PC%ld%03ld;", profile.ratedPower > 10 ? 2 : 1, w), quiet: false)
+        } else {
+            sendText(String(format: "PC%03ld;", w), quiet: false)
+        }
+    }
     func setTuner(_ on: Bool) { sendText(on ? "AC001;" : "AC000;", quiet: false) }
     func startTune() { sendText("AC002;", quiet: false) }
     func selectVFO(_ vfo: RigVFO) { sendText(vfo == .a ? "VS0;" : "VS1;", quiet: false) }
@@ -572,7 +587,7 @@ final class YaesuDriver: SemicolonRigDriver, RigDriver {
             return
         }
         if let txMode {
-            sendText(profile.model.contains("FTDX101") ? "MD1\(txMode.rawValue);" : "SV;MD0\(txMode.rawValue);SV;", quiet: false)
+            sendText(profile.model.contains("FTDX101") || isFTX1 ? "MD1\(txMode.rawValue);" : "SV;MD0\(txMode.rawValue);SV;", quiet: false)
         }
         sendText("ST1;", quiet: false)
     }
@@ -624,7 +639,9 @@ final class YaesuDriver: SemicolonRigDriver, RigDriver {
             } else if id == "4" {                            // ALC 0-255 (pełna skala miernika ALC)
                 onReading?(RigReading(alc: Double(min(value, 255)) / 255, raw: "ALC \(value)"))
             }
-        case "PC": if let watts = Int(args) { onReading?(RigReading(powerSetting: watts)) }
+        case "PC":                                           // FTX-1: "PC1nnn" / "PC2nnn" (głowica / SPA-1)
+            let digits = isFTX1 && args.count == 4 ? args.dropFirst() : args
+            if let watts = Int(digits) { onReading?(RigReading(powerSetting: watts)) }
         case "AC": if let last = args.last { onReading?(RigReading(tunerOn: last != "0")) }
         case "SM":                                           // "SM0nnn" - 0-255 (tabela FT-710)
             if let raw = Int(args.dropFirst()) {
