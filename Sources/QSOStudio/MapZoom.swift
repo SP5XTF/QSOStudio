@@ -47,9 +47,31 @@ final class ZoomableMKMapView: MKMapView {
         super.magnify(with: event)
     }
 
+    /// Dwuklik na punkcie mapy (np. przemienniku) - zamiast przybliżenia wywołuje akcję punktu.
+    var onAnnotationDoubleClick: ((MKAnnotation) -> Bool)?
+
     override func mouseDown(with event: NSEvent) {
-        if event.clickCount >= 2 { noteZoom() }               // dwuklik przybliża
+        if event.clickCount >= 2 {
+            if let action = onAnnotationDoubleClick, let annotation = annotation(at: event), action(annotation) { return }
+            noteZoom()                                          // dwuklik przybliża
+        }
         super.mouseDown(with: event)
+    }
+
+    /// Punkt mapy pod kursorem (widok punktu na wierzchu wygrywa).
+    private func annotation(at event: NSEvent) -> MKAnnotation? {
+        let point = convert(event.locationInWindow, from: nil)
+        var hit: NSView? = hitTest(convert(point, to: superview))
+        while let view = hit {
+            if let annotationView = view as? MKAnnotationView { return annotationView.annotation }
+            if view === self { break }
+            hit = view.superview
+        }
+        // zapas: punkt, którego widok obejmuje miejsce kliknięcia
+        for annotation in annotations {
+            if let view = view(for: annotation), view.frame.contains(point) { return annotation }
+        }
+        return nil
     }
 
     /// Wywoływane z delegata (mapViewDidChangeVisibleRegion / regionDidChange).

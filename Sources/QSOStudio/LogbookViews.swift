@@ -258,7 +258,7 @@ struct QuickLogView: View {
             draft.message = L("Nieprawidłowy znak")
             return
         }
-        guard cat.activeFreq > 0 else {
+        guard cat.activeFreq > 0 || QO100Station.shared.logEnabled else {     // QO-100: częstotliwości z panelu
             draft.message = L("Brak częstotliwości - połącz radio albo wpisz częstotliwość na pasku radia")
             return
         }
@@ -273,6 +273,7 @@ struct QuickLogView: View {
         // łączność przez satelitę (panel Satelity → „Łączności przez satelitę”): PROP_MODE, SAT_NAME, FREQ_RX
         SatelliteTracker.shared.apply(to: &qso)
         RepeaterStore.shared.apply(to: &qso)                 // łączność przez przemiennik (PROP_MODE=RPT)
+        QO100Station.shared.apply(to: &qso)                  // łączność przez QO-100 (panel QO-100)
         if let ref = draft.activePOTARef {
             qso.extra["SIG"] = "POTA"
             qso.extra["SIG_INFO"] = ref

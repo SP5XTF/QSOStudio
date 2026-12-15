@@ -122,6 +122,8 @@ final class FT8Manager: ObservableObject {
     @Published var brightness: Double { didSet { save("brightness", brightness); pushLevels() } }
     @Published var contrast: Double { didSet { save("contrast", contrast); pushLevels() } }
     @Published var onlyCQ: Bool { didSet { save("onlyCQ", onlyCQ) } }
+    /// Po otwarciu panelu: radio w DATA-U i na częstotliwości FT8/FT4 bieżącego pasma (jak WSJT-X przy wyborze trybu).
+    @Published var prepareRadioOnOpen: Bool { didSet { save("prepareRadio", prepareRadioOnOpen) } }
     /// Włączone kategorie wyróżniania (lista z polami wyboru jak „Decode Highlighting” w WSJT-X).
     @Published var highlightEnabled: Set<FTHighlight> {
         didSet { save("highlights", highlightEnabled.map(\.rawValue).sorted()) }
@@ -136,7 +138,13 @@ final class FT8Manager: ObservableObject {
             // odpowiadamy stacji (albo ona nam) - znak od razu w formularzu dziennika (dane z QRZ, „czy już była”);
             // zapis automatyczny po RR73 / 73 czyści potem formularz
             let call = dxCall.uppercased()
-            if FTMessageInfo.isCallsign(call) { logbook?.prefill(call) }
+            if FTMessageInfo.isCallsign(call) {
+                logbook?.prefill(call)
+                // karta stacji (zdjęcie, mapa trasy) od razu na wybraną stację - wcześniej zostawała poprzednio
+                // oglądana z dziennika, gdy formularz nie przeliczył znaku
+                CallLookup.shared.request(call, using: AppServices.shared.qrz,
+                                          gridHint: dxGrid.isEmpty ? nil : dxGrid, debounce: false)
+            }
         }
     }
     /// Dane z QRZ/HamQTH pobrane w tle zaraz po wyborze stacji (QSO trwa ok. minuty) - zapis QSO od razu z imieniem,
@@ -270,6 +278,7 @@ final class FT8Manager: ObservableObject {
         brightness = d.object(forKey: "ft8.brightness") as? Double ?? 0
         contrast = d.object(forKey: "ft8.contrast") as? Double ?? 35
         onlyCQ = d.object(forKey: "ft8.onlyCQ") as? Bool ?? false
+        prepareRadioOnOpen = d.object(forKey: "ft8.prepareRadio") as? Bool ?? true
         let highlights = (d.stringArray(forKey: "ft8.highlights"))
             .map { Set($0.compactMap(FTHighlight.init(rawValue:))) } ?? FTHighlight.defaultEnabled
         highlightEnabled = highlights
@@ -381,6 +390,18 @@ final class FT8Manager: ObservableObject {
     }
 
     func setRadioDataU() { if let cat { cat.setMode(cat.digitalModeCode) } }
+
+    /// Otwarcie panelu FT8: radio na częstotliwość wybierania bieżącego trybu na tym paśmie i w DATA-U.
+    /// Wcześniej panel nie ruszał radia - jeśli było poza 14,074 / 7,074… albo w USB, dekodów nie było, dopóki nie
+    /// kliknęło się FT4 i z powrotem FT8 (to dopiero przestrajało radio).
+    func prepareRadioForPanel() {
+        guard prepareRadioOnOpen, enabled, let cat, cat.isConnected, cat.activeFreq > 0, !transmitting else { return }
+        if let target = mode.dialFrequency(sameBandAs: cat.activeFreq), abs(target - cat.activeFreq) > 500 {
+            tune(to: target)                                 // częstotliwość i DATA-U razem
+        } else if !cat.inDigitalMode {
+            cat.setMode(cat.digitalModeCode)
+        }
+    }
 
     /// Zmiana FT8 ↔ FT4: radio na częstotliwość nowego trybu na tym samym paśmie (40 m: 7,074 ↔ 7,0475 MHz).
     private func retuneForMode() {

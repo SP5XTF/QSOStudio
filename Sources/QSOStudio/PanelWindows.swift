@@ -91,6 +91,8 @@ struct PanelContentView: View {
                          listeningFilter: audio.listeningFilter)
         case .satellites:
             SatellitesPanel(tracker: SatelliteTracker.shared, logbook: services.logbook, rig: rig)
+        case .qo100:
+            QO100Panel(station: QO100Station.shared, rig: rig, audio: audio)
         case .repeaters:
             RepeatersPanel(rig: rig, logbook: services.logbook)
         case .catlog:

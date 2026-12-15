@@ -11,7 +11,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
     case cluster, pota, bandmap, alerts
     case ft8, cw, rtty, psk, sstv, contest
     case propagation, heard, swr
-    case rigs, audio, spectrum, rfscope, satellites, repeaters, catlog
+    case rigs, audio, spectrum, rfscope, satellites, qo100, repeaters, catlog
     case profile, config
 
     var id: String { rawValue }
@@ -75,6 +75,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .spectrum: return L("Widmo audio")
         case .rfscope: return L("Skop RF (wodospad radia)")
         case .satellites: return L("Satelity")
+        case .qo100: return "QO-100"
         case .repeaters: return L("Przemienniki")
         case .catlog: return L("Dziennik CAT")
         case .profile: return L("Profil stacji…")
@@ -114,6 +115,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .spectrum: return "waveform"
         case .rfscope: return "water.waves"
         case .satellites: return "globe.europe.africa"
+        case .qo100: return "dot.radiowaves.up.forward"
         case .repeaters: return "antenna.radiowaves.left.and.right.circle"
         case .catlog: return "terminal"
         case .profile: return "person.text.rectangle"
@@ -131,7 +133,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         Group(title: "Dziennik", items: [.log, .sideLogs, .addQSO, .contest, .stats, .map, .awards, .qsl, .services]),
         Group(title: "Spoty", items: [.cluster, .pota, .bandmap, .alerts]),
         Group(title: "Emisje", items: [.ft8, .cw, .rtty, .psk, .sstv]),
-        Group(title: "Narzędzia", items: [.rfscope, .satellites, .repeaters, .propagation, .heard, .swr, .spectrum]),
+        Group(title: "Narzędzia", items: [.rfscope, .satellites, .qo100, .repeaters, .propagation, .heard, .swr, .spectrum]),
         Group(title: "Ustawienia", items: [.profile, .rigs, .audio, .catlog, .config]),
         Group(title: "Plik", items: [.importADIF, .exportADIF, .backup, .restore])
     ]
@@ -513,6 +515,9 @@ struct MainView: View {
                 detailContent(maxPanel: maxPanel, card: card)
                     .frame(width: width, height: height)
             }
+            // nowy widok przewijania przy zmianie kierunków: przy starcie okno chwilę jest niższe (pasek kart,
+            // odtwarzanie rozmiaru), włączał się suwak pionowy i treść zostawała przesunięta do góry
+            .id(axes.rawValue)
             .frame(width: geo.size.width, height: geo.size.height)
         }
         .background(backdrop)

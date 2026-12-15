@@ -327,6 +327,17 @@ struct SatelliteWorldMap: View {
                 path.closeSubpath()
                 context.fill(path, with: .color(.yellow.opacity(0.10)))
                 context.stroke(path, with: .color(.yellow.opacity(0.7)), lineWidth: 1.2)
+                // elewacja ≥ 10° - praktyczny zasięg łączności (przerywana)
+                let radius10 = look.footprintRadiusKm(minElevation: 10)
+                if radius10 > 50 {
+                    let inner = Self.unwrapped(Self.circle(center: sub, radiusKm: radius10))
+                    var innerPath = Path()
+                    innerPath.move(to: point(inner[0], dx))
+                    for c in inner.dropFirst() { innerPath.addLine(to: point(c, dx)) }
+                    innerPath.closeSubpath()
+                    context.stroke(innerPath, with: .color(.yellow.opacity(0.55)),
+                                   style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                }
                 let p = point(sub, dx)
                 guard p.x > -40, p.x < size.width + 40 else { continue }
                 context.fill(Path(ellipseIn: CGRect(x: p.x - 7, y: p.y - 7, width: 14, height: 14)), with: .color(.yellow))

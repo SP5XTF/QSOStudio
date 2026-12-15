@@ -142,7 +142,15 @@ struct RigProfile: Codable, Identifiable, Hashable {
 
     /// Radio ma tryb DATA (DATA-U / USB-D / PKT). Bez niego (np. IC-706MKIIG, TS-480, FT-817/857/897) emisje
     /// cyfrowe (FT8, PSK, pomiar SWR z tonem) idą w zwykłym USB - dźwięk z wejścia ACC/DATA radia.
+    /// Modele bez trybu DATA rozpoznawane po nazwie - niezależnie od sterownika (także Hamlib / rigctld) i adresu
+    /// CI-V (np. profil IC-706MKIIG ze zmienionym adresem albo przez Hamlib dostawał DATA-U).
+    static let noDataModels = ["IC-706", "IC-718", "IC-746PRO", "IC-910H", "FT-817", "FT-818", "FT-857", "FT-897",
+                               "FT-450", "FT-840", "FT-1000", "TS-480", "TS-50", "TS-570", "X108", "X5105"]
+
     var hasDataMode: Bool {
+        if Self.noDataModels.contains(where: { model.uppercased().contains($0.uppercased()) || name.uppercased().contains($0.uppercased()) }) {
+            return false
+        }
         switch proto {
         case .icom:
             // radia bez trybu DATA po adresie CI-V - także w profilach utworzonych przed dodaniem tej opcji:
@@ -216,11 +224,11 @@ struct RigPreset: Identifiable {
     static let all: [RigPreset] = [
         // Yaesu - nowy CAT tekstowy (FA/MD0)
         RigPreset(model: "Yaesu FT-710", proto: .yaesu, baud: 38400, maxHz: hf4, verified: true),
-        // FTX-1: CAT jak FTDX101 (MD0/MD1, MAIN/SUB, RM4-6), port Enhanced (CAT-1) 38400; PC z numerem głowicy
-        RigPreset(model: "Yaesu FTX-1 Field (10 W)", proto: .yaesu, baud: 38400, maxHz: to70,
-                  note: L("Port CAT-1 (Enhanced COM, pierwszy z dwóch portów USB), 38400 bps; firmware MAIN 1.08 lub nowszy")),
-        RigPreset(model: "Yaesu FTX-1 Optima (SPA-1, 100 W)", proto: .yaesu, baud: 38400, maxHz: to70,
-                  note: L("Port CAT-1 (Enhanced COM, pierwszy z dwóch portów USB), 38400 bps; firmware MAIN 1.08 lub nowszy")),
+        // FTX-1: CAT jak FTDX101 (MD0/MD1, MAIN/SUB, RM4-6), port Enhanced (CAT-1) 38400. Jedno radio: Field
+        // (głowica 10 W) albo Optima (głowica + SPA-1: 100 W i skrzynka antenowa) - program rozpoznaje SPA-1
+        // po odpowiedzi PC (PC1… głowica, PC2… SPA-1).
+        RigPreset(model: "Yaesu FTX-1", proto: .yaesu, baud: 38400, maxHz: to70,
+                  note: L("Field i Optima (SPA-1) - wzmacniacz i tuner rozpoznawane samoczynnie. Port CAT-1 (Enhanced COM, pierwszy z dwóch portów USB), 38400 bps; firmware MAIN 1.08 lub nowszy")),
         RigPreset(model: "Yaesu FTDX10", proto: .yaesu, baud: 38400, maxHz: hf4),
         RigPreset(model: "Yaesu FTDX101D / MP", proto: .yaesu, baud: 38400, maxHz: hf4),
         RigPreset(model: "Yaesu FT-991 / FT-991A", proto: .yaesu, baud: 38400, maxHz: to70),
@@ -537,19 +545,30 @@ final class YaesuDriver: SemicolonRigDriver, RigDriver {
     var hasPowerMeter: Bool { true }
 
     func ptt(_ on: Bool) { sendText(on ? "TX1;" : "TX0;", quiet: false) }
-    /// FTX-1: PC z numerem urządzenia - 1 głowica Field (5-10 W), 2 wzmacniacz SPA-1 (5-100 W).
+    /// FTX-1: PC z numerem urządzenia - 1 głowica Field (do 10 W), 2 wzmacniacz SPA-1 (do 100 W).
     private var isFTX1: Bool { profile.model.contains("FTX-1") }
+    /// FTX-1 z SPA-1 (Optima)? Z odpowiedzi PC; nil - jeszcze nie wiadomo (wtedy wg profilu: stare profile
+    /// „FTX-1 Field (10 W)” - głowica, pozostałe - SPA-1).
+    private var ftx1HasAmp: Bool?
+    private var ftx1Amp: Bool { ftx1HasAmp ?? !profile.model.contains("Field") }
 
     func setPower(_ watts: Int) {
-        let w = min(max(watts, 5), profile.ratedPower)
         if isFTX1 {
-            sendText(String(format: "PC%ld%03ld;", profile.ratedPower > 10 ? 2 : 1, w), quiet: false)
+            let maxW = ftx1Amp ? 100 : 10
+            let w = min(max(watts, ftx1Amp ? 5 : 1), maxW)
+            sendText(String(format: "PC%ld%03ld;", ftx1Amp ? 2 : 1, w), quiet: false)
         } else {
-            sendText(String(format: "PC%03ld;", w), quiet: false)
+            sendText(String(format: "PC%03ld;", min(max(watts, 5), profile.ratedPower)), quiet: false)
         }
     }
-    func setTuner(_ on: Bool) { sendText(on ? "AC001;" : "AC000;", quiet: false) }
-    func startTune() { sendText("AC002;", quiet: false) }
+    func setTuner(_ on: Bool) {
+        if isFTX1, !ftx1Amp { onLog?(L("FTX-1 Field nie ma skrzynki antenowej - tuner jest we wzmacniaczu SPA-1 (Optima)")); return }
+        sendText(on ? "AC001;" : "AC000;", quiet: false)
+    }
+    func startTune() {
+        if isFTX1, !ftx1Amp { onLog?(L("FTX-1 Field nie ma skrzynki antenowej - tuner jest we wzmacniaczu SPA-1 (Optima)")); return }
+        sendText("AC002;", quiet: false)
+    }
     func selectVFO(_ vfo: RigVFO) { sendText(vfo == .a ? "VS0;" : "VS1;", quiet: false) }
     /// FTDX101: odbiornik główny/pomocniczy to też VS0/VS1.
     func selectReceiver(main: Bool) { selectVFO(main ? .a : .b) }
@@ -640,6 +659,14 @@ final class YaesuDriver: SemicolonRigDriver, RigDriver {
                 onReading?(RigReading(alc: Double(min(value, 255)) / 255, raw: "ALC \(value)"))
             }
         case "PC":                                           // FTX-1: "PC1nnn" / "PC2nnn" (głowica / SPA-1)
+            if isFTX1, args.count == 4, let head = args.first {
+                let amp = head == "2"
+                if ftx1HasAmp != amp {
+                    ftx1HasAmp = amp
+                    onLog?(amp ? L("FTX-1: wzmacniacz SPA-1 (Optima) - moc do 100 W, skrzynka antenowa")
+                               : L("FTX-1: sama głowica (Field) - moc do 10 W, bez skrzynki antenowej"))
+                }
+            }
             let digits = isFTX1 && args.count == 4 ? args.dropFirst() : args
             if let watts = Int(digits) { onReading?(RigReading(powerSetting: watts)) }
         case "AC": if let last = args.last { onReading?(RigReading(tunerOn: last != "0")) }
@@ -1060,15 +1087,52 @@ final class IcomDriver: SerialRigDriver, RigDriver {
         case .dataFM: pair = (0x05, true)
         }
         let (code, data) = pair
-        if mode26Candidate, supportsMode26 != false {
+        let via26 = mode26Candidate && supportsMode26 != false
+        if via26 {
             // 26 00 <tryb> <DATA 00/01> <filtr 01> - jedna komenda, radio nie gubi DATA po zmianie trybu
-            // (IC-7300MK2 po 06 + 1A 06 zostawał w USB zamiast USB-D)
             pendingMode26 = (code, data)
             enqueue([0x26, 0x00, code, data ? 0x01 : 0x00, 0x01])
         } else {
             enqueueLegacyMode(code: code, data: data)
         }
         onLog?(L("→ CI-V: tryb {1}", mode.label))
+        verifyMode(code: code, data: data, via26: via26)
+    }
+
+    private var modeCheckSerial = 0
+
+    /// BK-IN odczytany z radia (CI-V 16 47): 0 wył., 1 semi, 2 full; nil - jeszcze bez odpowiedzi.
+    private(set) var breakIn: Int?
+
+    /// Odczyt BK-IN (odpowiedź po chwili w `breakIn`) - do „Sprawdź radio” w CW.
+    func requestBreakIn() {
+        breakIn = nil
+        enqueue([0x16, 0x47])
+    }
+
+    /// Włączenie BK-IN (semi) - „Popraw” w „Sprawdź radio”.
+    func setBreakIn(_ value: Int) {
+        enqueue([0x16, 0x47, UInt8(max(0, min(2, value)))])
+    }
+
+    /// Po 1,5 s sprawdzenie odczytu z radia: gdy tryb / DATA się nie zgadza, druga próba drugim sposobem
+    /// (26 → 06 + 1A 06). Część IC-7300 przyjmuje komendę 26 (FB), ale jej nie wykonuje.
+    private func verifyMode(code: UInt8, data: Bool, via26: Bool) {
+        modeCheckSerial += 1
+        let serial = modeCheckSerial
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard let self, self.modeCheckSerial == serial else { return }
+            let ok = self.baseMode == code && (!self.profile.dataCommand || self.dataOn == data)
+            guard !ok else { return }
+            if via26 {
+                self.supportsMode26 = false
+                self.onLog?(L("CI-V: radio nie wykonało komendy 26 - tryb przez 06 i 1A 06"))
+                self.enqueueLegacyMode(code: code, data: data)
+            } else {
+                self.onLog?(L("! CI-V: radio nie przeszło w żądany tryb (06 / 1A 06) - sprawdź adres CI-V i ustawienia CI-V w radiu"))
+            }
+        }
     }
 
     /// Tryb starym sposobem: 06 <tryb>, potem 1A 06 <DATA> <filtr DATA>.
@@ -1297,6 +1361,9 @@ final class IcomDriver: SerialRigDriver, RigDriver {
             guard let mode = payload.first else { return }
             baseMode = mode
             publishMode()
+        case 0x16 where payload.first == 0x47 && payload.count >= 2:
+            // BK-IN: 00 wył., 01 semi BK-IN, 02 full BK-IN
+            breakIn = Int(payload[payload.startIndex + 1])
         case 0x1A:
             guard payload.count >= 2, payload.first == 0x06 else { return }
             dataOn = payload[payload.startIndex + 1] != 0

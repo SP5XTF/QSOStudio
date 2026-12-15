@@ -5,6 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var signalSources: [DispatchSourceSignal] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        UpdateChecker.shared.checkAtLaunch()                // nowa wersja na GitHubie (raz na dobę)
         // Ikona w Docku przy uruchamianiu z Xcode / swift run (w .app ikonę daje Info.plist).
         if Bundle.main.bundleURL.pathExtension != "app",
            let url = Bundle.module.url(forResource: "AppIcon", withExtension: "png"), let icon = NSImage(contentsOf: url) {

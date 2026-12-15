@@ -1,5 +1,42 @@
 # Historia zmian
 
+## 0.9.28 – 2026-12-15
+
+### QO-100
+- Nowy panel **QO-100** (Narzędzia): transponder NB Es'hail-2 z częstotliwością w satelicie jako główną – plan pasma AMSAT-DL (kliknięcie stroi), szybkie przyciski (beacony, FT8, częstotliwość ratunkowa), strojenie kółkiem i przyciskami.
+- **Konwertery**: LO odbioru (LNB) i nadawania (upkonwerter) z typowymi wartościami, poprawki w Hz i **kalibracja dryfu LNB na beaconie** (CW albo PSK) jednym kliknięciem.
+- **Sterowanie radiem przez CAT**: split, tryb satelitarny MAIN/SUB, dwa radia albo sam odbiór; emisja USB / CW / DATA-U; gałka radia przestraja QO-100, a nadawanie idzie za odbiorem.
+- **WebSDR BATC (Goonhilly)** w panelu, strojony razem z QO-100, oraz **dźwięk WebSDR do dekoderów** (FT8, CW, RTTY, PSK, SSTV) przez urządzenie pętli BlackHole – z odsłuchem na dotychczasowych głośnikach.
+- WebSDR uruchamiany przyciskiem **Słuchaj WebSDR** i zatrzymywany **Wyłącz WebSDR**; gra dalej po przejściu do innego panelu (np. SSTV dekoduje obrazki z QO-100, FT8) – wcześniej trzeba było szukać przełącznika, żeby go wyłączyć.
+- **Dziennik**: łączności z formularza, FT8, RTTY, PSK i SSTV jako QO-100 – PROP_MODE=SAT, SAT_NAME=QO-100, SAT_MODE=S/X, FREQ (13 cm) i FREQ_RX (3 cm); także bez podłączonego radia. FT8 i emisje cyfrowe zapisują teraz również pola satelitarne z panelu Satelity.
+
+### Drobne
+- **Skop RF**: tabliczki spotów znów stroją radio – uchwyt podziału widmo / waterfall leżał nad nimi i przejmował kliknięcia (tabliczka pokazywała podpowiedź uchwytu).
+- **Edycja łączności**: RST w jednym wierszu – „RST nad. / RST odb.  +30 / +25”.
+- **Przemienniki**: dwuklik na pinezce na mapie ustawia przemiennik w radiu – jak dwuklik na liście (FM – do pracy, inne – nasłuch).
+- **CW → Sprawdź radio** w Iconach: BK-IN odczytywany z radia (CI-V 16 47) – zielony ✓ przy semi / full BK-IN, problem przy wyłączonym; *Popraw ustawienia* włącza semi BK-IN.
+- **Satelity**: na obu mapach drugi, przerywany okrąg – obszar, z którego satelita jest co najmniej **10° nad horyzontem** (praktyczny zasięg łączności); zewnętrzny okrąg to jak dotąd horyzont 0°.
+- **FTX-1 przez wbudowany Hamlib** (model 1840, wsparcie Hamlib 4.7 w wersji alfa) – gdy profil używa Hamlib zamiast wbudowanego sterownika.
+
+### Radio
+- **Yaesu FTX-1** jako jeden model (zamiast osobnych Field i Optima): program sam rozpoznaje wzmacniacz SPA-1 po odpowiedzi radia na komendę mocy (`PC1…` – sama głowica, do 10 W; `PC2…` – SPA-1, do 100 W ze skrzynką antenową) i pisze to w Dzienniku CAT. Bez SPA-1 przyciski tunera i *Strój* nie wysyłają komend, tylko wyjaśniają, że tuner jest we wzmacniaczu. Profile utworzone w 0.9.27 działają dalej.
+
+### Tryb DATA i FT8
+- **Zmiana pasma z trybem** (przyciski pasm FT8, spoty, POTA): najpierw częstotliwość, potem tryb i jeszcze raz tryb po chwili – radio po przejściu na inne pasmo brało tryb z pamięci pasma (USB zamiast USB-D, m.in. FTX-1). Tryb jest wysyłany także wtedy, gdy program uważał, że radio już jest w DATA.
+- Program **nie zapamiętuje już „radio bez DATA”** po nieudanej próbie (stare wpisy skasowane) – jedna chwilowa porażka przełączała potem na stałe FT8 i przyciski pasm w USB. Radia bez DATA rozpoznaje profil (opcja *Tryby DATA*).
+- Radia bez trybu DATA (IC-706 / MKII / MKIIG, IC-718, IC-746PRO, IC-910H, FT-817/818/857/897, FT-450, TS-480 i inne) rozpoznawane także po **nazwie modelu** – niezależnie od adresu CI-V i sterownika (Hamlib / rigctld). Wcześniej po wyłączeniu zapamiętywania IC-706MKIIG z innym adresem albo przez Hamlib dostawał DATA-U i FT8 pokazywał „Radio w trybie USB – Ustaw radio: DATA-U”.
+- Icom: po zmianie trybu program po 1,5 s sprawdza odczyt z radia i, gdy DATA się nie włączyło, ponawia starym sposobem (06 + 1A 06) – część IC-7300 przyjmuje komendę 26, ale jej nie wykonuje. Dziennik CAT opisuje, co się stało.
+- Panel FT8: nowa opcja **Ustaw radio** (domyślnie włączona) – po otwarciu panelu radio przechodzi na częstotliwość FT8/FT4 bieżącego pasma i w DATA-U. Wcześniej dekodów nie było, dopóki nie kliknęło się FT4 i z powrotem FT8.
+- Wybór stacji w FT8 od razu pokazuje ją w **Karcie stacji** (dane, zdjęcie, mapa) – wcześniej zostawała poprzednio oglądana stacja z dziennika.
+
+### Okno główne
+- Pasek kart w oknie głównym chowany pewniej (także gdy macOS odtwarza go chwilę po starcie albo okno trafiło do grupy z panelami).
+- Okno główne nie ma już paska kart („QSO Studio  +”) – był zbędny i zabierał miejsce. Karty dalej działają w oknach paneli.
+- Po uruchomieniu górna część okna (pasek radia z częstotliwością) nie jest już przesunięta do góry – wcześniej trzeba było przewinąć myszą.
+
+### Aktualizacje
+- **Sprawdzanie aktualizacji**: po starcie (najwyżej raz na dobę) program sprawdza najnowsze opublikowane wydanie na GitHubie i pokazuje okno *Dostępna nowa wersja* z przyciskami *Pobierz DMG*, *Co nowego*, *Później* i *Pomiń tę wersję*. Ręcznie: *QSO Studio → Sprawdź aktualizacje…*; wyłączenie: *Sprawdzaj aktualizacje automatycznie* w tym samym menu. Szkice i wersje testowe są pomijane.
+
 ## 0.9.27 – 2026-12-14
 
 ### Radio

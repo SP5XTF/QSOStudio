@@ -405,9 +405,12 @@ final class CWManager: ObservableObject {
             let isCW = cat.modeCode == "3" || cat.modeCode == "7"
             var items = [RadioCheckItem(name: L("Tryb"), value: cat.modeName, status: isCW ? .ok : .problem)]
             let icom = cat.selectedProfile?.proto == .icom
-            // ⓘ = tego radio nie podaje przez CAT (nie błąd) - opis w podpowiedzi okna
-            items.append(RadioCheckItem(name: "BK-IN", value: icom ? L("nie do odczytu przez CAT - włącz w radiu (BK-IN / F-BKIN)")
-                                                                   : L("nie do odczytu przez CAT - włącz w radiu"), status: .info))
+            // Icom: BK-IN odczytywany przez CI-V 16 47 (niżej, po odpowiedzi radia); inne - ⓘ (CAT tego nie podaje)
+            let icomDriver = icom ? cat.activeIcomDriver : nil
+            if icomDriver == nil {
+                items.append(RadioCheckItem(name: "BK-IN", value: icom ? L("nie do odczytu przez CAT - włącz w radiu (BK-IN / F-BKIN)")
+                                                                       : L("nie do odczytu przez CAT - włącz w radiu"), status: .info))
+            }
             if method == .line {
                 // port klucza - to da się sprawdzić bez menu radia
                 if keyPort.isEmpty {
@@ -432,7 +435,29 @@ final class CWManager: ObservableObject {
                                             value: icom ? L("CI-V 17 przez port CAT {1}", cat.selectedPort) : L("przez CAT ({1})", cat.selectedPort),
                                             status: .ok))
             }
-            radioCheck = items
+            guard let icomDriver else {
+                radioCheck = items
+                return
+            }
+            // odczyt BK-IN z Icoma: odpowiedź po chwili
+            checkingRadio = true
+            icomDriver.requestBreakIn()
+            let found = items
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 700_000_000)
+                guard let self else { return }
+                var list = found
+                let names = [0: L("wyłączony"), 1: "semi BK-IN", 2: "full BK-IN"]
+                if let value = icomDriver.breakIn {
+                    list.insert(RadioCheckItem(name: "BK-IN", value: names[value] ?? "\(value)",
+                                               status: value == 0 ? .problem : .ok), at: 1)
+                } else {
+                    list.insert(RadioCheckItem(name: "BK-IN", value: L("brak odpowiedzi - włącz w radiu (BK-IN / F-BKIN)"),
+                                               status: .info), at: 1)
+                }
+                self.radioCheck = list
+                self.checkingRadio = false
+            }
             return
         }
         checkingRadio = true
@@ -487,6 +512,7 @@ final class CWManager: ObservableObject {
             if method == .radioKeyer { cat.send("KR1;") }          // typ klucza zostaje - to ustawienie użytkownika
             cat.send("BI1;")
         }
+        if let icom = cat.activeIcomDriver, icom.breakIn == 0 { icom.setBreakIn(1) }   // Icom: semi BK-IN
         if !(cat.modeCode == "3" || cat.modeCode == "7") { cat.setMode("3") }   // CW-U na aktywnym VFO
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 600_000_000)

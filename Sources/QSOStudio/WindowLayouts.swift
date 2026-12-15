@@ -261,10 +261,33 @@ enum MainWindowRef {
 struct MainWindowTagger: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
-        DispatchQueue.main.async { [weak view] in if let w = view?.window { MainWindowRef.set(w) } }
+        DispatchQueue.main.async { [weak view] in
+            guard let w = view?.window else { return }
+            MainWindowRef.set(w)
+            MainWindowTagger.hideTabBar(w)
+            // macOS odtwarza pasek kart chwilę po starcie (stan okna) - jeszcze dwa razy
+            for delay in [0.8, 2.5] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak w] in
+                    if let w { MainWindowTagger.hideTabBar(w) }
+                }
+            }
+        }
         return view
     }
     func updateNSView(_ view: NSView, context: Context) {}
+
+    /// Okno główne bez kart: zbędny pasek „QSO Studio  +” zabierał miejsce i przy starcie przesuwał treść.
+    /// Najpierw schowanie paska (przy .disallowed okno nie ma już grupy kart i pasek zostawał), potem blokada kart;
+    /// gdy okno główne trafiło do grupy z panelami - panele wracają do osobnych okien.
+    @MainActor static func hideTabBar(_ w: NSWindow) {
+        if let others = w.tabbedWindows?.filter({ $0 !== w }), !others.isEmpty {
+            for other in others { other.moveTabToNewWindow(nil) }
+        }
+        w.tabbingMode = .automatic
+        if w.tabGroup?.isTabBarVisible == true { w.toggleTabBar(nil) }
+        w.tabbingIdentifier = "qsostudio.main"
+        w.tabbingMode = .disallowed
+    }
 }
 
 // MARK: - Pasek kart zawsze widoczny

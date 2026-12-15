@@ -331,14 +331,9 @@ final class RigController: ObservableObject {
                 // radia, które na pewno mają DATA (Icomy z 1A 06 / 26, Kenwood, Elecraft z komendą DATA): nie
                 // zapamiętujemy „bez DATA” - to zwykle chwilowy problem z komendą, a zapamiętanie przełączało potem
                 // FT8 i wybór DATA-U w oknie głównym na stałe w USB (IC-7300)
-                if Self.surelyHasDataMode(profile) {
-                    appendLog(L("! {1} nie przeszło w DATA-U - sprawdź odpowiedzi radia w Dzienniku CAT", profile.name))
-                } else {
-                    noDataLearned.insert(profile.id.uuidString)
-                    objectWillChange.send()                   // przyciski „Ustaw radio: USB”, komunikaty FT8
-                    appendLog(L("! {1} nie przechodzi w DATA-U - emisje cyfrowe będą w USB", profile.name))
-                    refreshModeCode()
-                }
+                // bez zapamiętywania „radio bez DATA”: jedna nieudana próba (np. chwilowo zajęty CAT) przełączała
+                // potem na stałe FT8 i przyciski pasm w USB. Radia bez DATA rozpoznaje profil (opcja Tryby DATA).
+                appendLog(L("! {1} nie przeszło w DATA-U - sprawdź odpowiedzi radia w Dzienniku CAT", profile.name))
             }
         }
         guard isConnected else { return }
@@ -591,7 +586,14 @@ final class RigController: ObservableObject {
         } else if target == .dataU || target == .dataL {
             dataModeRequestedAt = Date()
         }
-        guard let target, target != activeMode else {
+        guard let target else {
+            setFrequency(hz)
+            return
+        }
+        // zmiana pasma: radio przy przejściu na inne pasmo często bierze tryb z pamięci pasma (np. USB zamiast
+        // USB-D), więc najpierw częstotliwość, potem tryb - i tryb jeszcze raz po chwili
+        let bandChange = Bands.name(for: hz) != Bands.name(for: activeFreq)
+        if target == activeMode, !bandChange {
             setFrequency(hz)
             return
         }
@@ -599,12 +601,15 @@ final class RigController: ObservableObject {
             setFrequency(hz)                                       // tylko komunikat o zakresie
             return
         }
+        if bandChange { setFrequency(hz) }
         setMode(target)
-        setFrequency(hz)
+        if !bandChange { setFrequency(hz) }
         guard isConnected else { return }
         Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 300_000_000)
-            self?.setFrequency(hz)
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            guard let self else { return }
+            if bandChange { self.setMode(target) }
+            self.setFrequency(hz)                                  // zmiana trybu potrafi przesunąć VFO (np. CW)
         }
     }
 
@@ -884,9 +889,13 @@ final class RigController: ObservableObject {
     /// Radio bez trybu DATA wykryte w pracy: prośba o DATA-U, a radio zostało w USB - zapamiętane dla profilu.
     /// Profile, które nie przeszły w DATA (zapamiętane). Nowy klucz: stare wpisy (np. IC-7300 oznaczony błędnie
     /// przed poprawką trybu DATA) nie obowiązują.
-    private var noDataLearned: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "rig.noDataMode2") ?? []) {
-        didSet { UserDefaults.standard.set(Array(noDataLearned), forKey: "rig.noDataMode2") }
-    }
+    /// Dawniej: profile zapamiętane jako „bez DATA” po nieudanej próbie. Już nie zapamiętujemy (stare wpisy
+    /// kasowane przy starcie) - zostaje tylko dla zgodności kodu.
+    private var noDataLearned: Set<String> = {
+        UserDefaults.standard.removeObject(forKey: "rig.noDataMode")
+        UserDefaults.standard.removeObject(forKey: "rig.noDataMode2")
+        return []
+    }()
 
     /// Radia z pewnym trybem DATA - nigdy nie oznaczane jako „bez DATA”.
     static func surelyHasDataMode(_ profile: RigProfile) -> Bool {

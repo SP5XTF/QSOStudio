@@ -682,6 +682,11 @@ struct RFScopeView: View {
                                              cwPitchHz: 700, lowHz: lowHz, highHz: highHz)
                     }
                 }
+                // uchwyt podziału pod tabliczkami spotów - wcześniej leżał nad nimi i przejmował kliknięcia
+                // (tabliczka pokazywała podpowiedź uchwytu, a kliknięcie nie stroiło radia)
+                .overlay(alignment: .topLeading) {
+                    if look.mode == .flat { splitHandle(height: size.height) }
+                }
                 .overlay(alignment: .top) {
                     if let cluster, let pota {
                         RFScopeSpotMarks(cluster: cluster, pota: pota, lowHz: lowHz, highHz: highHz, canTune: canTune,
@@ -690,9 +695,6 @@ struct RFScopeView: View {
                     }
                 }
                 .overlay(alignment: .topLeading) { cursor(in: size) }
-                .overlay(alignment: .topLeading) {
-                    if look.mode == .flat { splitHandle(height: size.height) }
-                }
                 .contentShape(Rectangle())
                 .onContinuousHover { phase in
                     switch phase {
@@ -731,7 +733,7 @@ struct RFScopeView: View {
             .frame(maxWidth: .infinity)
             .frame(height: 10)
             .contentShape(Rectangle())
-            .offset(y: traceHeight(height) - 5)
+            .offset(y: max(traceHeight(height) - 5, 34))           // nie na wierszach tabliczek spotów
             .onHover { inside in
                 if inside { NSCursor.resizeUpDown.push() } else { NSCursor.pop() }
             }

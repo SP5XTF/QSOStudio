@@ -159,6 +159,9 @@ struct FT8View: View {
                 .pickerStyle(.segmented)
                 .frame(width: 110)
                 Toggle(L("Dekodowanie"), isOn: $ft8.enabled)
+                    .help(L("Włącza i wyłącza dekoder FT8/FT4 (np. gdy panel jest otwarty, a radio pracuje inną emisją)"))
+                Toggle(L("Ustaw radio"), isOn: $ft8.prepareRadioOnOpen)
+                    .help(L("Po otwarciu panelu radio przechodzi na częstotliwość FT8/FT4 bieżącego pasma i w DATA-U"))
                 Picker(L("Wodospad"), selection: $waterfallPlace) {
                     Text(L("Na środku")).tag(0)
                     Text(L("W panelu")).tag(1)
@@ -326,7 +329,10 @@ struct FT8WaterfallView: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 4))
-        .onAppear { ft8.setWaterfallVisible(true) }
+        .onAppear {
+            ft8.setWaterfallVisible(true)
+            ft8.prepareRadioForPanel()
+        }
         .onDisappear { ft8.setWaterfallVisible(false) }
         .onChange(of: ft8.enabled) { _ in ft8.refreshWaterfall() }
     }

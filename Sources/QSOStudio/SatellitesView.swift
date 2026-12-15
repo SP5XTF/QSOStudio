@@ -642,6 +642,8 @@ struct SatelliteMap: NSViewRepresentable {
 
     static let trackTag = "qsostudio.sat.track"
     static let footprintTag = "qsostudio.sat.footprint"
+    /// Wewnętrzny okrąg: satelita co najmniej 10° nad horyzontem (praktyczny zasięg łączności).
+    static let footprint10Tag = "qsostudio.sat.footprint10"
 
     /// Zasięg: punkty o ciągłej długości geograficznej (przez południk 180° bez skoku - MapKit rysuje takie
     /// wielokąty w poprzek 180°), a gdy zasięg obejmuje biegun - domknięty przez biegun.
@@ -750,7 +752,10 @@ struct SatelliteMap: NSViewRepresentable {
             }
         }
         // zasięg i satelita - co sekundę
-        map.removeOverlays(map.overlays.filter { ($0 as? MKShape)?.title == Self.footprintTag })
+        map.removeOverlays(map.overlays.filter {
+            let title = ($0 as? MKShape)?.title
+            return title == Self.footprintTag || title == Self.footprint10Tag
+        })
         if let look {
             let sub = CLLocationCoordinate2D(latitude: look.subLatitude, longitude: look.subLongitude)
             // zasięg jako wielokąt z punktów na kole wielkim (MKCircle to koło w rzucie Mercatora - przy dużym
@@ -758,6 +763,12 @@ struct SatelliteMap: NSViewRepresentable {
             let footprint = Self.footprintPolygon(center: sub, radiusKm: look.footprintRadiusKm)
             footprint.title = Self.footprintTag
             map.addOverlay(footprint, level: .aboveRoads)
+            let radius10 = look.footprintRadiusKm(minElevation: 10)
+            if radius10 > 50 {
+                let inner = Self.footprintPolygon(center: sub, radiusKm: radius10)
+                inner.title = Self.footprint10Tag
+                map.addOverlay(inner, level: .aboveRoads)
+            }
             if let sat = c.satellite {
                 sat.coordinate = sub
                 sat.title = satName
@@ -835,6 +846,14 @@ struct SatelliteMap: NSViewRepresentable {
                 r.strokeColor = NSColor.systemYellow.withAlphaComponent(0.85)
                 r.lineWidth = 2
                 r.lineDashPattern = [6, 4]
+                return r
+            }
+            if let polygon = overlay as? MKPolygon, tag == SatelliteMap.footprint10Tag {
+                let r = MKPolygonRenderer(polygon: polygon)          // elewacja ≥ 10°: linia przerywana, bez wypełnienia
+                r.fillColor = .clear
+                r.strokeColor = NSColor.systemYellow.withAlphaComponent(0.55)
+                r.lineWidth = 1.2
+                r.lineDashPattern = [4, 4]
                 return r
             }
             if let polygon = overlay as? MKPolygon, tag == SatelliteMap.footprintTag {

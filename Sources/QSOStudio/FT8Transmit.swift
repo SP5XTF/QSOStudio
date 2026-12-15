@@ -620,6 +620,8 @@ extension FT8Manager {
         if let home = Geo.coordinate(fromGrid: qso.myGrid), let remote = Geo.coordinate(fromGrid: qso.grid) {
             qso.extra["DISTANCE"] = String(Int(Geo.distanceKm(home, remote).rounded()))
         }
+        SatelliteTracker.shared.apply(to: &qso)              // łączność przez satelitę (panel Satelity)
+        QO100Station.shared.apply(to: &qso)                  // FT8 przez QO-100 (panel QO-100)
         logbook.add(qso)
         logbook.autoLogged = (call, qso.id)
         loggedCall = base

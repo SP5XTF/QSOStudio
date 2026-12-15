@@ -374,6 +374,10 @@ struct ProfileCommands: Commands {
         // „O programie QSO Studio” - standardowe okno macOS z autorem i podziękowaniami
         CommandGroup(replacing: .appInfo) {
             Button(L("O programie QSO Studio")) { AboutPanel.show() }
+            Button(L("Sprawdź aktualizacje…")) { UpdateChecker.shared.check(manual: true) }
+            Toggle(L("Sprawdzaj aktualizacje automatycznie"), isOn: Binding(
+                get: { UpdateChecker.autoCheck },
+                set: { UserDefaults.standard.set($0, forKey: UpdateChecker.autoKey) }))
         }
         CommandGroup(after: .appInfo) {
             Button(L("Profil stacji…")) { openWindow(id: "profile") }

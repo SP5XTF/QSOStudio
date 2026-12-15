@@ -317,6 +317,14 @@ struct LookAngles {
         let re = 6378.137
         return re * acos(re / (re + altitudeKm))
     }
+    /// Promień obszaru, z którego satelita jest co najmniej `degrees` nad horyzontem (km po powierzchni Ziemi).
+    /// Kąt środkowy λ = arccos(Re·cos(el) / (Re + h)) − el. Przy 10° - praktyczny zasięg łączności.
+    func footprintRadiusKm(minElevation degrees: Double) -> Double {
+        let re = 6378.137
+        let el = degrees * .pi / 180
+        let lambda = acos(re * cos(el) / (re + altitudeKm)) - el
+        return re * max(0, lambda)
+    }
 }
 
 enum Orbit {

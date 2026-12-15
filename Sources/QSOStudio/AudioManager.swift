@@ -313,6 +313,22 @@ final class AudioManager: ObservableObject {
         restartAudioPaths()
     }
 
+    /// Wejście „Z radia” z urządzenia pętli (BlackHole) - dźwięk WebSDR do dekoderów. Wyjście do radia (TX)
+    /// zostaje bez zmian (inaczej niż przy wyborze kodeka radia, który zmienia też wyjście TX).
+    func useLoopbackInput(_ id: AudioDeviceID) {
+        guard inputs.contains(where: { $0.id == id }) else { return }
+        radioIn = id
+        restartAudioPaths()
+        startListeningIfStopped()
+    }
+
+    /// Wejście radia z powrotem (po wyłączeniu dźwięku WebSDR).
+    func restoreRadioInput(_ id: AudioDeviceID) {
+        guard id != 0, inputs.contains(where: { $0.id == id }) else { return }
+        radioIn = id
+        restartAudioPaths()
+    }
+
     /// Wyjście odsłuchu (głośniki / słuchawki Maca) - zmiana w trakcie odsłuchu, bez jego zatrzymywania.
     func selectSpeaker(_ id: AudioDeviceID) {
         guard id == 0 || outputs.contains(where: { $0.id == id }), id != speakerOut else { return }

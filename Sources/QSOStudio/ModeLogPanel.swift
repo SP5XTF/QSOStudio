@@ -111,13 +111,16 @@ struct ModeLogPanel: View {
 
     private func save() {
         let callsign = call.trimmingCharacters(in: .whitespaces).uppercased()
-        guard QRZClient.baseCall(callsign).count >= 3, cat.activeFreq > 0 else { return }
+        // QO-100 przez WebSDR: radio może być niepodłączone - częstotliwości daje panel QO-100
+        guard QRZClient.baseCall(callsign).count >= 3, cat.activeFreq > 0 || QO100Station.shared.logEnabled else { return }
         let now = Date()
         let report = preset.defaultRST
-        let qso = logbook.makeQSO(call: callsign, start: startedAt ?? now, end: now, freqHz: cat.activeFreq,
+        var qso = logbook.makeQSO(call: callsign, start: startedAt ?? now, end: now, freqHz: cat.activeFreq,
                                   preset: preset, rstSent: rstSent.isEmpty ? report : rstSent,
                                   rstRcvd: rstRcvd.isEmpty ? report : rstRcvd, name: name, qth: qth,
                                   grid: grid, comment: comment, record: lookup.record)
+        SatelliteTracker.shared.apply(to: &qso)
+        QO100Station.shared.apply(to: &qso)
         logbook.add(qso)
         let f = DateFormatter()
         f.timeZone = TimeZone(identifier: "UTC")

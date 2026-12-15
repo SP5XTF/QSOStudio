@@ -66,7 +66,12 @@ struct RepeatersPanel: View {
                 sourcesBar
             }
             .frame(width: 330)
-            RepeaterMap(rows: Array(list.prefix(3000)), home: home, selectedID: $selectedID)
+            RepeaterMap(rows: Array(list.prefix(3000)), home: home, selectedID: $selectedID) { id in
+                // dwuklik na pinezce - jak dwuklik na liście: FM - do pracy, inne - nasłuch
+                guard let r = repeater(id), rig.isConnected else { return }
+                selectedID = id
+                if r.isFM { work(r) } else { listen(r) }
+            }
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .frame(minWidth: 260, maxWidth: .infinity, maxHeight: .infinity)
             detail(selected)
@@ -348,6 +353,8 @@ struct RepeaterMap: NSViewRepresentable {
     let rows: [RepeatersPanel.Row]
     let home: CLLocationCoordinate2D?
     @Binding var selectedID: String?
+    /// Dwuklik na pinezce przemiennika (id) - ustawienie w radiu.
+    var onActivate: ((String) -> Void)? = nil
 
     final class Pin: MKPointAnnotation {
         var repeaterID = ""
@@ -409,6 +416,12 @@ struct RepeaterMap: NSViewRepresentable {
         HeardMeMap.apply(style: 0, to: map)
         map.delegate = context.coordinator
         map.showsZoomControls = true
+        let coordinator = context.coordinator
+        map.onAnnotationDoubleClick = { [weak coordinator] annotation in
+            guard let pin = annotation as? Pin, let coordinator, let action = coordinator.parent.onActivate else { return false }
+            action(pin.repeaterID)
+            return true
+        }
         return map
     }
 

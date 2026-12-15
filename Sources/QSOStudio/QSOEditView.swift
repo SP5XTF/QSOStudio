@@ -91,9 +91,16 @@ struct QSOEditView: View {
                     Picker(L("Tryb"), selection: $modeLabel) {
                         ForEach(modeOptions, id: \.self) { Text($0).tag($0) }
                     }
-                    HStack {
-                        TextField(L("RST nad."), text: $rstSent)
-                        TextField(L("RST odb."), text: $rstRcvd)
+                    // jeden wiersz „RST nad. / RST odb.   +30 / +25” - wcześniej dwa pola z etykietami w jednym
+                    // wierszu formularza wyglądały jak „+30  RST odb.”
+                    LabeledContent(L("RST nad. / RST odb.")) {
+                        HStack(spacing: 4) {
+                            TextField("", text: $rstSent, prompt: Text("59"))
+                                .labelsHidden().multilineTextAlignment(.trailing).frame(width: 60)
+                            Text("/").foregroundStyle(.secondary)
+                            TextField("", text: $rstRcvd, prompt: Text("59"))
+                                .labelsHidden().frame(width: 60)
+                        }
                     }
                 }
                 Section(L("Wysyłka do usług")) {
