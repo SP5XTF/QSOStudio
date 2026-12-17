@@ -132,13 +132,16 @@ struct QuickLogView: View {
 
             if let ref = draft.activePOTARef {
                 HStack(spacing: 6) {
-                    Image(systemName: "leaf").foregroundStyle(Theme.ok)
-                    Text(verbatim: "POTA: " + ref + (draft.potaPark.isEmpty ? "" : " – " + draft.potaPark))
+                    Image(systemName: draft.potaProgram == "SOTA" ? "mountain.2" : (draft.potaProgram == "WWFF" ? "tree" : "leaf"))
+                        .foregroundStyle(Theme.ok)
+                    Text(verbatim: draft.potaProgram + ": " + ref + (draft.potaPark.isEmpty ? "" : " – " + draft.potaPark))
                         .font(.caption.bold())
                     Button { draft.potaRef = "" } label: { Image(systemName: "xmark.circle") }
                         .buttonStyle(.plain)
                         .help(L("Usuń numer parku z tej łączności"))
-                    Text(L("zapis: SIG=POTA, SIG_INFO, POTA_REF")).font(.caption2).foregroundStyle(.secondary)
+                    Text(draft.potaProgram == "SOTA" ? L("zapis: SOTA_REF")
+                         : (draft.potaProgram == "WWFF" ? L("zapis: SIG=WWFF, SIG_INFO, WWFF_REF") : L("zapis: SIG=POTA, SIG_INFO, POTA_REF")))
+                        .font(.caption2).foregroundStyle(.secondary)
                 }
             }
             if draft.call.count >= 3 {
@@ -258,7 +261,7 @@ struct QuickLogView: View {
             draft.message = L("Nieprawidłowy znak")
             return
         }
-        guard cat.activeFreq > 0 || QO100Station.shared.logEnabled else {     // QO-100: częstotliwości z panelu
+        guard cat.activeFreq > 0 || QO100Station.shared.isLogging else {     // QO-100: częstotliwości z panelu
             draft.message = L("Brak częstotliwości - połącz radio albo wpisz częstotliwość na pasku radia")
             return
         }
@@ -275,9 +278,18 @@ struct QuickLogView: View {
         RepeaterStore.shared.apply(to: &qso)                 // łączność przez przemiennik (PROP_MODE=RPT)
         QO100Station.shared.apply(to: &qso)                  // łączność przez QO-100 (panel QO-100)
         if let ref = draft.activePOTARef {
-            qso.extra["SIG"] = "POTA"
-            qso.extra["SIG_INFO"] = ref
-            qso.extra["POTA_REF"] = ref
+            switch draft.potaProgram {
+            case "SOTA":
+                qso.extra["SOTA_REF"] = ref
+            case "WWFF":
+                qso.extra["SIG"] = "WWFF"
+                qso.extra["SIG_INFO"] = ref
+                qso.extra["WWFF_REF"] = ref
+            default:
+                qso.extra["SIG"] = "POTA"
+                qso.extra["SIG_INFO"] = ref
+                qso.extra["POTA_REF"] = ref
+            }
             if qso.comment.isEmpty { qso.comment = "POTA " + ref }
         }
         store.add(qso)
@@ -409,6 +421,8 @@ final class QuickLogDraft: ObservableObject {
     @Published var potaRef = ""
     @Published var potaPark = ""
     @Published var potaCall = ""
+    /// Program numeru ze spotu: "POTA", "SOTA" albo "WWFF".
+    @Published var potaProgram = "POTA"
 
     /// Numer parku obowiązuje, dopóki w polu jest znak tego aktywatora.
     var activePOTARef: String? {
@@ -433,6 +447,7 @@ final class QuickLogDraft: ObservableObject {
         potaRef = ""
         potaPark = ""
         potaCall = ""
+        potaProgram = "POTA"
         self.preset = preset
         rstSent = preset.defaultRST
         rstRcvd = preset.defaultRST
@@ -950,6 +965,12 @@ struct LogbookWindowView: View {
         Button(L("Wyślij SPOT…")) { prepareSpot(ids) }
             .disabled(spotCommand(ids) == nil)
         Button(ids.count > 1 ? L("Eksportuj {1} QSO do ADIF…", ids.count) : L("Eksportuj do ADIF…")) { exportADIF(ids: ids) }
+            .disabled(ids.isEmpty)
+        Divider()
+        Button(L("Do kolejki QSL (papier)")) { QSLPrintModel.setQueued(ids, queued: true, in: store) }
+            .disabled(ids.isEmpty)
+            .help(L("QSL_SENT=R - łączności pojawią się w panelu „Druk QSL”"))
+        Button(L("Usuń z kolejki QSL")) { QSLPrintModel.setQueued(ids, queued: false, in: store) }
             .disabled(ids.isEmpty)
         Divider()
         Button(L("Usuń…")) {

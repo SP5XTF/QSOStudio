@@ -19,6 +19,7 @@ struct PropagationView: View {
             VStack(alignment: .leading, spacing: 14) {
                 header
                 qthPanel
+                PathPredictionPanel(service: service, myGrid: myGrid)
                 HStack(alignment: .top, spacing: 14) {
                     solarPanel
                     kpPanel.frame(width: 340)

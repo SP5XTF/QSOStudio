@@ -89,8 +89,15 @@ struct StationInfoBox: View {
                         Label(String(format: target.precise ? "%.0f km" : "≈ %.0f km", km), systemImage: "ruler")
                         Spacer()
                         Label(String(format: "%.0f° (LP %.0f°)", sp, lp), systemImage: "location.north.line")
+                        RotorBeamButtons(rotator: RotatorController.shared, bearing: sp)
                     }
                     .font(.system(size: 12).monospacedDigit())
+                    .onAppear { RotatorController.shared.stationBearing = sp; RotatorController.shared.stationCall = call }
+                    .onChange(of: sp) { value in
+                        RotatorController.shared.stationBearing = value
+                        RotatorController.shared.stationCall = call
+                    }
+                    .onDisappear { RotatorController.shared.stationBearing = nil }
                 } else if myGrid.isEmpty {
                     Text(L("Ustaw swój lokator w Profilu stacji, aby widzieć odległość i azymut."))
                         .font(.caption2).foregroundStyle(.secondary)

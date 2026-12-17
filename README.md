@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Wersja" src="https://img.shields.io/badge/wersja-0.9.28_beta-orange">
+  <img alt="Wersja" src="https://img.shields.io/badge/wersja-0.9.29_beta-orange">
   <img alt="macOS" src="https://img.shields.io/badge/macOS-13%2B-blue">
   <img alt="Swift" src="https://img.shields.io/badge/Swift-5.9-F05138">
   <img alt="Licencja" src="https://img.shields.io/badge/licencja-GPL--3.0-green">
@@ -40,6 +40,7 @@ obsługiwane przez Hamlib) na pasmach od 160 m do 23 cm. Można też logować be
 - Siatka DX Stats (pasmo × emisja dla kraju i stacji), zapisane filtry dziennika.
 - Profile stacji (dom, /P, park POTA…) i aktywności przełączające profil, radio i panel jednym kliknięciem.
 - Import i eksport ADIF, automatyczna kopia w iCloud Drive, odbiór łączności z WSJT-X / JTDX (UDP).
+- **Druk QSL**: kolejka papierowych QSL, etykiety Avery / Brother i karty 14 × 9 cm do PDF, oznaczanie wysłanych.
 - Zawody: CQ WW, CQ WPX, IARU HF, SP DX Contest, ARRL DX, zawody ogólne i cotygodniowe mini-zawody CW
   (CWT, SST, MST, TTC z etapami), eksport Cabrillo.
 
@@ -54,23 +55,30 @@ obsługiwane przez Hamlib) na pasmach od 160 m do 23 cm. Można też logować be
 - PTT przez CAT albo linią DTR / RTS (port CAT lub osobny interfejs), z przycisku albo klawisza (spacja, F1–F12),
   limit czasu nadawania, tuner (włącz/wyłącz, strojenie).
 - Kilka radiostacji naraz – spot, przemiennik czy satelita trafia do radia, które obsługuje dane pasmo.
+- **Rotor anteny**: Hamlib `rotctld` albo rotor podłączony do Maca (GS-232, SPID, EasyComm, DCU-1, RT-21…),
+  obrót na stację krótką / długą drogą jednym kliknięciem.
+- **Klucznik głosowy**: 6 komunikatów nagranych mikrofonem Maca, nadawanie z PTT, powtarzanie CQ.
 
 **Spoty i emisje**
-- DX Cluster (do 4 węzłów naraz) i POTA – kliknięcie spotu wypełnia formularz, dwuklik albo strzałki stroją radio.
-  Alerty o stacjach i krajach.
+- DX Cluster (do 4 węzłów naraz), POTA, **SOTA i WWFF** – kliknięcie spotu wypełnia formularz, dwuklik albo
+  strzałki stroją radio. Alerty o stacjach i krajach.
+- **Czat ON4KST** (UKF, mikrofale, EME) z listą stacji, odległością i azymutem.
 - Bandmapa z planem pasma: spoty z klastra i POTA na skali częstotliwości obok częstotliwości radia.
 - FT8/FT4, CW (linia DTR/RTS albo klucz radia przez CAT, podsłuch nadawanych znaków w Macu), RTTY, PSK31/63, SSTV –
   dźwięk przez kodek USB radia.
 - **Przemienniki**: baza przemienniki.net i HearHam, mapa, import CHIRP / KML / GPX, ustawienie w radiu dwuklikiem.
 - **Satelity**: przeloty nad lokatorem, mapa ze śladem i zasięgiem, wykres biegunowy, efekt Dopplera,
   łączności satelitarne w dzienniku (PROP_MODE=SAT, SAT_NAME) – orbity CelesTrak, nadajniki SatNOGS DB.
+- **QO-100**: transponder NB (plan pasma, konwertery, kalibracja LNB, WebSDR BATC, spoty z klastra) i WB DATV
+  (widmo z Goonhilly na żywo, wykryte sygnały, strojenie MiniTioune / WinterHill).
 - **CAT Share** – serwer rigctld (127.0.0.1:4532): WSJT-X, JTDX i inne programy sterują radiem przez QSO Studio.
 
 **Narzędzia**
 - **Skop RF radia z wodospadem**: Icom IC-7300 / IC-7300MK2 (i IC-705, IC-9700, IC-7610, IC-905) przez CI-V,
   Yaesu FT-710 przez wbudowany układ USB FT4222 (biblioteka FTDI LibFT4222 instalowana osobno). Strojenie kliknięciem,
   spoty i plan pasma na skopie.
-- Pomiar SWR anteny (krzywa pasma, zapis i porównanie), propagacja (indeksy, Kp, mapy NOAA),
+- Pomiar SWR anteny (krzywa pasma, zapis i porównanie), propagacja (indeksy, Kp, mapy NOAA,
+  **prognoza do stacji** – godziny × pasma z niezawodnością łączności),
   „Jak mnie słychać” (PSKReporter i Reverse Beacon Network na mapie).
 - Panele w osobnych oknach, grupowanie okien w karty i zapisane układy okien (*Okno → Układy okien*, ⌥⌘1…⌥⌘9).
 
@@ -160,10 +168,11 @@ control, DX Cluster, POTA, digital modes and station tools.
 - **Log:** QLog-style entry form with country, distance, bearing and local time; QRZ/HamQTH lookup with photo;
   LoTW, eQSL, QRZ Logbook, Club Log, HRDLog, Cloudlog/Wavelog, WRL; awards; DX Stats grid; saved filters;
   station profiles and activities; ADIF; iCloud backup; WSJT-X UDP.
-- **Spots and modes:** DX Cluster (up to 4 nodes), POTA, bandmap with band plan, alerts; FT8/FT4, CW, RTTY, PSK31/63, SSTV over the radio's USB audio; satellites with Doppler; repeaters; contests incl. CWT/SST/MST/TTC.
-- **Radio extras:** several radios at once (routing by band), PTT via CAT or DTR/RTS lines, CAT Share (rigctld server for WSJT-X/JTDX).
+- **Spots and modes:** DX Cluster (up to 4 nodes), POTA, SOTA, WWFF, ON4KST chat, bandmap with band plan, alerts; FT8/FT4, CW, RTTY, PSK31/63, SSTV over the radio's USB audio; satellites with Doppler; QO-100 NB and WB DATV; repeaters; contests incl. CWT/SST/MST/TTC.
+- **Radio extras:** several radios at once (routing by band), PTT via CAT or DTR/RTS lines, CAT Share (rigctld server for WSJT-X/JTDX), antenna rotator (rotctld or built-in Hamlib), voice keyer.
+- **QSL printing:** paper QSL queue, Avery / Brother labels and 14 × 9 cm cards as PDF.
 - **Windows:** detachable panels, window tabs and saved window layouts.
-- **Tools:** radio RF scope with waterfall (IC-7300 / IC-7300MK2 and other Icoms via CI-V, FT-710 via its FT4222 USB chip), antenna SWR sweep, propagation, "who hears me" (PSKReporter, RBN).
+- **Tools:** radio RF scope with waterfall (IC-7300 / IC-7300MK2 and other Icoms via CI-V, FT-710 via its FT4222 USB chip), antenna SWR sweep, propagation with a per-station path prediction, "who hears me" (PSKReporter, RBN).
 
 Build: `./build_app.sh --install` (or `--dmg` for a disk image; pushing a `v*` tag builds the DMG on GitHub Actions). The interface is available in Polish and English (Settings → Program).
 Licence: GPL-3.0. Status: beta – please report issues with the contents of **Radio → CAT log**.

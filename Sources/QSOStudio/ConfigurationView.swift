@@ -3,7 +3,7 @@ import SwiftUI
 /// Okno „Konfiguracja” (⌘,): wszystkie ustawienia w jednym miejscu, z opisami działów.
 struct ConfigurationView: View {
     enum Section: String, CaseIterable, Identifiable {
-        case station, radios, audio, display, ft8, cw, cluster, services, alerts, catShare, program
+        case station, radios, audio, display, ft8, cw, rotator, cluster, services, alerts, catShare, program
         var id: String { rawValue }
 
         /// Sekcje w menu (wszystkie - „Widmo i wodospad” wróciła razem ze skopem RF: FT-710 i Icom CI-V).
@@ -17,6 +17,7 @@ struct ConfigurationView: View {
             case .display: return L("Widmo i wodospad")
             case .ft8: return "FT8/FT4"
             case .cw: return L("CW – kluczowanie")
+            case .rotator: return L("Rotor")
             case .cluster: return "DX Cluster"
             case .services: return L("Dziennik i serwisy")
             case .alerts: return L("Alerty")
@@ -33,6 +34,7 @@ struct ConfigurationView: View {
             case .display: return "waveform"
             case .ft8: return "square.grid.3x3"
             case .cw: return "dot.radiowaves.right"
+            case .rotator: return "location.north.circle"
             case .cluster: return "antenna.radiowaves.left.and.right"
             case .services: return "book.closed"
             case .alerts: return "bell"
@@ -49,6 +51,7 @@ struct ConfigurationView: View {
             case .display: return L("Skop RF radia (FT-710 przez USB, IC-7300 / IC-7300MK2 i inne Icom przez CI-V) oraz widmo audio i wodospady emisji: źródło skopu, paleta, prędkość, skala, spoty na skopie.")
             case .ft8: return L("Zachowanie sekwencji FT8/FT4 (limit wywołań, kolejność wołających, praca split) i zgłaszanie odebranych stacji do PSKReporter.")
             case .cw: return L("Jak program nadaje CW: linią DTR/RTS portu szeregowego (dokładne tempo) albo kluczem radia przez CAT (FT-710, Kenwood, Elecraft, Icom, Hamlib).")
+            case .rotator: return L("Rotor anteny: Hamlib rotctld przez sieć albo rotor podłączony do Maca (GS-232, SPID, EasyComm, DCU-1, RT-21…) przez wbudowany Hamlib. Obrót z formularza, karty stacji i panelu Rotor.")
             case .cluster: return L("Węzeł DX Cluster (adres, port, logowanie), automatyczne łączenie i filtry spotów. Lista spotów i łączenie - zakładka DX CLUSTER.")
             case .services: return L("Wysyłanie łączności i pobieranie potwierdzeń: LoTW, eQSL, QRZ Logbook, Club Log, HRDLog, WRL.")
             case .alerts: return L("Powiadomienia o stacjach i krajach: rodzaje alertów, źródła (DX Cluster, POTA, QSL), dźwięk, obserwowane znaki.")
@@ -120,6 +123,8 @@ struct ConfigurationView: View {
             FT8ConfigSection(ft8: services.ft8)
         case .cw:
             CWKeyingSettings(cw: services.cw, cat: services.rig).frame(maxWidth: 520, alignment: .leading)
+        case .rotator:
+            RotatorSettings(rotator: RotatorController.shared)
         case .cluster:
             ClusterSettingsForm(cluster: services.cluster)
         case .services:

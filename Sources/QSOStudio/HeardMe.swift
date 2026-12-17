@@ -368,7 +368,7 @@ struct HeardMeMap: NSViewRepresentable {
             + "\(home?.latitude ?? 0)" + (showLabels ? "L" : "") + (labelSNR ? "D" : "") + (colorBySNR ? "S" : "B")
         guard signature != c.drawnSignature else { return }
         c.drawnSignature = signature
-        map.removeAnnotations(map.annotations.filter { $0 is ReceiverAnnotation })   // nazwy miast zostają
+        map.removeAnnotations(map.annotations.filter { $0 is ReceiverAnnotation || $0 is ReceiverLabel })   // nazwy miast zostają
         map.removeOverlays(map.overlays.filter { $0 is MKGeodesicPolyline })
         if let home {
             let annotation = ReceiverAnnotation(coordinate: home, color: .white, title: L("Twoja stacja"), subtitle: nil)
@@ -381,9 +381,15 @@ struct HeardMeMap: NSViewRepresentable {
             let snr = report.snr.map { " \($0 > 0 ? "+" : "")\($0) dB" } ?? ""
             let annotation = ReceiverAnnotation(coordinate: coordinate, color: color, title: report.receiver,
                                                 subtitle: "\(report.band) \(report.mode)\(snr)")
-            annotation.label = report.receiver
-                + (labelSNR ? (report.snr.map { " \($0 > 0 ? "+" : "")\($0)" } ?? "") : "")
             map.addAnnotation(annotation)
+            if showLabels {
+                // tabliczka jako osobna adnotacja: przy nakładaniu MapKit chowa słabsze (priorytet z SNR),
+                // a przy przybliżeniu pokazuje kolejne - kropki zostają zawsze
+                let plate = ReceiverLabel(coordinate: coordinate, color: color, call: report.receiver,
+                                          snr: labelSNR ? report.snr : nil, title: report.receiver,
+                                          subtitle: "\(report.band) \(report.mode)\(snr)")
+                map.addAnnotation(plate)
+            }
             if let home, reports.count <= 300 {
                 let path = MKGeodesicPolyline(coordinates: [home, coordinate], count: 2)
                 path.title = Self.colorTag(color)                         // kolor linii zapisany w title (#RRGGBB)
@@ -430,10 +436,73 @@ struct HeardMeMap: NSViewRepresentable {
         let subtitle: String?
         var isHome = false
         /// Tekst plakietki przy kropce (znak, opcjonalnie z raportem dB).
-        var label = ""
         init(coordinate: CLLocationCoordinate2D, color: NSColor, title: String?, subtitle: String?) {
             self.coordinate = coordinate; self.color = color; self.title = title; self.subtitle = subtitle
         }
+    }
+
+    /// Tabliczka ze znakiem (i raportem dB) obok kropki odbiorcy.
+    final class ReceiverLabel: NSObject, MKAnnotation {
+        let coordinate: CLLocationCoordinate2D
+        let color: NSColor
+        let call: String
+        let snr: Int?
+        let title: String?
+        let subtitle: String?
+        init(coordinate: CLLocationCoordinate2D, color: NSColor, call: String, snr: Int?, title: String?, subtitle: String?) {
+            self.coordinate = coordinate; self.color = color; self.call = call; self.snr = snr
+            self.title = title; self.subtitle = subtitle
+        }
+    }
+
+    /// Szerokość kropki odbiorcy - tabliczka zaczyna się tuż za nią.
+    static let dotSize: CGFloat = 10
+
+    static func plateView(for plate: ReceiverLabel) -> MKAnnotationView {
+        let view = MKAnnotationView(annotation: plate, reuseIdentifier: nil)
+        let callFont = NSFont.monospacedSystemFont(ofSize: 11, weight: .semibold)
+        let snrFont = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .bold)
+        let callAttr: [NSAttributedString.Key: Any] = [.font: callFont, .foregroundColor: NSColor.white]
+        let snrText = plate.snr.map { $0 > 0 ? "+\($0)" : "\($0)" }
+        let snrAttr: [NSAttributedString.Key: Any] = [
+            .font: snrFont, .foregroundColor: plate.color.blended(withFraction: 0.35, of: .white) ?? plate.color
+        ]
+        let callSize = (plate.call as NSString).size(withAttributes: callAttr)
+        let snrSize = snrText.map { ($0 as NSString).size(withAttributes: snrAttr) } ?? .zero
+        let stripe: CGFloat = 3
+        let width = ceil(stripe + 5 + callSize.width + (snrText == nil ? 0 : 5 + snrSize.width) + 6)
+        let height = ceil(callSize.height + 4)
+        view.image = NSImage(size: NSSize(width: width, height: height), flipped: false) { _ in
+            let rect = NSRect(x: 0.5, y: 0.5, width: width - 1, height: height - 1)
+            let shape = NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4)
+            NSColor(calibratedWhite: 0.06, alpha: 0.9).setFill()
+            shape.fill()
+            NSGraphicsContext.saveGraphicsState()
+            shape.addClip()
+            plate.color.setFill()                                  // pasek w kolorze kropki (SNR albo pasmo)
+            NSRect(x: 0, y: 0, width: stripe, height: height).fill()
+            NSGraphicsContext.restoreGraphicsState()
+            NSColor.white.withAlphaComponent(0.18).setStroke()
+            shape.lineWidth = 1
+            shape.stroke()
+            var x = stripe + 5
+            (plate.call as NSString).draw(at: NSPoint(x: x, y: (height - callSize.height) / 2), withAttributes: callAttr)
+            if let snrText {
+                x += callSize.width + 5
+                (snrText as NSString).draw(at: NSPoint(x: x, y: (height - snrSize.height) / 2), withAttributes: snrAttr)
+            }
+            return true
+        }
+        // tabliczka na prawo od kropki, na jej wysokości
+        view.centerOffset = CGPoint(x: dotSize / 2 + 3 + width / 2, y: 0)
+        // silniejszy sygnał - wyższy priorytet przy nakładaniu: 810-990, ponad nazwami miast (750),
+        // zawsze poniżej kropek (.required = 1000)
+        let snr = Float(plate.snr ?? -15)
+        view.displayPriority = MKFeatureDisplayPriority(rawValue: 900 + max(-30, min(30, snr)) * 3)
+        view.collisionMode = .rectangle
+        view.canShowCallout = true
+        view.zPriority = .defaultSelected
+        return view
     }
 
     final class Coordinator: NSObject, MKMapViewDelegate {
@@ -470,37 +539,22 @@ struct HeardMeMap: NSViewRepresentable {
 
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             if let city = annotation as? MapCities.Annotation { return MapCities.view(for: city) }
+            if let plate = annotation as? ReceiverLabel { return HeardMeMap.plateView(for: plate) }
             guard let receiver = annotation as? ReceiverAnnotation else { return nil }
             let view = MKAnnotationView(annotation: receiver, reuseIdentifier: nil)
             view.displayPriority = .required                  // odbiorcy zawsze widoczni (nazwy miast ustępują)
-            let size: CGFloat = receiver.isHome ? 14 : 10
-            // znak przy kropce (opcja „Znaki na mapie”): kolorowy tekst na ciemnej plakietce
-            let label = showLabels && !receiver.isHome ? (receiver.label.isEmpty ? (receiver.title ?? "") : receiver.label) : ""
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.monospacedSystemFont(ofSize: 10, weight: .bold),
-                .foregroundColor: receiver.color.blended(withFraction: 0.25, of: .white) ?? receiver.color
-            ]
-            let textSize = label.isEmpty ? .zero : (label as NSString).size(withAttributes: attributes)
-            let plate = NSSize(width: textSize.width + 8, height: textSize.height + 2)
-            let width = size + (label.isEmpty ? 0 : plate.width + 3)
-            let height = max(size, plate.height)
-            view.image = NSImage(size: NSSize(width: width, height: height), flipped: false) { _ in
-                let dot = NSRect(x: 0, y: (height - size) / 2, width: size, height: size)
-                let ring = NSBezierPath(ovalIn: dot.insetBy(dx: 1, dy: 1))
+            let size: CGFloat = receiver.isHome ? 14 : HeardMeMap.dotSize
+            view.image = NSImage(size: NSSize(width: size, height: size), flipped: false) { _ in
+                let ring = NSBezierPath(ovalIn: NSRect(x: 1, y: 1, width: size - 2, height: size - 2))
                 (receiver.isHome ? NSColor.systemRed : receiver.color).setFill()
                 ring.fill()
                 ring.lineWidth = 1.5
                 NSColor.black.withAlphaComponent(0.85).setStroke()
                 ring.stroke()
-                if !label.isEmpty {
-                    let rect = NSRect(x: size + 3, y: (height - plate.height) / 2, width: plate.width, height: plate.height)
-                    NSColor(calibratedWhite: 0.08, alpha: 0.82).setFill()
-                    NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4).fill()
-                    (label as NSString).draw(at: NSPoint(x: rect.minX + 4, y: rect.minY + 1), withAttributes: attributes)
-                }
                 return true
             }
-            view.centerOffset = CGPoint(x: (width - size) / 2, y: 0)             // kropka dokładnie w punkcie
+            // kropki nie zasłaniają tabliczek przy liczeniu kolizji (macOS 14+)
+            if #available(macOS 14.0, *) { view.collisionMode = .none }
             view.canShowCallout = true
             view.zPriority = .max
             return view

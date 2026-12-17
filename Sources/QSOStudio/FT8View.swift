@@ -844,7 +844,7 @@ struct ALCMeterView: View {
         .opacity(transmitting || meters.alc == nil ? 1 : 0.55)
         .help(meters.alc == nil
               ? L("ALC radia - odczyt pojawi się przy nadawaniu (radio musi podawać ALC przez CAT).")
-              : L("ALC radia (% skali miernika ALC){1}. Przy FT8 najlepiej, gdy ALC prawie nie wychyla (zielone, poniżej kreski) - zmniejsz „Poziom TX”, jeśli jest żółte albo czerwone.",
+              : L("ALC radia (% skali miernika ALC){1}. Przy emisjach cyfrowych (FT8, RTTY, PSK, SSTV) najlepiej, gdy ALC prawie nie wychyla (zielone, poniżej kreski) - zmniejsz „Poziom TX”, jeśli jest żółte albo czerwone.",
                   transmitting ? "" : L(" - ostatnie nadawanie")))
     }
 }

@@ -7,11 +7,11 @@ import AppKit
 /// dziennika (okno arkusza: statystyki, mapa, import…) albo osobnym oknem.
 enum SidebarItem: String, CaseIterable, Identifiable {
     case log, sideLogs
-    case addQSO, stats, map, awards, qsl, services, importADIF, exportADIF, backup, restore
-    case cluster, pota, bandmap, alerts
-    case ft8, cw, rtty, psk, sstv, contest
+    case addQSO, stats, map, awards, qsl, qslPrint, services, importADIF, exportADIF, backup, restore
+    case cluster, pota, bandmap, kst, alerts
+    case ft8, cw, rtty, psk, sstv, dvk, contest
     case propagation, heard, swr
-    case rigs, audio, spectrum, rfscope, satellites, qo100, repeaters, catlog
+    case rigs, audio, spectrum, rfscope, satellites, qo100, repeaters, rotator, catlog
     case profile, config
 
     var id: String { rawValue }
@@ -52,13 +52,14 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .map: return L("Mapa łączności…")
         case .awards: return L("Dyplomy…")
         case .qsl: return L("Potwierdzenia QSL…")
+        case .qslPrint: return L("Druk QSL")
         case .services: return L("Usługi online…")
         case .importADIF: return L("Importuj ADIF…")
         case .exportADIF: return L("Eksportuj ADIF…")
         case .backup: return L("Zrób kopię teraz")
         case .restore: return L("Przywróć z kopii…")
         case .cluster: return "DX Cluster"
-        case .pota: return "POTA"
+        case .pota: return "POTA / SOTA / WWFF"
         case .bandmap: return L("Bandmapa")
         case .alerts: return L("Alerty")
         case .ft8: return "FT8 / FT4"
@@ -66,6 +67,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .rtty: return "RTTY"
         case .psk: return "PSK31 / PSK63"
         case .sstv: return "SSTV"
+        case .dvk: return L("Klucznik głosowy")
         case .contest: return L("Zawody")
         case .propagation: return L("Propagacja")
         case .heard: return L("Jak mnie słychać…")
@@ -76,6 +78,8 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .rfscope: return L("Skop RF (wodospad radia)")
         case .satellites: return L("Satelity")
         case .qo100: return "QO-100"
+        case .kst: return L("Czat ON4KST")
+        case .rotator: return L("Rotor")
         case .repeaters: return L("Przemienniki")
         case .catlog: return L("Dziennik CAT")
         case .profile: return L("Profil stacji…")
@@ -92,6 +96,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .map: return "globe.europe.africa"
         case .awards: return "rosette"
         case .qsl: return "checkmark.seal"
+        case .qslPrint: return "printer"
         case .services: return "icloud.and.arrow.up"
         case .importADIF: return "square.and.arrow.down"
         case .exportADIF: return "square.and.arrow.up"
@@ -106,6 +111,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .rtty: return "character.textbox"
         case .psk: return "waveform.path"
         case .sstv: return "photo"
+        case .dvk: return "waveform.badge.mic"
         case .contest: return "trophy"
         case .propagation: return "sun.max"
         case .heard: return "ear"
@@ -116,6 +122,8 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .rfscope: return "water.waves"
         case .satellites: return "globe.europe.africa"
         case .qo100: return "dot.radiowaves.up.forward"
+        case .kst: return "bubble.left.and.bubble.right"
+        case .rotator: return "location.north.circle"
         case .repeaters: return "antenna.radiowaves.left.and.right.circle"
         case .catlog: return "terminal"
         case .profile: return "person.text.rectangle"
@@ -130,10 +138,10 @@ enum SidebarItem: String, CaseIterable, Identifiable {
     }
 
     static let sections: [Group] = [
-        Group(title: "Dziennik", items: [.log, .sideLogs, .addQSO, .contest, .stats, .map, .awards, .qsl, .services]),
-        Group(title: "Spoty", items: [.cluster, .pota, .bandmap, .alerts]),
-        Group(title: "Emisje", items: [.ft8, .cw, .rtty, .psk, .sstv]),
-        Group(title: "Narzędzia", items: [.rfscope, .satellites, .qo100, .repeaters, .propagation, .heard, .swr, .spectrum]),
+        Group(title: "Dziennik", items: [.log, .sideLogs, .addQSO, .contest, .stats, .map, .awards, .qsl, .qslPrint, .services]),
+        Group(title: "Spoty", items: [.cluster, .pota, .bandmap, .kst, .alerts]),
+        Group(title: "Emisje", items: [.ft8, .cw, .rtty, .psk, .sstv, .dvk]),
+        Group(title: "Narzędzia", items: [.rfscope, .satellites, .qo100, .repeaters, .rotator, .propagation, .heard, .swr, .spectrum]),
         Group(title: "Ustawienia", items: [.profile, .rigs, .audio, .catlog, .config]),
         Group(title: "Plik", items: [.importADIF, .exportADIF, .backup, .restore])
     ]
@@ -266,6 +274,7 @@ struct MainView: View {
             quickLogDraft.potaCall = note.userInfo?["call"] as? String ?? ""
             quickLogDraft.potaRef = note.userInfo?["reference"] as? String ?? ""
             quickLogDraft.potaPark = note.userInfo?["park"] as? String ?? ""
+            quickLogDraft.potaProgram = note.userInfo?["program"] as? String ?? "POTA"
         }
         // Kliknięty alert (lista albo powiadomienie macOS) - to samo, co kliknięcie w źródle.
         .onReceive(NotificationCenter.default.publisher(for: .alertActivated)) { note in

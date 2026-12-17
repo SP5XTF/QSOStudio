@@ -308,7 +308,7 @@ final class AlertCenter: ObservableObject {
             if let match { kinds += countryKinds(match: match, call: spot.activator, band: spot.band) }
             if isNewPark(spot) { kinds.append(.newPark) }
             raise(kinds, origin: .pota(spot), call: spot.activator, band: spot.band, mode: spot.mode,
-                  frequencyHz: spot.frequencyHz, detail: spot.reference + " " + spot.parkName)
+                  frequencyHz: spot.frequencyHz, detail: spot.sourceName + " " + spot.reference + " " + spot.parkName)
         }
     }
 
@@ -372,6 +372,15 @@ final class AlertCenter: ObservableObject {
     }
 
     func playTest() { NSSound(named: NSSound.Name(soundName))?.play() }
+
+    /// Czat ON4KST: wiadomość z moim znakiem - dźwięk alertów i powiadomienie macOS (bez listy alertów).
+    func chatMention(from call: String, text: String) {
+        if soundEnabled { NSSound(named: NSSound.Name(soundName))?.play() }
+        let content = UNMutableNotificationContent()
+        content.title = L("ON4KST: {1}", call)
+        content.body = text
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+    }
 
     /// Automatyczne pobranie potwierdzeń przyniosło nowe: „5 nowych potwierdzeń, w tym nowy kraj: …”.
     func confirmationsArrived(count: Int, entities: [String], sources: [String]) {

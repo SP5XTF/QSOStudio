@@ -112,9 +112,14 @@ struct CallInfoCard: View {
                 }
             }
             if let path = pathText {
-                Text(path)
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(Theme.accent)
+                HStack(spacing: 8) {
+                    Text(path)
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(Theme.accent)
+                    if let home, let remote = lookup.coordinate {
+                        RotorBeamButtons(rotator: RotatorController.shared, bearing: Geo.bearing(home, remote))
+                    }
+                }
             }
         }
     }

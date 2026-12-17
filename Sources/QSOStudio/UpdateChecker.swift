@@ -7,7 +7,11 @@ import AppKit
 final class UpdateChecker {
     static let shared = UpdateChecker()
 
-    static let repository = "SP5XTF/QSOStudio"
+    /// Repozytorium z wydaniami (można zmienić: defaults write com.qsostudio.app update.repository właściciel/nazwa).
+    static var repository: String {
+        let custom = UserDefaults.standard.string(forKey: "update.repository")?.trimmingCharacters(in: .whitespaces) ?? ""
+        return custom.contains("/") ? custom : "SP5XTF/QSOStudio"
+    }
     static let autoKey = "update.autoCheck"
     private static let lastCheckKey = "update.lastCheck"
     private static let skippedKey = "update.skippedVersion"
@@ -48,8 +52,14 @@ final class UpdateChecker {
                 UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lastCheckKey)
                 guard let release, status == 200 else {
                     if manual {
-                        self.info(L("Nie udało się sprawdzić aktualizacji"),
-                                  error?.localizedDescription ?? L("Serwer GitHub odpowiedział kodem {1}.", status))
+                        let text: String
+                        if status == 404 {
+                            // GitHub: 404 - repozytorium prywatne / inna nazwa albo brak opublikowanego wydania
+                            text = L("Na GitHubie ({1}) nie ma jeszcze opublikowanego wydania. Szkic (Draft) i wersja testowa (Pre-release) się nie liczą - opublikuj wydanie przyciskiem Publish release. Repozytorium musi być publiczne.", Self.repository)
+                        } else {
+                            text = error?.localizedDescription ?? L("Serwer GitHub odpowiedział kodem {1}.", status)
+                        }
+                        self.info(L("Nie udało się sprawdzić aktualizacji"), text)
                     }
                     return
                 }

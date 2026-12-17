@@ -82,6 +82,17 @@ final class HamlibLibrary: @unchecked Sendable {
     let rigSetRptrShift: (@convention(c) (RigPtr?, UInt32, Int32) -> Int32)?
     let rigSetRptrOffs: (@convention(c) (RigPtr?, UInt32, Int) -> Int32)?
     let rigSetCtcssSql: (@convention(c) (RigPtr?, UInt32, UInt32) -> Int32)?
+    // Rotory anteny (rot_*): opcjonalne - starsze biblioteki mogą ich nie mieć.
+    let rotInit: (@convention(c) (Int32) -> RigPtr?)?
+    let rotOpen: (@convention(c) (RigPtr?) -> Int32)?
+    let rotClose: (@convention(c) (RigPtr?) -> Int32)?
+    let rotCleanup: (@convention(c) (RigPtr?) -> Int32)?
+    let rotTokenLookup: (@convention(c) (RigPtr?, UnsafePointer<CChar>?) -> Int)?
+    let rotSetConf: (@convention(c) (RigPtr?, Int, UnsafePointer<CChar>?) -> Int32)?
+    let rotSetPosition: (@convention(c) (RigPtr?, Float, Float) -> Int32)?
+    let rotGetPosition: (@convention(c) (RigPtr?, UnsafeMutablePointer<Float>?, UnsafeMutablePointer<Float>?) -> Int32)?
+    let rotStop: (@convention(c) (RigPtr?) -> Int32)?
+    let rotPark: (@convention(c) (RigPtr?) -> Int32)?
 
     let path: String
     /// np. "Hamlib 4.7.2"
@@ -197,6 +208,17 @@ final class HamlibLibrary: @unchecked Sendable {
         rigSetRptrShift = sym("rig_set_rptr_shift", (@convention(c) (RigPtr?, UInt32, Int32) -> Int32).self)
         rigSetRptrOffs = sym("rig_set_rptr_offs", (@convention(c) (RigPtr?, UInt32, Int) -> Int32).self)
         rigSetCtcssSql = sym("rig_set_ctcss_sql", (@convention(c) (RigPtr?, UInt32, UInt32) -> Int32).self)
+        rotInit = sym("rot_init", (@convention(c) (Int32) -> RigPtr?).self)
+        rotOpen = sym("rot_open", (@convention(c) (RigPtr?) -> Int32).self)
+        rotClose = sym("rot_close", (@convention(c) (RigPtr?) -> Int32).self)
+        rotCleanup = sym("rot_cleanup", (@convention(c) (RigPtr?) -> Int32).self)
+        rotTokenLookup = sym("rot_token_lookup", (@convention(c) (RigPtr?, UnsafePointer<CChar>?) -> Int).self)
+        rotSetConf = sym("rot_set_conf", (@convention(c) (RigPtr?, Int, UnsafePointer<CChar>?) -> Int32).self)
+        rotSetPosition = sym("rot_set_position", (@convention(c) (RigPtr?, Float, Float) -> Int32).self)
+        rotGetPosition = sym("rot_get_position",
+                             (@convention(c) (RigPtr?, UnsafeMutablePointer<Float>?, UnsafeMutablePointer<Float>?) -> Int32).self)
+        rotStop = sym("rot_stop", (@convention(c) (RigPtr?) -> Int32).self)
+        rotPark = sym("rot_park", (@convention(c) (RigPtr?) -> Int32).self)
 
         // `const char hamlib_version[]` - adres symbolu to sam tekst
         if let v = dlsym(h, "hamlib_version") {
@@ -209,6 +231,8 @@ final class HamlibLibrary: @unchecked Sendable {
         if let file = Self.openLogFile() { _ = rigSetDebugFile(file) }
         rigSetDebug(Self.debugErr)
         _ = rigLoadAllBackends()
+        // rotory dopiero po ustawieniu poziomu i pliku logu (inaczej rejestracja modeli trafia na stderr)
+        if let loadRot = sym("rot_load_all_backends", (@convention(c) () -> Int32).self) { _ = loadRot() }
     }
 
     static let logURL: URL = FileManager.default.homeDirectoryForCurrentUser

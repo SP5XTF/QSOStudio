@@ -112,7 +112,7 @@ struct ModeLogPanel: View {
     private func save() {
         let callsign = call.trimmingCharacters(in: .whitespaces).uppercased()
         // QO-100 przez WebSDR: radio może być niepodłączone - częstotliwości daje panel QO-100
-        guard QRZClient.baseCall(callsign).count >= 3, cat.activeFreq > 0 || QO100Station.shared.logEnabled else { return }
+        guard QRZClient.baseCall(callsign).count >= 3, cat.activeFreq > 0 || QO100Station.shared.isLogging else { return }
         let now = Date()
         let report = preset.defaultRST
         var qso = logbook.makeQSO(call: callsign, start: startedAt ?? now, end: now, freqHz: cat.activeFreq,

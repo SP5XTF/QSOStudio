@@ -156,9 +156,7 @@ struct RTTYView: View {
             HStack {
                 Text(L("NADAWANIE (AFSK)")).font(.caption.bold()).foregroundStyle(Theme.header)
                 Spacer()
-                Text(L("Poziom")).font(.caption)
-                Slider(value: $rtty.txLevel, in: 0.1...1).frame(width: 110)
-                Text("\(Int(rtty.txLevel * 100))%").font(.caption.monospacedDigit())
+                TXLevelControl(level: $rtty.txLevel, cat: cat)
             }
             HStack(spacing: 4) {
                 ForEach(rtty.macros.indices, id: \.self) { index in

@@ -70,6 +70,10 @@ struct PanelContentView: View {
             PSKView(psk: services.psk, audio: audio, cat: rig, txArmed: rig.txArmed)
         case .sstv:
             SSTVView(sstv: services.sstv, audio: audio, cat: rig, txArmed: rig.txArmed)
+        case .kst:
+            KSTChatPanel(chat: KSTChat.shared, logbook: services.logbook)
+        case .dvk:
+            VoiceKeyerPanel(keyer: VoiceKeyer.shared, audio: audio, cat: rig, txArmed: rig.txArmed)
         case .contest:
             ContestView(contest: services.contest, cat: rig, cluster: services.cluster)
         case .audio:
@@ -92,9 +96,13 @@ struct PanelContentView: View {
         case .satellites:
             SatellitesPanel(tracker: SatelliteTracker.shared, logbook: services.logbook, rig: rig)
         case .qo100:
-            QO100Panel(station: QO100Station.shared, rig: rig, audio: audio)
+            QO100Panel(station: QO100Station.shared, rig: rig, audio: audio, cluster: services.cluster)
         case .repeaters:
             RepeatersPanel(rig: rig, logbook: services.logbook)
+        case .rotator:
+            RotatorPanel(rotator: RotatorController.shared)
+        case .qslPrint:
+            QSLPrintPanel(model: QSLPrintModel.shared, logbook: services.logbook)
         case .catlog:
             CATLogView(log: rig.logModel)
         case .propagation:

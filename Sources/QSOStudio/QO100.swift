@@ -18,7 +18,7 @@ final class QO100Station: ObservableObject {
     static let downlinkLow = 10_489_500_000
     static let downlinkHigh = 10_490_000_000
     /// Downlink − uplink (przemiana w satelicie).
-    static let translation = 8_089_500_000
+    nonisolated static let translation = 8_089_500_000
 
     struct Spot: Identifiable {
         let name: String
@@ -83,7 +83,11 @@ final class QO100Station: ObservableObject {
     /// Gałka radia (odbiór) przestraja downlink - nadawanie idzie za nią (poza trybem satelitarnym MAIN/SUB).
     @Published var followKnob: Bool { didSet { d.set(followKnob, forKey: "qo100.followKnob") } }
     /// Łączności z formularza, FT8 i emisji cyfrowych zapisywane jako QO-100 (PROP_MODE=SAT, SAT_NAME=QO-100).
-    @Published var logEnabled: Bool { didSet { d.set(logEnabled, forKey: "qo100.log") } }
+    @Published var logEnabled: Bool { didSet { d.set(logEnabled, forKey: "qo100.log"); if logEnabled { wbLog = false } } }
+    /// Łączności DATV przez transponder WB (emisja ATV, częstotliwość wybranego sygnału WB).
+    @Published var wbLog: Bool { didSet { d.set(wbLog, forKey: "qo100.wbLog"); if wbLog { logEnabled = false } } }
+    /// Zapis łączności przez QO-100 włączony (NB albo WB).
+    var isLogging: Bool { logEnabled || wbLog }
 
     /// Częstotliwość w satelicie (downlink, Hz).
     @Published var downlink: Int { didSet { d.set(downlink, forKey: "qo100.downlink"); push() } }
@@ -105,6 +109,7 @@ final class QO100Station: ObservableObject {
         mode = Mode(rawValue: d.string(forKey: "qo100.mode") ?? "") ?? .usb
         followKnob = d.object(forKey: "qo100.followKnob") as? Bool ?? true
         logEnabled = d.object(forKey: "qo100.log") as? Bool ?? false
+        wbLog = d.bool(forKey: "qo100.wbLog")
         downlink = d.object(forKey: "qo100.downlink") as? Int ?? 10_489_750_000
     }
 
@@ -198,14 +203,76 @@ final class QO100Station: ObservableObject {
         status = L("Poprawka LNB: {1} Hz", rxCorrHz)
     }
 
+    // MARK: Spoty z DX Cluster
+
+    struct QOSpot: Identifiable {
+        let id: UUID
+        let call: String
+        let downlink: Int
+        let received: Date
+        let timeUTC: String
+        let spotter: String
+        let comment: String
+    }
+
+    /// Częstotliwość w satelicie ze spotu: downlink 10489,x MHz, uplink 2400,x MHz (+8089,5 MHz) albo - gdy komentarz
+    /// wspomina QO-100 - częstotliwość za LNB 9750 MHz (739,5 MHz). nil - spot spoza QO-100.
+    static func downlink(for spot: DXSpot) -> Int? {
+        let hz = spot.frequencyHz
+        if (10_489_400_000...10_490_100_000).contains(hz) { return hz }
+        if (2_399_900_000...2_400_600_000).contains(hz) { return hz + translation }
+        let comment = spot.comment.uppercased()
+        if (739_400_000...740_100_000).contains(hz), comment.contains("QO") || comment.contains("ESHAIL") {
+            return hz + 9_750_000_000
+        }
+        return nil
+    }
+
+    /// Spoty QO-100 z ostatniej godziny (wszystkie połączone węzły), najnowszy na znak, od najnowszego.
+    func spots(from cluster: DXClusterClient, minutes: Double = 60) -> [QOSpot] {
+        let cutoff = Date().addingTimeInterval(-minutes * 60)
+        var seen = Set<String>()
+        var result: [QOSpot] = []
+        for spot in cluster.spots where spot.received > cutoff {
+            guard let hz = Self.downlink(for: spot), seen.insert(spot.call).inserted else { continue }
+            result.append(QOSpot(id: spot.id, call: spot.call, downlink: hz, received: spot.received,
+                                 timeUTC: spot.timeUTC, spotter: spot.spotter, comment: spot.comment))
+        }
+        return result
+    }
+
+    /// Znak ze spotu: do formularza dziennika i karty stacji.
+    func selectCall(_ call: String) {
+        AppServices.shared.logbook.prefill(call)
+        CallLookup.shared.request(call, using: AppServices.shared.qrz, gridHint: nil, debounce: false)
+    }
+
+    /// Ostatnie spoty QO-100 z węzła (DXSpider: pasma 3cm i 13cm) - na start, zanim przyjdą nowe.
+    func requestClusterSpots(_ cluster: DXClusterClient) {
+        guard cluster.state == .connected else { return }
+        cluster.send("sh/dx 15 on 3cm")
+        cluster.send("sh/dx 15 on 13cm")
+    }
+
     // MARK: Dziennik
 
     /// Pola QO-100 w zapisywanej łączności: FREQ - nadawanie (2,4 GHz), FREQ_RX - odbiór (10 GHz).
     func apply(to qso: inout QSO) {
-        guard logEnabled else { return }
+        guard isLogging else { return }
         qso.extra["PROP_MODE"] = "SAT"
         qso.extra["SAT_NAME"] = "QO-100"
         qso.extra["SAT_MODE"] = "S/X"
+        if wbLog {
+            // DATV przez transponder WB: emisja ATV, wybrany sygnał (downlink 10491-10499 MHz)
+            let wb = QO100WBMonitor.shared.downlink
+            qso.mode = "ATV"
+            qso.submode = nil
+            qso.freqHz = wb - Self.translation
+            qso.band = "13cm"
+            qso.extra["FREQ_RX"] = String(format: "%.6f", Double(wb) / 1e6)
+            qso.extra["BAND_RX"] = "3cm"
+            return
+        }
         qso.freqHz = uplink
         qso.band = "13cm"
         qso.extra["FREQ_RX"] = String(format: "%.6f", Double(downlink) / 1e6)

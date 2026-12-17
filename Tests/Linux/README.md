@@ -1,0 +1,18 @@
+# Testy logiki na Linuksie
+
+Pełny build QSO Studio wymaga macOS (SwiftUI, AppKit). Te testy sprawdzają logikę bez Maca:
+skrypt wycina prawdziwy kod z `Sources/QSOStudio` i kompiluje go Swiftem 5.10 z prostymi
+zamiennikami (CoreLocation, Combine, Network).
+
+    sudo apt-get install swiftlang libhamlib-utils libhamlib4   # Ubuntu 25.04+ / Debian 13
+    Tests/Linux/run_tests.sh
+
+| Zestaw | Co sprawdza |
+|---|---|
+| Składnia | `swiftc -parse` wszystkich plików |
+| Logika (78) | prognoza propagacji, spoty SOTA/WWFF, numery z dziennika, spoty QO-100, wykrywanie sygnałów WB DATV, rozbiór linii ON4KST, kąty rotora |
+| Rotor (14) | `RotctldBackend` z prawdziwym `rotctld -m 1` i `HamlibRotorBackend` z prawdziwą `libhamlib` (wirtualny rotor, błędy portu i modelu) |
+| ON4KST (19) | cała klasa `KSTChat` z podstawionym serwerem (`kst/server.py`): logowanie, pokój, `/set qra`, `/sh us`, wiadomości, wzmianki, błędne hasło |
+| Druk QSL (12) | grupowanie łączności na kartach i etykietach |
+
+Nie są tu testowane widoki SwiftUI, rysowanie PDF (AppKit) ani dźwięk klucznika (AVFoundation).

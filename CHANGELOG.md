@@ -1,5 +1,35 @@
 # Historia zmian
 
+## 0.9.29 – 2026-12-17
+
+### Testy i poprawki z testów
+- **POTA / SOTA / WWFF: błąd kompilacji** – tabela spotów miała 11 kolumn (SwiftUI przyjmuje najwyżej 10); program (POTA/SOTA/WWFF) jest teraz kolorowym oznaczeniem w kolumnie *Numer*. Nowy test `check_tables.py` wyłapuje takie tabele bez Maca.
+- **Build przy każdej zmianie (GitHub Actions)** – `.github/workflows/build.yml`: `swift build` na macOS 15 z najnowszym Xcode (lista błędów i ostrzeżeń w podsumowaniu, log jako artefakt) i testy logiki na Linuksie.
+- **Testy logiki na Linuksie** – `Tests/Linux/run_tests.sh` (Swift 5.10): składnia wszystkich plików i 123 testy – prognoza propagacji, spoty SOTA/WWFF, QO-100 i WB DATV, rotor z prawdziwym `rotctld` i `libhamlib`, cała sesja czatu ON4KST z podstawionym serwerem, grupowanie kart QSL.
+- **ON4KST: logowanie** – serwer wysyła monity „Login:”, „Password:” jako pełne linie z CRLF; klient rozpoznawał je tylko bez końca linii i zatrzymywał się na logowaniu. W Swifcie „\r\n” to jeden znak, więc monit „Your choice :” też nie był wykrywany. Poprawione; monity rozpoznawane tylko podczas logowania (wiadomość kończąca się „Password:” nic nie psuje).
+- **Rotor: Hamlib** – moduły rotorów ładowały się przed ustawieniem logu Hamlib (lista modeli trafiała na stderr) – teraz po.
+- **QO-100 WB: WinterHill** – domyślny port 9921 (MiniTioune 6789) po zmianie programu, jak w QO-100 WB Quick Tune.
+- Zadania na wątku głównym w czacie, rotorze, QO-100 WB i kluczniku przechwytują `self` poprawnie dla Swift 6 (mniej ostrzeżeń).
+
+### Nowe funkcje
+- **Prognoza propagacji do stacji** – Propagacja → *Prognoza do stacji*: siatka 24 h × pasma 80–6 m z niezawodnością łączności (kolor i %), MUF trasy w każdej godzinie, „teraz najlepiej” z siłą sygnału w S. Stacja z formularza dziennika albo wpisany znak / lokator; krótka i długa droga, dziś / jutro, emisja SSB / CW / FT8, moc, zysk anteny, poziom szumu; SFI z danych słonecznych. Model uproszczony (MUF z F2/E, tłumienie D, szum ITU-R P.372) – orientacyjny; link do VOACAP Online.
+- **Spoty SOTA i WWFF** – zakładka *POTA / SOTA / WWFF*: obok parków POTA spoty szczytów SOTA (SOTAwatch, api2.sota.org.uk) i obszarów WWFF (Spotline, spots.wwff.co) z ostatniej godziny; przełączniki źródeł, filtr *Źródło*, oznaczenie programu przy numerze, „nowy” numer liczony z dziennika (POTA_REF, SOTA_REF, WWFF_REF / SIG_INFO). Kliknięcie stroi radio i zapisuje w łączności SOTA_REF albo SIG=WWFF + WWFF_REF. Spoty SOTA/WWFF także na bandmapie i w alertach.
+- **Rotor anteny** – Konfiguracja → Rotor: Hamlib rotctld przez sieć albo rotor podłączony do Maca przez wbudowany Hamlib (GS-232A/B, SPID Rot2Prog/MD-01, EasyComm, DCU-1, RT-21, ERC, RC2800…), poprawka kierunku, zakres 360°/450°. Przyciski SP/LP przy azymucie w formularzu i karcie stacji, panel *Rotor* z różą kierunków (kliknięcie obraca), stop i parkowanie.
+- **Druk QSL i etykiet** – panel *Druk QSL*: kolejka (QSL_SENT=R/Q z menu dziennika „Do kolejki QSL (papier)” albo niewysłane od daty), etykiety Avery (L7160, L7159, L7161, L7163, L7165, 5160), rolka Brother DK-11208, karty 14 × 9 cm (z obrazem w tle), kilka QSO na kartę, start od wybranej etykiety, PSE/TNX QSL, podgląd PDF, druk i zapis PDF; *Oznacz jako wysłane* – QSL_SENT=Y, QSLSDATE, QSL_SENT_VIA.
+- **Klucznik głosowy (DVK)** – panel *Klucznik głosowy*: 6 pamięci nagrywanych mikrofonem Maca, nadawanie z PTT przez CAT (⌥1…⌥6), powtarzanie CQ z przerwą, Stop/Esc, poziom TX w dB z ALC, podsłuch w Macu.
+- **Czat ON4KST** – panel w grupie *Spoty*: pokoje 50/70, 144/432 MHz, mikrofale, EME…; logowanie (hasło w pęku kluczy), lokator z profilu (/set qra), wiadomości z moim znakiem wyróżnione z dźwiękiem i powiadomieniem, lista stacji z odległością i azymutem, wiadomości prywatne (/cq), znak do dziennika, obrót anteny na stację.
+
+### Emisje
+- **Poziom TX i ALC w RTTY, PSK i SSTV** – suwak *Poziom TX* w dB (0 … -20 dB, kółko myszy co 0,5 dB, jak w FT8) i wskaźnik ALC radia obok. Dotychczasowe ustawienia poziomu (w procentach) zostają.
+- **CW: moc i ALC** – w panelu nadawania suwak mocy nadajnika (W, przez CAT) i wskaźnik ALC; CW kluczuje radio, więc poziom dźwięku z Maca nie ma tam znaczenia.
+
+### Jak mnie słychać
+- **Czytelniejsze tabliczki ze znakami**: biały znak na ciemnej tabliczce z paskiem w kolorze kropki (SNR albo pasmo) i raportem dB w tym kolorze. Tabliczki nie nachodzą już na siebie: przy nakładaniu zostaje ta z silniejszym sygnałem, a po przybliżeniu mapy pojawiają się kolejne. Kropki odbiorców są widoczne zawsze.
+
+### QO-100
+- **Transponder WB (DATV)** – nowa zakładka *WB – szerokopasmowy* w panelu QO-100: widmo 10490,5–10499,5 MHz na żywo z monitora BATC / AMSAT-UK w Goonhilly, plan kanałów DATV (beacon, kanały szerokie, wąskie i bardzo wąskie wg BATC V3), wykryte sygnały z częstotliwością i prędkością symbolową (jak w QO-100 WB Quick Tune M0DTS). Kliknięcie sygnału albo kanału wybiera go: pokazuje nadawanie 2,4 GHz i częstotliwość za LNB, a gdy włączone – stroi MiniTioune albo WinterHill poleceniem UDP (LO z panelu konwerterów). Łączności DATV zapisywane jako MODE=ATV z FREQ/FREQ_RX wybranego sygnału.
+- **Spoty QO-100 z DX Cluster** (wszystkie połączone węzły): znaki nad planem pasma NB i lista z ostatniej godziny (UTC, znak, downlink, komentarz, zgłaszający). Rozpoznawane spoty na downlinku 10489,x MHz, uplinku 2400,x MHz (przeliczane na downlink) i za LNB 9750 MHz (739,x MHz, gdy komentarz wspomina QO-100). Kliknięcie znaku albo dwuklik w spot stroi QO-100 i wpisuje znak do dziennika i karty stacji; *Pobierz ostatnie* prosi węzeł o spoty z pasm 3 cm i 13 cm.
+
 ## 0.9.28 – 2026-12-15
 
 ### QO-100

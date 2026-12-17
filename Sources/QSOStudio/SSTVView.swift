@@ -191,11 +191,7 @@ struct SSTVView: View {
                     Toggle(L("Znak na obrazie"), isOn: $sstv.overlayCall)
                     TextField(L("Tekst na obrazie, np. UR 595 TNX"), text: $sstv.overlayText)
                         .frame(width: 230)
-                    HStack {
-                        Text(L("Poziom")).font(.caption)
-                        Slider(value: $sstv.txLevel, in: 0.1...1).frame(width: 140)
-                        Text("\(Int(sstv.txLevel * 100))%").font(.caption.monospacedDigit())
-                    }
+                    TXLevelControl(level: $sstv.txLevel, cat: cat, vertical: true)
                     if sstv.transmitting {
                         HStack {
                             Button(role: .destructive) { sstv.stopTX() } label: {

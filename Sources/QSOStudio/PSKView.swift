@@ -142,9 +142,7 @@ struct PSKView: View {
             HStack {
                 Text(L("NADAWANIE ({1})", psk.modeName)).font(.caption.bold()).foregroundStyle(Theme.header)
                 Spacer()
-                Text(L("Poziom")).font(.caption)
-                Slider(value: $psk.txLevel, in: 0.1...1).frame(width: 110)
-                Text("\(Int(psk.txLevel * 100))%").font(.caption.monospacedDigit())
+                TXLevelControl(level: $psk.txLevel, cat: cat)
             }
             HStack(spacing: 4) {
                 ForEach(psk.macros.indices, id: \.self) { index in

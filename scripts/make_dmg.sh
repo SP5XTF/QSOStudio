@@ -1,7 +1,7 @@
 #!/bin/bash
 # Obraz dysku QSO Studio do rozesłania: aplikacja + skrót do „Aplikacje” (przeciągnij i upuść),
 # licencja i krótka instrukcja pierwszego uruchomienia. Wywoływany przez ./build_app.sh --dmg,
-# można też osobno:   bash scripts/make_dmg.sh "build/QSO Studio.app" 0.9.28
+# można też osobno:   bash scripts/make_dmg.sh "build/QSO Studio.app" 0.9.29
 #
 # SIGN_ID        - podpis DMG (Developer ID); bez niego DMG jest niepodpisany (aplikacja ma podpis ad-hoc).
 # NOTARY_PROFILE - profil notarytool (xcrun notarytool store-credentials …): notaryzacja i stapler.

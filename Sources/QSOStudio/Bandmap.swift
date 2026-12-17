@@ -160,7 +160,8 @@ struct BandmapView: View {
                 let age = Date().timeIntervalSince(spot.spotTime)
                 guard age <= limit else { continue }
                 list.append(BandmapSpot(id: "pota-" + spot.id, call: spot.activator, hz: spot.frequencyHz,
-                                        detail: spot.reference + " " + spot.mode, age: age, source: .pota(spot)))
+                                        detail: (spot.source == .pota ? "" : spot.sourceName + " ") + spot.reference + " " + spot.mode,
+                                        age: age, source: .pota(spot)))
             }
         }
         return list.sorted { $0.hz < $1.hz }

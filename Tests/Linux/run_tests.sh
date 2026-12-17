@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# Testy logiki QSO Studio na Linuksie (Swift 5.10, bez SwiftUI/AppKit): wycina prawdziwy kod z Sources/
+# i kompiluje go z zamiennikami (CoreLocation, Combine, Network). Wymaga: swiftlang, python3,
+# libhamlib-utils (rotctld) i libhamlib4. Uruchom: Tests/Linux/run_tests.sh
+set -u
+HERE="$(cd "$(dirname "$0")" && pwd)"; SRC="$HERE/../../Sources/QSOStudio"; W="$(mktemp -d)"; FAIL=0
+step() { echo; echo "== $1"; }
+
+step "Składnia wszystkich plików"
+n=0; bad=0; for f in "$SRC"/*.swift; do n=$((n+1)); swiftc -frontend -parse "$f" >/dev/null 2>&1 || { echo "  błąd: $(basename "$f")"; bad=$((bad+1)); }; done
+echo "  $n plików, błędów: $bad"; [ $bad -eq 0 ] || FAIL=1
+
+step "Ograniczenia SwiftUI (kolumny tabel)"
+python3 "$HERE/check_tables.py" || FAIL=1
+
+step "Logika: prognoza, SOTA/WWFF, QO-100, WB DATV, ON4KST, rotor"
+mkdir -p "$W/logic" && python3 "$HERE/logic/extract.py" "$W/logic" >/dev/null && cp "$HERE/logic/Shims.swift" "$HERE/logic/main.swift" "$W/logic/" \
+  && swiftc -O "$W/logic"/*.swift -o "$W/logic/t" 2>&1 | grep -E "error" ; "$W/logic/t" || FAIL=1
+
+step "Rotor: prawdziwy rotctld i libhamlib (wirtualny rotor)"
+mkdir -p "$W/rot" && python3 - "$SRC" "$W/rot" <<'PY'
+import re,sys,os
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])) if sys.argv[0] else '.', ''))
+src,dest=sys.argv[1],sys.argv[2]
+def block(text, pat):
+    m=re.search(pat,text,re.M); i=text.index('{',m.start()); d=0; j=i; s=False
+    while True:
+        c=text[j]
+        if c=='"' and text[j-1]!='\\': s=not s
+        elif not s:
+            if c=='{': d+=1
+            elif c=='}':
+                d-=1
+                if d==0: break
+        j+=1
+    return text[m.start():j+1]
+rot=open(src+'/Rotator.swift').read()
+code="import Foundation\nimport Glibc\n"+block(rot,r'^protocol RotorBackend')+"\n"+block(rot,r'^final class RotctldBackend')+"\n"+block(rot,r'^final class HamlibRotorBackend')+"\n"
+code=code.replace("Darwin.","Glibc.").replace("hints.ai_socktype = SOCK_STREAM","hints.ai_socktype = Int32(SOCK_STREAM.rawValue)").replace("hints.ai_protocol = IPPROTO_TCP","hints.ai_protocol = Int32(IPPROTO_TCP)")
+code=re.sub(r"\n\s*var one: Int32 = 1\n\s*setsockopt\(fd, SOL_SOCKET, SO_NOSIGPIPE[^\n]*\n","\n",code)
+code=code.replace("Glibc.send(socket, $0.baseAddress, $0.count, 0)","Glibc.send(socket, $0.baseAddress, $0.count, Int32(MSG_NOSIGNAL))")
+open(dest+'/Rot.swift','w').write(code)
+h=open(src+'/Hamlib.swift').read()
+lets="\n".join(l for l in h.split('\n') if re.match(r'\s*let rot\w+: ',l))
+syms=[]; lines=h.split('\n')
+for i,l in enumerate(lines):
+    if re.match(r'\s*rot\w+ = sym\(',l):
+        syms.append(l)
+        if not l.rstrip().endswith(')'): syms.append(lines[i+1])
+lib='''import Foundation
+import Glibc
+func L(_ key: String, _ args: Any...) -> String {
+    var s = key
+    for (i, a) in args.enumerated() { s = s.replacingOccurrences(of: "{\\\\(i + 1)}", with: "\\\\(a)") }
+    return s
+}
+final class HamlibLibrary {
+    typealias RigPtr = OpaquePointer
+    static let shared: HamlibLibrary? = HamlibLibrary()
+    let rigError: @convention(c) (Int32) -> UnsafePointer<CChar>?
+'''+lets+'''
+    init?() {
+        guard let h = dlopen("libhamlib.so.4", RTLD_NOW) else { return nil }
+        func sym<T>(_ name: String, _ t: T.Type) -> T? { dlsym(h, name).map { unsafeBitCast($0, to: t) } }
+        guard let e = sym("rigerror", (@convention(c) (Int32) -> UnsafePointer<CChar>?).self) else { return nil }
+        rigError = e
+'''+"\n".join(syms)+'''
+        if let dbg = sym("rig_set_debug", (@convention(c) (Int32) -> Void).self) { dbg(1) }
+        if let loadRot = sym("rot_load_all_backends", (@convention(c) () -> Int32).self) { _ = loadRot() }
+    }
+}
+'''
+open(dest+'/Lib.swift','w').write(lib.replace('\\\\(','\\('))
+PY
+cp "$HERE/rotator/main.swift" "$W/rot/" && swiftc "$W/rot"/*.swift -o "$W/rot/t" 2>&1 | grep -E "error"
+( rotctld -m 1 -t 45339 >/dev/null 2>&1 & ); sleep 1; "$W/rot/t" 45339 || FAIL=1; pkill -f "rotctld -m 1 -t 45339"
+
+step "Czat ON4KST: prawdziwa klasa KSTChat i podstawiony serwer"
+mkdir -p "$W/kst" && sed -e '/^import Network/d' -e '/^import CoreLocation/d' -e 's/static let port: UInt16 = 23000/static let port: UInt16 = 23999/' "$SRC/KSTChat.swift" > "$W/kst/KSTChat.swift" \
+  && sed '/^import CoreLocation/d' "$SRC/Geo.swift" > "$W/kst/Geo.swift" && cp "$HERE/kst/Shims.swift" "$HERE/kst/main.swift" "$W/kst/" \
+  && swiftc "$W/kst"/*.swift -o "$W/kst/t" 2>&1 | grep -E "error"
+( python3 "$HERE/kst/server.py" 23999 >/dev/null 2>&1 & ); sleep 0.5; timeout 90 "$W/kst/t" | tail -1 || FAIL=1; pkill -f "kst/server.py 23999"
+
+step "Druk QSL: grupowanie łączności"
+mkdir -p "$W/qsl" && python3 - "$SRC" "$W/qsl" <<'PY'
+import re,sys
+src,dest=sys.argv[1],sys.argv[2]
+def block(text, pat):
+    m=re.search(pat,text,re.M); i=text.index('{',m.start()); d=0; j=i; s=False
+    while True:
+        c=text[j]
+        if c=='"' and text[j-1]!='\\': s=not s
+        elif not s:
+            if c=='{': d+=1
+            elif c=='}':
+                d-=1
+                if d==0: break
+        j+=1
+    return text[m.start():j+1]
+q=open(src+'/QSLPrint.swift').read()
+items=block(q,r'^\s*func items\(in logbook: LogbookStore\)').replace('func items(in logbook: LogbookStore) -> [Item]','func items(_ all: [QSO]) -> [Item]').replace('candidates(in: logbook)','all')
+open(dest+'/Model.swift','w').write('''import Foundation
+struct QSO: Identifiable { let id = UUID(); var call: String; var country: String; var start: Date; var extra: [String: String] = [:] }
+final class Model {
+    var maxPerItem = 4
+    var sortByCountry = true
+    var excluded: Set<UUID> = []
+'''+block(q,r'^\s*struct Item: Identifiable')+"\n"+items+"\n}\n")
+PY
+cp "$HERE/qsl/main.swift" "$W/qsl/" && swiftc "$W/qsl"/*.swift -o "$W/qsl/t" 2>&1 | grep -E "error"; "$W/qsl/t" || FAIL=1
+
+rm -rf "$W"
+echo; [ $FAIL -eq 0 ] && echo "WSZYSTKIE TESTY OK" || echo "SĄ BŁĘDY"
+exit $FAIL

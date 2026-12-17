@@ -9,25 +9,31 @@ struct QO100Panel: View {
     @ObservedObject var station: QO100Station
     @ObservedObject var rig: RigController
     @ObservedObject var audio: AudioManager
+    @ObservedObject var cluster: DXClusterClient
     @ObservedObject private var route = WebSDRAudioRoute.shared
     @ObservedObject private var player = WebSDRPlayer.shared
     @AppStorage("qo100.webSDRFollows") private var webSDRFollows = true
+    /// Transponder: "nb" - wąskopasmowy (SSB, CW, cyfrowe), "wb" - szerokopasmowy (DATV).
+    @AppStorage("qo100.section") private var section = "nb"
     @State private var freqText = ""
+    @State private var spotSelection: UUID?
 
     var body: some View {
         GeometryReader { geo in
             ScrollView(geo.size.width < 900 ? .horizontal : [], showsIndicators: true) {
                 VStack(alignment: .leading, spacing: 10) {
-                    HStack(alignment: .top, spacing: 14) {
-                        tuningBox.frame(width: 430)
-                        convertersBox.frame(width: 330)
-                        VStack(alignment: .leading, spacing: 10) {
-                            radioBox
-                            logBox
-                        }
-                        .frame(minWidth: 260, maxWidth: .infinity)
+                    Picker("", selection: $section) {
+                        Text(L("NB – wąskopasmowy (SSB, CW, cyfrowe)")).tag("nb")
+                        Text(L("WB – szerokopasmowy (DATV)")).tag("wb")
                     }
-                    webSDRBox
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(maxWidth: 520)
+                    if section == "wb" {
+                        QO100WBView(station: station)
+                    } else {
+                        nbContent
+                    }
                 }
                 .padding(10)
                 .frame(width: max(geo.size.width, 900), alignment: .topLeading)
@@ -39,6 +45,20 @@ struct QO100Panel: View {
             freqText = Self.mhz(station.downlink)
         }
         .onChange(of: station.downlink) { hz in freqText = Self.mhz(hz) }
+    }
+
+    @ViewBuilder private var nbContent: some View {
+        HStack(alignment: .top, spacing: 14) {
+            tuningBox.frame(width: 430)
+            convertersBox.frame(width: 330)
+            VStack(alignment: .leading, spacing: 10) {
+                radioBox
+                logBox
+            }
+            .frame(minWidth: 260, maxWidth: .infinity)
+        }
+        spotsBox
+        webSDRBox
     }
 
     static func mhz(_ hz: Int) -> String { String(format: "%.6f", Double(hz) / 1e6) }
@@ -69,8 +89,8 @@ struct QO100Panel: View {
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
 
-                QO100BandBar(station: station)
-                    .frame(height: 54)
+                QO100BandBar(station: station, spots: station.spots(from: cluster))
+                    .frame(height: 74)
 
                 HStack(spacing: 4) {
                     ForEach([-1000, -100, -10], id: \.self) { s in
@@ -222,6 +242,52 @@ struct QO100Panel: View {
         } label: { Label(L("Dziennik"), systemImage: "book") }
     }
 
+    // MARK: Spoty
+
+    private var spotsBox: some View {
+        let list = station.spots(from: cluster)
+        return GroupBox {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 10) {
+                    Text(cluster.state == .connected
+                         ? L("Spoty QO-100 z DX Cluster z ostatniej godziny: {1}", list.count)
+                         : L("DX Cluster nie jest połączony - spoty QO-100 pojawią się po połączeniu"))
+                        .font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button(L("Pobierz ostatnie")) { station.requestClusterSpots(cluster) }
+                        .controlSize(.small)
+                        .disabled(cluster.state != .connected)
+                        .help(L("Prosi węzeł o ostatnie spoty z pasm 3 cm i 13 cm (DXSpider: sh/dx on 3cm / 13cm)"))
+                }
+                if !list.isEmpty {
+                    Table(list, selection: $spotSelection) {
+                        TableColumn("UTC") { Text($0.timeUTC).monospacedDigit() }.width(50)
+                        TableColumn(L("Znak")) { spot in Text(spot.call).bold() }.width(min: 70, ideal: 90)
+                        TableColumn(L("Downlink")) { spot in
+                            Text(String(format: "%.3f", Double(spot.downlink) / 1e6)).monospacedDigit()
+                        }.width(min: 80, ideal: 90)
+                        TableColumn(L("Komentarz")) { Text($0.comment).foregroundStyle(.secondary) }
+                        TableColumn(L("Zgłosił")) { Text($0.spotter).foregroundStyle(.secondary) }.width(min: 60, ideal: 80)
+                    }
+                    .contextMenu(forSelectionType: QO100Station.QOSpot.ID.self) { _ in
+                        EmptyView()
+                    } primaryAction: { ids in
+                        if let id = ids.first, let spot = list.first(where: { $0.id == id }) { tune(spot) }
+                    }
+                    .frame(height: min(CGFloat(list.count) * 22 + 30, 200))
+                    Text(L("Dwuklik w spot albo kliknięcie znaku na planie pasma stroi QO-100 i wpisuje znak do dziennika."))
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } label: { Label(L("Spoty QO-100"), systemImage: "antenna.radiowaves.left.and.right") }
+    }
+
+    private func tune(_ spot: QO100Station.QOSpot) {
+        station.tune(spot.downlink)
+        station.selectCall(spot.call)
+    }
+
     // MARK: WebSDR
 
     private var webSDRBox: some View {
@@ -268,6 +334,7 @@ struct QO100Panel: View {
 /// Pasek 10489,500–10490,000 MHz: odcinki planu pasma, beacony, znacznik częstotliwości. Kliknięcie stroi.
 struct QO100BandBar: View {
     @ObservedObject var station: QO100Station
+    var spots: [QO100Station.QOSpot] = []
 
     var body: some View {
         GeometryReader { geo in
@@ -275,14 +342,30 @@ struct QO100BandBar: View {
             let span = Double(QO100Station.downlinkHigh - QO100Station.downlinkLow)
             let x = { (hz: Int) in CGFloat(Double(hz - QO100Station.downlinkLow) / span) * w }
             ZStack(alignment: .topLeading) {
+                // znaki ze spotów nad paskiem (dwa rzędy, żeby się nie nakładały) - kliknięcie stroi
+                ForEach(Array(spots.prefix(30).sorted { $0.downlink < $1.downlink }.enumerated()), id: \.element.id) { index, spot in
+                    Button {
+                        station.tune(spot.downlink)
+                        station.selectCall(spot.call)
+                    } label: {
+                        Text(spot.call)
+                            .font(.system(size: 9, weight: .semibold))
+                            .padding(.horizontal, 3)
+                            .background(Color.green.opacity(0.25), in: RoundedRectangle(cornerRadius: 3))
+                            .fixedSize()
+                    }
+                    .buttonStyle(.plain)
+                    .help("\(spot.call)  \(String(format: "%.3f", Double(spot.downlink) / 1e6)) MHz  \(spot.timeUTC)\n\(spot.comment)")
+                    .offset(x: min(max(0, x(spot.downlink) - 14), w - 50), y: CGFloat(index % 2) * 12)
+                }
                 ForEach(Array(QO100Station.segments.enumerated()), id: \.offset) { _, seg in
                     Rectangle()
                         .fill(seg.kind.color.opacity(0.35))
                         .frame(width: max(1, x(seg.high) - x(seg.low)), height: 22)
-                        .offset(x: x(seg.low), y: 0)
+                        .offset(x: x(seg.low), y: 26)
                     if x(seg.high) - x(seg.low) > 40 {
                         Text(seg.name).font(.system(size: 9)).foregroundStyle(.secondary)
-                            .offset(x: x(seg.low) + 3, y: 5)
+                            .offset(x: x(seg.low) + 3, y: 31)
                     }
                 }
                 ForEach([10_489_500_000, 10_489_600_000, 10_489_700_000, 10_489_800_000, 10_489_900_000, 10_490_000_000],
@@ -290,12 +373,12 @@ struct QO100BandBar: View {
                     Text(String(format: "%.1f", Double(hz % 1_000_000_000 / 1000) / 1000))
                         .font(.system(size: 9).monospacedDigit()).foregroundStyle(.secondary)
                         .fixedSize()
-                        .offset(x: min(max(0, x(hz) - 14), w - 30), y: 26)
+                        .offset(x: min(max(0, x(hz) - 14), w - 30), y: 52)
                 }
                 Rectangle()
                     .fill(Color.red)
                     .frame(width: 2, height: 22)
-                    .offset(x: min(max(0, x(station.downlink) - 1), w - 2), y: 0)
+                    .offset(x: min(max(0, x(station.downlink) - 1), w - 2), y: 26)
             }
             .contentShape(Rectangle())
             .onTapGesture { location in
@@ -434,3 +517,4 @@ extension View {
         modifier(ScrollWheelModifier(action: action))
     }
 }
+

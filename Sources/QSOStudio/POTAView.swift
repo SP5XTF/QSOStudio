@@ -152,6 +152,14 @@ struct POTAView: View {
                     Text(L("Cyfrowe ({1})", count(mode: "DATA"))).tag("DATA")
                 }
                 .frame(width: 170)
+                Picker(L("Źródło"), selection: $pota.sourceFilter) {
+                    Text(L("Wszystkie ({1})", baseRows.count)).tag("")
+                    ForEach(POTASpot.Source.allCases, id: \.rawValue) { source in
+                        Text("\(source.rawValue) (\(baseRows.filter { $0.source == source }.count))").tag(source.rawValue)
+                    }
+                }
+                .frame(width: 150)
+                .help(L("Program aktywacji: parki POTA, szczyty SOTA, obszary WWFF"))
                 Picker(L("Program"), selection: $pota.programFilter) {
                     Text(L("Wszystkie ({1})", baseRows.count)).tag("")
                     ForEach(programs, id: \.self) { program in
@@ -178,6 +186,10 @@ struct POTAView: View {
             FlowLayout(spacing: 14) {
                 labeled(L("QRT / zakończone:"), $pota.showEnded,
                         help: L("Aktywacje, które zniknęły z listy albo zgłosiły QRT - widziane, gdy program był uruchomiony (do 1 h)"))
+                labeled(L("SOTA:"), $pota.includeSOTA,
+                        help: L("Spoty szczytów SOTA (SOTAwatch, api2.sota.org.uk) z ostatniej godziny"))
+                labeled(L("WWFF:"), $pota.includeWWFF,
+                        help: L("Spoty obszarów WWFF (Spotline, spots.wwff.co) z ostatniej godziny"))
                 labeled(L("Ukryte:"), $pota.showHidden,
                         help: L("Aktywacje ukryte ręcznie (menu prawego przycisku → Ukryj); wracają po 24 h"))
                 labeled(L("Upolowane:"), Binding(get: { !pota.onlyNewParks }, set: { pota.onlyNewParks = !$0 }),
@@ -263,6 +275,7 @@ struct POTAView: View {
         baseRows.filter { spot in
             (selectedBands.isEmpty || selectedBands.contains(spot.band))
                 && (pota.modeFilter.isEmpty || spot.modeGroup == pota.modeFilter)
+                && (pota.sourceFilter.isEmpty || spot.source.rawValue == pota.sourceFilter)
                 && (pota.programFilter.isEmpty || POTAManager.program(of: spot) == pota.programFilter)
                 && (!pota.onlyNewParks || pota.isNewPark(spot))
         }
@@ -288,13 +301,18 @@ struct POTAView: View {
                 .width(min: 40, ideal: 50)
             TableColumn(L("Tryb"), value: \.mode) { s in Text(s.mode).foregroundStyle(color(s)) }
                 .width(min: 40, ideal: 50)
-            TableColumn(L("Park"), value: \.reference) { s in
-                Text(s.reference)
-                    .fontWeight(pota.isNewPark(s) ? .bold : .regular)
-                    .foregroundStyle(pota.isNewPark(s) && s.endedAt == nil ? Color.purple : color(s))
+            // program (POTA / SOTA / WWFF) w tej samej kolumnie - tabela SwiftUI przyjmuje najwyżej 10 kolumn
+            TableColumn(L("Numer"), value: \.reference) { s in
+                HStack(spacing: 4) {
+                    Text(s.sourceName).font(.caption2.bold())
+                        .foregroundStyle(s.source == .sota ? Color.orange : (s.source == .wwff ? Color.green : Color.teal))
+                    Text(s.reference)
+                        .fontWeight(pota.isNewPark(s) ? .bold : .regular)
+                        .foregroundStyle(pota.isNewPark(s) && s.endedAt == nil ? Color.purple : color(s))
+                }
             }
-            .width(min: 70, ideal: 80)
-            TableColumn(L("Nazwa parku"), value: \.parkName) { s in Text(s.parkName).foregroundStyle(color(s)) }
+            .width(min: 100, ideal: 115)
+            TableColumn(L("Nazwa"), value: \.parkName) { s in Text(s.parkName).foregroundStyle(color(s)) }
                 .width(min: 120, ideal: 220)
             TableColumn(L("Lokalizacja"), value: \.location) { s in Text(s.location).foregroundStyle(color(s)) }
                 .width(min: 50, ideal: 70)

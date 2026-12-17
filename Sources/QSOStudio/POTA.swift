@@ -1,10 +1,15 @@
 import Foundation
 import Combine
+import CoreLocation
 import AppKit
 
-/// Spot aktywatora POTA (api.pota.app/spot/activator - API nieoficjalne, publiczne, bez logowania).
+/// Spot aktywatora POTA (api.pota.app/spot/activator - API nieoficjalne, publiczne, bez logowania),
+/// a także SOTA (api2.sota.org.uk) i WWFF (spots.wwff.co, Spotline) - ta sama lista i te same filtry.
 struct POTASpot: Identifiable, Equatable {
-    let id: String                 // aktywator|park - jedna aktywacja (kolejne spoty ją aktualizują)
+    /// Program aktywacji: park POTA, szczyt SOTA albo obszar WWFF.
+    enum Source: String, CaseIterable { case pota = "POTA", sota = "SOTA", wwff = "WWFF" }
+    var source: Source = .pota
+    let id: String                 // program|aktywator|numer - jedna aktywacja (kolejne spoty ją aktualizują)
     let spotID: Int
     let activator: String
     let frequencyKHz: Double
@@ -21,6 +26,7 @@ struct POTASpot: Identifiable, Equatable {
     var endedAt: Date?
 
     var frequencyHz: Int { Int((frequencyKHz * 1000).rounded()) }
+    var sourceName: String { source.rawValue }
     var band: String { LogFrequency.band(for: frequencyHz) ?? "" }
     /// Pozycja pasma (sortowanie od 160 m w górę zamiast alfabetycznie).
     var bandOrder: Int { frequencyHz }
@@ -48,7 +54,7 @@ struct POTASpot: Identifiable, Equatable {
         guard !activator.isEmpty, let khz = Double(text("frequency")), khz > 0 else { return nil }
         self.activator = activator
         self.reference = reference
-        self.id = activator + "|" + reference
+        self.id = "POTA|" + activator + "|" + reference
         self.spotID = Int(text("spotId")) ?? 0
         self.frequencyKHz = khz
         self.mode = text("mode").uppercased()
@@ -61,6 +67,79 @@ struct POTASpot: Identifiable, Equatable {
         self.spotter = text("spotter").uppercased()
         self.comments = text("comments")
         self.count = Int(text("count")) ?? 0
+        self.endedAt = nil
+    }
+
+    /// Spot SOTA: {"activatorCallsign","associationCode","summitCode","summitDetails","frequency" (MHz, tekst),
+    /// "mode","comments","callsign" (zgłaszający),"timeStamp","id"}.
+    init?(sota json: [String: Any]) {
+        func text(_ key: String) -> String {
+            if let s = json[key] as? String { return s.trimmingCharacters(in: .whitespaces) }
+            if let n = json[key] as? NSNumber { return n.stringValue }
+            return ""
+        }
+        let activator = text("activatorCallsign").uppercased()
+        // częstotliwość bywa „14.062”, „14,062” albo z dopiskiem - pierwsza liczba
+        let freqText = text("frequency").replacingOccurrences(of: ",", with: ".")
+        let number = freqText.prefix { "0123456789.".contains($0) }
+        guard !activator.isEmpty, let mhz = Double(number), mhz > 0 else { return nil }
+        var code = text("summitCode").uppercased()
+        let association = text("associationCode").uppercased()
+        if !association.isEmpty, !code.contains("/") { code = association + "/" + code }
+        self.source = .sota
+        self.activator = activator
+        self.reference = code
+        self.id = "SOTA|" + activator + "|" + code
+        self.spotID = Int(text("id")) ?? 0
+        self.frequencyKHz = mhz * 1000
+        self.mode = text("mode").uppercased()
+        // „Borah Peak, 3859m, 10 points” → nazwa szczytu; reszta do opisu miejsca
+        let details = text("summitDetails")
+        let parts = details.split(separator: ",", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+        self.parkName = parts.first ?? ""
+        self.location = parts.count > 1 ? parts[1] : association
+        self.grid = ""
+        self.spotTime = POTASpot.parseTime(text("timeStamp")) ?? Date()
+        self.spotter = text("callsign").uppercased()
+        self.comments = text("comments")
+        self.count = 0
+        self.endedAt = nil
+    }
+
+    /// Spot WWFF Spotline: {"id","activator","spotter","frequency_khz","mode","remarks","reference",
+    /// "reference_name","latitude","longitude","spot_time" (sekundy od 1970)}.
+    init?(wwff json: [String: Any]) {
+        func text(_ key: String) -> String {
+            if let s = json[key] as? String { return s.trimmingCharacters(in: .whitespaces) }
+            if let n = json[key] as? NSNumber { return n.stringValue }
+            return ""
+        }
+        let activator = text("activator").uppercased()
+        let reference = text("reference").uppercased()
+        guard !activator.isEmpty, let khz = Double(text("frequency_khz").replacingOccurrences(of: ",", with: ".")),
+              khz > 0 else { return nil }
+        self.source = .wwff
+        self.activator = activator
+        self.reference = reference
+        self.id = "WWFF|" + activator + "|" + reference
+        self.spotID = Int(text("id")) ?? 0
+        self.frequencyKHz = khz
+        self.mode = text("mode").uppercased()
+        self.parkName = text("reference_name")
+        self.location = ""
+        if let lat = Double(text("latitude")), let lon = Double(text("longitude")), lat != 0 || lon != 0 {
+            self.grid = Geo.grid(for: CLLocationCoordinate2D(latitude: lat, longitude: lon))
+        } else {
+            self.grid = ""
+        }
+        if let seconds = Double(text("spot_time")), seconds > 1_000_000_000 {
+            self.spotTime = Date(timeIntervalSince1970: seconds)
+        } else {
+            self.spotTime = POTASpot.parseTime(text("spot_time")) ?? Date()
+        }
+        self.spotter = text("spotter").uppercased()
+        self.comments = text("remarks")
+        self.count = 0
         self.endedAt = nil
     }
 
@@ -118,6 +197,11 @@ final class POTAManager: ObservableObject {
     /// Znak do statystyk - edytowalny; pusty = znak z profilu stacji.
     @Published var statsCall: String { didSet { UserDefaults.standard.set(statsCall, forKey: "pota.statsCall") } }
     @Published var showEnded: Bool { didSet { UserDefaults.standard.set(showEnded, forKey: "pota.showEnded") } }
+    /// Dodatkowe źródła spotów: szczyty SOTA i obszary WWFF (ta sama lista co parki POTA).
+    @Published var includeSOTA: Bool { didSet { UserDefaults.standard.set(includeSOTA, forKey: "pota.includeSOTA"); refreshSpots() } }
+    @Published var includeWWFF: Bool { didSet { UserDefaults.standard.set(includeWWFF, forKey: "pota.includeWWFF"); refreshSpots() } }
+    /// Filtr programu na liście: "" - wszystkie, "POTA", "SOTA", "WWFF".
+    @Published var sourceFilter: String { didSet { UserDefaults.standard.set(sourceFilter, forKey: "pota.source") } }
     @Published var onlyNewParks: Bool { didSet { UserDefaults.standard.set(onlyNewParks, forKey: "pota.onlyNew") } }
     @Published var bandFilter: String { didSet { UserDefaults.standard.set(bandFilter, forKey: "pota.band") } }
     @Published var modeFilter: String { didSet { UserDefaults.standard.set(modeFilter, forKey: "pota.mode") } }
@@ -151,6 +235,9 @@ final class POTAManager: ObservableObject {
         let d = UserDefaults.standard
         statsCall = d.string(forKey: "pota.statsCall") ?? ""
         showEnded = d.object(forKey: "pota.showEnded") as? Bool ?? true
+        includeSOTA = d.object(forKey: "pota.includeSOTA") as? Bool ?? true
+        includeWWFF = d.object(forKey: "pota.includeWWFF") as? Bool ?? true
+        sourceFilter = d.string(forKey: "pota.source") ?? ""
         onlyNewParks = d.object(forKey: "pota.onlyNew") as? Bool ?? false
         bandFilter = d.string(forKey: "pota.band") ?? ""
         modeFilter = d.string(forKey: "pota.mode") ?? ""
@@ -199,21 +286,58 @@ final class POTAManager: ObservableObject {
 
     func refreshSpots() {
         nextRefresh = Date().addingTimeInterval(Self.interval)
+        let sota = includeSOTA, wwff = includeWWFF
         Task {
-            switch await Self.getJSON(Self.base + "/spot/activator") {
-            case .failure(let error):
-                spotsStatus = L("POTA: {1}", error.message)
+            async let potaResult = Self.getJSON(Self.base + "/spot/activator")
+            async let sotaResult = Self.getJSON(Self.sotaURL, if: sota)
+            async let wwffResult = Self.getJSON(Self.wwffURL, if: wwff)
+            var all: [POTASpot] = []
+            var problems: [String] = []
+            var anyOK = false
+            switch await potaResult {
+            case .failure(let error): problems.append(L("POTA: {1}", error.message))
             case .success(let object):
-                guard let list = object as? [[String: Any]] else {
-                    spotsStatus = L("POTA: nieoczekiwana odpowiedź serwera")
-                    return
-                }
-                apply(list.compactMap(POTASpot.init(json:)))
-                lastUpdate = Date()
-                spotsStatus = ""
+                if let list = object as? [[String: Any]] { all += list.compactMap(POTASpot.init(json:)); anyOK = true }
+                else { problems.append(L("POTA: nieoczekiwana odpowiedź serwera")) }
             }
+            // SOTA i WWFF podają też starsze spoty - tylko z ostatniej godziny (aktywacja „trwa”)
+            let cutoff = Date().addingTimeInterval(-3600)
+            switch await sotaResult {
+            case .failure(let error)?: problems.append(L("SOTA: {1}", error.message))
+            case .success(let object)?:
+                if let list = object as? [[String: Any]] {
+                    all += list.compactMap(POTASpot.init(sota:)).filter { $0.spotTime > cutoff }; anyOK = true
+                } else { problems.append(L("SOTA: nieoczekiwana odpowiedź serwera")) }
+            case nil: break
+            }
+            switch await wwffResult {
+            case .failure(let error)?: problems.append(L("WWFF: {1}", error.message))
+            case .success(let object)?:
+                let list = (object as? [[String: Any]]) ?? ((object as? [String: Any])?["spots"] as? [[String: Any]])
+                if let list {
+                    all += list.compactMap(POTASpot.init(wwff:)).filter { $0.spotTime > cutoff }; anyOK = true
+                } else { problems.append(L("WWFF: nieoczekiwana odpowiedź serwera")) }
+            case nil: break
+            }
+            if anyOK {
+                // wyłączone źródło znika od razu, a nie przez „zakończone”
+                spots.removeAll { ($0.source == .sota && !sota) || ($0.source == .wwff && !wwff) }
+                ended.removeAll { ($0.source == .sota && !sota) || ($0.source == .wwff && !wwff) }
+                apply(all)
+                lastUpdate = Date()
+            }
+            spotsStatus = problems.joined(separator: " · ")
         }
     }
+
+    private static func getJSON(_ url: String, if enabled: Bool) async -> Result<Any, POTAError>? {
+        guard enabled else { return nil }
+        return await getJSON(url)
+    }
+
+    /// Ostatnie spoty SOTA (SOTAwatch) i WWFF (Spotline - nie częściej niż co 30 s; tu co 60 s).
+    private static let sotaURL = "https://api2.sota.org.uk/api/spots/50/all"
+    private static let wwffURL = "https://spots.wwff.co/static/spots.json"
 
     /// Nowa lista: jedna pozycja na aktywację (najnowszy spot); aktywacje, które zniknęły albo zgłosiły QRT,
     /// przechodzą do „zakończonych” na godzinę; powrót aktywatora zdejmuje go z zakończonych.
@@ -307,18 +431,26 @@ final class POTAManager: ObservableObject {
         UserDefaults.standard.set(hidden, forKey: "pota.hidden")
     }
 
-    /// Program POTA z numeru parku („US-0062” → „US”).
+    /// Program z numeru: POTA „US-0062” → „US”, WWFF „SPFF-0001” → „SPFF”, SOTA „SP/BZ-001” → „SP”.
     static func program(of spot: POTASpot) -> String {
-        String(spot.reference.split(separator: "-").first ?? "")
+        if spot.source == .sota { return String(spot.reference.split(separator: "/").first ?? "") }
+        return String(spot.reference.split(separator: "-").first ?? "")
     }
 
-    /// Numery parków łączności: POTA_REF albo SIG_INFO przy SIG=POTA (dwa parki naraz rozdzielone przecinkiem).
+    /// Numery z łączności: parki POTA (POTA_REF albo SIG_INFO przy SIG=POTA, kilka rozdzielonych przecinkiem),
+    /// szczyty SOTA (SOTA_REF) i obszary WWFF (WWFF_REF albo SIG_INFO przy SIG=WWFF). Numery programów
+    /// się nie pokrywają (US-0001, SP/BZ-001, SPFF-0001), więc wystarcza jeden zbiór.
     static func parkRefs(of qso: QSO) -> [String] {
         var raw = qso.extra["POTA_REF"] ?? ""
-        if raw.isEmpty, (qso.extra["SIG"] ?? "").uppercased() == "POTA" { raw = qso.extra["SIG_INFO"] ?? "" }
-        return raw.uppercased().split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }
+        let sig = (qso.extra["SIG"] ?? "").uppercased()
+        if raw.isEmpty, sig == "POTA" { raw = qso.extra["SIG_INFO"] ?? "" }
+        var refs = raw.uppercased().split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }
             .map { $0.split(separator: "@").first.map(String.init) ?? $0 }   // „US-0001@US-ME” → „US-0001”
-            .filter { !$0.isEmpty }
+        if let sota = qso.extra["SOTA_REF"], !sota.isEmpty { refs.append(sota.uppercased()) }
+        var wwff = qso.extra["WWFF_REF"] ?? ""
+        if wwff.isEmpty, sig == "WWFF" { wwff = qso.extra["SIG_INFO"] ?? "" }
+        if !wwff.isEmpty { refs.append(wwff.uppercased()) }
+        return refs.filter { !$0.isEmpty }
     }
 
     /// Nowy park - w emisji wybranej w „Wyróżnianie” (mieszane: w dowolnej).
@@ -341,7 +473,7 @@ final class POTAManager: ObservableObject {
         cat?.tune(hz: spot.frequencyHz, mode: Self.radioMode(for: spot))
         logbook?.prefill(spot.activator)
         NotificationCenter.default.post(name: .potaSelected, object: nil, userInfo: [
-            "call": spot.activator, "reference": spot.reference, "park": spot.parkName
+            "call": spot.activator, "reference": spot.reference, "park": spot.parkName, "program": spot.source.rawValue
         ])
     }
 
