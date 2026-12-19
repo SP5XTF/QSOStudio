@@ -24,7 +24,7 @@ final class VoiceKeyer: ObservableObject {
     @Published private(set) var playingSlot: Int?
     @Published private(set) var transmitting = false
     @Published private(set) var inputLevel: Float = 0
-    @Published private(set) var status = ""
+    @Published private(set) var status = "" { didSet { if !status.isEmpty, status != oldValue { AppLog.info("Klucznik", status) } } }
     /// Powtarzanie (CQ): po zakończeniu komunikatu przerwa i ponownie - do Stop albo PTT z klawiatury.
     @Published private(set) var repeating = false
     @Published var repeatInterval: Double { didSet { d.set(repeatInterval, forKey: "dvk.repeat") } }

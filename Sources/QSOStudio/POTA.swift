@@ -190,7 +190,7 @@ struct POTAUserStats {
 final class POTAManager: ObservableObject {
     @Published private(set) var spots: [POTASpot] = []
     @Published private(set) var ended: [POTASpot] = []
-    @Published private(set) var spotsStatus = ""
+    @Published private(set) var spotsStatus = "" { didSet { if !spotsStatus.isEmpty, spotsStatus != oldValue { AppLog.warn("Spoty", spotsStatus) } } }
     @Published private(set) var lastUpdate: Date?
     @Published private(set) var stats: POTAUserStats?
     @Published private(set) var statsStatus = ""

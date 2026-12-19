@@ -61,7 +61,7 @@ final class RotatorController: ObservableObject {
     @Published private(set) var connected = false
     @Published private(set) var azimuth: Double?          // kierunek anteny (po poprawce)
     @Published private(set) var target: Double?
-    @Published private(set) var status = ""
+    @Published private(set) var status = "" { didSet { if !status.isEmpty, status != oldValue { AppLog.info("Rotor", status) } } }
     /// Kierunek (krótka droga) i znak stacji z formularza dziennika - do przycisków w panelu rotora.
     @Published var stationBearing: Double?
     @Published var stationCall = ""

@@ -19,7 +19,7 @@ final class PSKManager: ObservableObject {
     /// Częstotliwość odbioru (ton audio, Hz) - śledzona przez AFC.
     @Published private(set) var carrier: Double
     @Published private(set) var quality = 0.0
-    @Published private(set) var transmitting = false
+    @Published private(set) var transmitting = false { didSet { if transmitting != oldValue { AppLog.info("PSK", transmitting ? "nadawanie" : "koniec nadawania") } } }
     @Published private(set) var txProgress = 0.0
     @Published private(set) var txMessage: String?
 

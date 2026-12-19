@@ -209,7 +209,7 @@ final class FT8Manager: ObservableObject {
     var knownGrids: [String: String] = [:]
     /// Wołanie stacji od razu raportem (Tx2) zamiast lokatora (Tx1) - „Skip Tx1” w WSJT-X.
     @Published var skipTx1: Bool { didSet { save("skipTx1", skipTx1) } }
-    @Published var transmitting = false
+    @Published var transmitting = false { didSet { if transmitting != oldValue { AppLog.info("FT8", transmitting ? "nadawanie" : "koniec nadawania") } } }
     /// „Tune” (jak w WSJT-X): ciągły ton na częstotliwości nadawania - strojenie anteny / tunera, ustawienie ALC.
     @Published var tuning = false
     @Published var txProgress = 0.0

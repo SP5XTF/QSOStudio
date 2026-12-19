@@ -92,7 +92,7 @@ final class QO100Station: ObservableObject {
     /// Częstotliwość w satelicie (downlink, Hz).
     @Published var downlink: Int { didSet { d.set(downlink, forKey: "qo100.downlink"); push() } }
     @Published private(set) var active = false
-    @Published private(set) var status = ""
+    @Published private(set) var status = "" { didSet { if !status.isEmpty, status != oldValue { AppLog.info("QO-100", status) } } }
 
     weak var rig: RigController?
     private var timer: Timer?

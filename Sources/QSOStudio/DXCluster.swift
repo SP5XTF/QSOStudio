@@ -108,7 +108,7 @@ final class DXClusterClient: ObservableObject {
     @Published var login: String { didSet { UserDefaults.standard.set(login, forKey: Self.key("clusterLogin", slot)) } }
     @Published var autoConnect: Bool { didSet { UserDefaults.standard.set(autoConnect, forKey: Self.key("clusterAutoConnect", slot)) } }
     @Published private(set) var state: State = .disconnected
-    @Published private(set) var status = L("Rozłączony")
+    @Published private(set) var status = L("Rozłączony") { didSet { if status != oldValue { AppLog.info("Klaster", status) } } }
     @Published private(set) var spots: [DXSpot] = []          // najnowsze pierwsze
     @Published private(set) var console: [String] = []
     /// Treść pola komendy (np. przygotowany spot z dziennika - do sprawdzenia i wysłania).

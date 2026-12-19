@@ -235,7 +235,7 @@ enum UploadResult {
 final class LogUploader: ObservableObject {
     let settings: [LogService: LogServiceSettings]
     /// Podsumowanie ostatniej automatycznej wysyłki (np. „SP5XX: LoTW ✓ · QRZ Logbook ✓”).
-    @Published private(set) var lastSummary = ""
+    @Published private(set) var lastSummary = "" { didSet { if !lastSummary.isEmpty, lastSummary != oldValue { AppLog.info("Wysyłka", lastSummary) } } }
 
     private weak var store: LogbookStore?
     private var running: Set<LogService> = []

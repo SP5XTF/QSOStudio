@@ -54,7 +54,7 @@ final class QO100WBMonitor: ObservableObject {
     @Published private(set) var fft: [UInt16] = []
     @Published private(set) var signals: [Signal] = []
     @Published private(set) var status = ""
-    @Published private(set) var live = false
+    @Published private(set) var live = false { didSet { if live != oldValue { AppLog.info("QO-100 WB", live ? "widmo BATC na żywo" : "widmo BATC zatrzymane") } } }
     /// Wybrany sygnał (do dziennika i tunera).
     @Published var downlink: Int { didSet { d.set(downlink, forKey: "qo100wb.downlink") } }
     @Published var symbolRate: Int { didSet { d.set(symbolRate, forKey: "qo100wb.sr") } }
@@ -140,6 +140,7 @@ final class QO100WBMonitor: ObservableObject {
                 case .failure(let error):
                     self.live = false
                     self.status = L("Monitor BATC niedostępny: {1} - ponawiam za 10 s", error.localizedDescription)
+                    AppLog.warn("QO-100 WB", "monitor BATC: \(error.localizedDescription)")
                     self.task = nil
                     self.retry = Task { [weak self] in
                         try? await Task.sleep(nanoseconds: 10_000_000_000)

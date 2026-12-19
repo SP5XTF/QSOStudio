@@ -77,9 +77,12 @@ cp "$HERE/rotator/main.swift" "$W/rot/" && swiftc "$W/rot"/*.swift -o "$W/rot/t"
 
 step "Czat ON4KST: prawdziwa klasa KSTChat i podstawiony serwer"
 mkdir -p "$W/kst" && sed -e '/^import Network/d' -e '/^import CoreLocation/d' -e 's/static let port: UInt16 = 23000/static let port: UInt16 = 23999/' "$SRC/KSTChat.swift" > "$W/kst/KSTChat.swift" \
-  && sed '/^import CoreLocation/d' "$SRC/Geo.swift" > "$W/kst/Geo.swift" && cp "$HERE/kst/Shims.swift" "$HERE/kst/main.swift" "$W/kst/" \
+  && sed '/^import CoreLocation/d' "$SRC/Geo.swift" > "$W/kst/Geo.swift" && cp "$SRC/AppLog.swift" "$HERE/kst/Shims.swift" "$HERE/kst/main.swift" "$W/kst/" \
   && swiftc "$W/kst"/*.swift -o "$W/kst/t" 2>&1 | grep -E "error"
 ( python3 "$HERE/kst/server.py" 23999 >/dev/null 2>&1 & ); sleep 0.5; timeout 90 "$W/kst/t" | tail -1 || FAIL=1; pkill -f "kst/server.py 23999"
+
+step "Dziennik programu: maskowanie haseł, rotacja, wiele wątków"
+mkdir -p "$W/log" && cp "$SRC/AppLog.swift" "$HERE/applog/main.swift" "$W/log/" && swiftc "$W/log"/*.swift -o "$W/log/t" 2>&1 | grep -E "error"; "$W/log/t" || FAIL=1
 
 step "Druk QSL: grupowanie łączności"
 mkdir -p "$W/qsl" && python3 - "$SRC" "$W/qsl" <<'PY'

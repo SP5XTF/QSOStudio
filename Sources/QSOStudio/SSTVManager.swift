@@ -32,7 +32,7 @@ final class SSTVManager: ObservableObject {
     @Published var overlayCall: Bool { didSet { UserDefaults.standard.set(overlayCall, forKey: "sstvOverlayCall"); rebuildPreview() } }
     @Published var txLevel: Double { didSet { UserDefaults.standard.set(txLevel, forKey: "sstvLevel") } }
     @Published private(set) var txPreview: CGImage?
-    @Published private(set) var transmitting = false
+    @Published private(set) var transmitting = false { didSet { if transmitting != oldValue { AppLog.info("SSTV", transmitting ? "nadawanie" : "koniec nadawania") } } }
     @Published private(set) var txProgress = 0.0
     @Published private(set) var txMessage: String?
     @Published private(set) var txOK = false

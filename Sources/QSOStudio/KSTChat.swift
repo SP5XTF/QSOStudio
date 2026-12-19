@@ -47,7 +47,7 @@ final class KSTChat: ObservableObject {
     @Published private(set) var state: State = .disconnected
     @Published private(set) var messages: [Message] = []
     @Published private(set) var users: [User] = []
-    @Published private(set) var status = ""
+    @Published private(set) var status = "" { didSet { if !status.isEmpty, status != oldValue { AppLog.info("ON4KST", status) } } }
     @Published private(set) var unreadMentions = 0
 
     @Published var username: String { didSet { d.set(username, forKey: "kst.user") } }

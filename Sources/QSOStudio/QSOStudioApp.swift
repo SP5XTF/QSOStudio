@@ -5,6 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var signalSources: [DispatchSourceSignal] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        TesterReport.logStartup()                           // dziennik programu: wersja, system, Mac
         UpdateChecker.shared.checkAtLaunch()                // nowa wersja na GitHubie (raz na dobę)
         RotatorController.shared.start()                    // rotor anteny (jeśli włączony)
         // Ikona w Docku przy uruchamianiu z Xcode / swift run (w .app ikonę daje Info.plist).
@@ -23,6 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        AppLog.info("Start", "zamknięcie programu")
+        AppLog.flush()
         WindowLayouts.shared.saveLast()                     // układ okien - do przywrócenia przy starcie
         DockOnCloseWatcher.terminating = true               // okna Dziennika / Karty nie wracają do okna głównego
         LogbookStore.active?.flushSave()
@@ -118,6 +121,12 @@ struct QSOStudioApp: App {
             RigCommands()                             // menu Radio: radiostacje, połączenie, dziennik CAT
             WindowLayoutCommands()                    // menu Okno: karty i zapisane układy okien
         }
+
+        // Raport dla testerów (Pomoc → Raport dla testerów…): ZIP z dziennikami i opisem problemu.
+        Window(L("Raport dla testerów"), id: "testerreport") {
+            TesterReportView()
+        }
+        .windowResizability(.contentMinSize)
 
         // Dziennik w osobnym oknie (np. na drugim monitorze). Zaznaczona łączność - do karty stacji.
         Window(L("Dziennik łączności"), id: "logbook") {
@@ -264,6 +273,14 @@ struct RigCommands: Commands {
             Button(L("Karta stacji w osobnym oknie")) {
                 UserDefaults.standard.set(true, forKey: DetachedMain.cardKey)
                 openWindow(id: "stationcard")
+            }
+        }
+        CommandGroup(after: .help) {
+            Divider()
+            Button(L("Raport dla testerów…")) { openWindow(id: "testerreport") }
+            Button(L("Pokaż dzienniki programu")) {
+                AppLog.flush()
+                NSWorkspace.shared.activateFileViewerSelecting([AppLog.app.url])
             }
         }
     }

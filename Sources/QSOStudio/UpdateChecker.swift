@@ -51,6 +51,7 @@ final class UpdateChecker {
                 self.checking = false
                 UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lastCheckKey)
                 guard let release, status == 200 else {
+                    AppLog.warn("Aktualizacje", "GitHub \(Self.repository): kod \(status)\(error.map { ", " + $0.localizedDescription } ?? "")")
                     if manual {
                         let text: String
                         if status == 404 {
@@ -71,6 +72,7 @@ final class UpdateChecker {
     private func handle(_ release: Release, manual: Bool) {
         let latest = release.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "vV "))
         let current = ADIF.programVersion
+        AppLog.info("Aktualizacje", "na GitHubie \(latest), zainstalowana \(current)")
         guard Self.isNewer(latest, than: current) else {
             if manual { info(L("Masz najnowszą wersję"), L("QSO Studio {1} jest aktualne.", current)) }
             return

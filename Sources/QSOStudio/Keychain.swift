@@ -28,7 +28,10 @@ enum Keychain {
 
     /// Hasło; brak pod nową nazwą - szuka pod starą (MacLogger, FT710Control) i przenosi do QSO Studio.
     static func get(service: String, account: String) -> String? {
-        if let password = read(service: service, account: account) { return password }
+        if let password = read(service: service, account: account) {
+            AppLog.registerSecret(password)                    // hasło nigdy nie trafi do dziennika programu
+            return password
+        }
         for legacy in legacyServices(for: service) {
             if let password = read(service: legacy, account: account) {
                 set(password, service: service, account: account)

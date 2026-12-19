@@ -1,5 +1,15 @@
 # Historia zmian
 
+## 0.9.30 – 2026-12-19
+
+### Dla testerów
+- **Raport dla testerów** – *Pomoc → Raport dla testerów…*: jedna paczka ZIP z opisem problemu („Co się stało?”), danymi środowiska (wersja, macOS, model Maca, radiostacje i porty, urządzenia audio, stan modułów), dziennikiem programu, dziennikiem CAT, komunikatami Hamlib, raportami awarii macOS z ostatnich 7 dni i zrzutem okna. Podgląd zawartości przed zapisem; dziennik łączności nie jest dołączany.
+- **Dziennik programu na dysku** – `~/Library/Logs/QSO Studio/qsostudio.log` (do 3 plików po 2 MB): połączenie i stan radia, PTT, komunikaty audio, nadawanie FT8/RTTY/PSK/SSTV, DX Cluster, błędy pobierania spotów, rotor, czat ON4KST, klucznik, QO-100, wysyłka do serwisów, sprawdzanie aktualizacji, start i zamknięcie programu.
+- **Dziennik CAT na dysku** – `cat.log` (do 2 plików po 3 MB); dotąd tylko ostatnie 200 linii w pamięci.
+- **Hasła nigdy w dziennikach** – hasła, tokeny i klucze są maskowane (`password=••••`), a każde hasło odczytane z pęku kluczy jest dodatkowo zapamiętywane i usuwane z każdego wpisu.
+- *Pomoc → Pokaż dzienniki programu* otwiera folder dzienników w Finderze.
+- Testy: 19 nowych (maskowanie, rotacja plików, zapis z 8 wątków naraz).
+
 ## 0.9.29 – 2026-12-17
 
 ### Testy i poprawki z testów

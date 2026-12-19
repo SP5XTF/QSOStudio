@@ -25,7 +25,7 @@ final class RTTYManager: ObservableObject {
     // MARK: Nadawanie
     @Published var txLevel: Double { didSet { save("txLevel", txLevel) } }
     @Published var macros: [String] { didSet { UserDefaults.standard.set(macros, forKey: "rtty.macros") } }
-    @Published private(set) var transmitting = false
+    @Published private(set) var transmitting = false { didSet { if transmitting != oldValue { AppLog.info("RTTY", transmitting ? "nadawanie" : "koniec nadawania") } } }
     @Published private(set) var txProgress = 0.0
     @Published private(set) var txMessage: String?
 

@@ -24,8 +24,15 @@ final class RigController: ObservableObject {
 
     // MARK: Stan
 
-    @Published private(set) var isConnected = false { didSet { refreshModeCode() } }
-    @Published private(set) var status = L("Bez radia - praca ręczna")
+    @Published private(set) var isConnected = false {
+        didSet {
+            refreshModeCode()
+            if isConnected != oldValue {
+                AppLog.info("Radio", isConnected ? "połączone: \(selectedProfile?.name ?? "?") (\(selectedProfile?.model ?? ""))" : "rozłączone")
+            }
+        }
+    }
+    @Published private(set) var status = L("Bez radia - praca ręczna") { didSet { if status != oldValue { AppLog.info("Radio", status) } } }
     @Published private(set) var rigFreq = 0
     @Published private(set) var rigMode: RigMode? { didSet { refreshModeCode() } }
     /// Częstotliwość i tryb bez połączenia z radiem (zapamiętywane).
@@ -62,7 +69,7 @@ final class RigController: ObservableObject {
     // MARK: Nadawanie
 
     /// Radio nadaje: PTT z programu albo stan zgłoszony przez radio (Yaesu, Icom, rigctld).
-    @Published private(set) var transmitting = false
+    @Published private(set) var transmitting = false { didSet { if transmitting != oldValue { AppLog.info("PTT", transmitting ? "nadawanie" : "odbiór") } } }
     /// Maksymalny czas jednego nadawania; potem program sam zwalnia PTT (zabezpieczenie przed „zawieszonym” PTT).
     @Published var txTimeout: TimeInterval = UserDefaults.standard.object(forKey: "txTimeout") as? Double ?? 180 {
         didSet { UserDefaults.standard.set(txTimeout, forKey: "txTimeout") }
@@ -935,6 +942,7 @@ final class RigController: ObservableObject {
     var inDigitalMode: Bool { modeCode == digitalModeCode || modeCode == "C" }
 
     func appendLog(_ line: String) {
+        AppLog.catLine(line)                                   // dziennik CAT także na dysku (raport dla testerów)
         logModel.lines.append(line)
         if logModel.lines.count > 200 { logModel.lines.removeFirst(logModel.lines.count - 200) }
     }
