@@ -25,9 +25,30 @@ obsługiwane przez Hamlib) na pasmach od 160 m do 23 cm. Można też logować be
 > **Wersja beta (0.9.x).** Program jest używany na co dzień, ale nie każdy model radia był sprawdzony przy
 > sprzęcie. Zgłaszaj problemy w [Issues](../../issues) – najlepiej z zawartością okna **Radio → Dziennik CAT**.
 
-<!-- Zrzut ekranu: dodaj docs/screenshot.png (bez danych osobowych innych stacji) i odkomentuj poniższą linię.
-<p align="center"><img src="docs/screenshot.png" width="900" alt="Okno główne QSO Studio"></p>
--->
+<img width="1928" height="1460" alt="Zrzut ekranu 2026-12-20 o 22 31 17" src="https://github.com/user-attachments/assets/57722553-77cd-447e-92e8-154103cb67da" />
+<img width="1212" height="672" alt="Zrzut ekranu 2026-12-20 o 22 33 33" src="https://github.com/user-attachments/assets/5c219013-419b-4854-9565-6b968f04c7e1" />
+<img width="1702" height="1086" alt="Zrzut ekranu 2026-12-20 o 22 33 37" src="https://github.com/user-attachments/assets/1f3dfcfc-5b94-4469-903a-13d371e6c7b8" />
+<img width="1705" height="1303" alt="Zrzut ekranu 2026-12-20 o 22 43 27" src="https://github.com/user-attachments/assets/fc329d79-5630-44b5-bcee-5c18c2de5ac3" />
+<img width="1768" height="1314" alt="Zrzut ekranu 2026-12-20 o 22 45 29" src="https://github.com/user-attachments/assets/ec05d876-9cba-4c1b-9d5c-191b6b698af1" />
+<img width="1651" height="975" alt="Zrzut ekranu 2026-12-20 o 22 45 54" src="https://github.com/user-attachments/assets/c19b3ca1-af4e-41b9-8343-eb93a231298d" />
+<img width="1724" height="1053" alt="Zrzut ekranu 2026-12-20 o 22 46 10" src="https://github.com/user-attachments/assets/e2b5ae60-117d-4bf6-8cfa-744525b9eba0" />
+<img width="1745" height="1123" alt="Zrzut ekranu 2026-12-20 o 22 46 43" src="https://github.com/user-attachments/assets/69275a69-0ab7-4e6d-b2f8-fe0765c240d6" />
+<img width="1701" height="1085" alt="Zrzut ekranu 2026-12-20 o 22 47 02" src="https://github.com/user-attachments/assets/2bcecc94-09fd-45d3-84cc-00aac3d90396" />
+<img width="1737" height="1121" alt="Zrzut ekranu 2026-12-20 o 22 47 20" src="https://github.com/user-attachments/assets/20254b50-6f94-416d-8e2e-082f5583b1e5" />
+<img width="902" height="601" alt="Zrzut ekranu 2026-12-20 o 22 48 07" src="https://github.com/user-attachments/assets/c58736a0-5679-450f-b3ec-f27b4b8c38ae" />
+<img width="977" height="696" alt="Zrzut ekranu 2026-12-20 o 22 48 36" src="https://github.com/user-attachments/assets/3ed2f1a0-c436-4823-8f94-e3cc1a145a0f" />
+<img width="1144" height="1000" alt="Zrzut ekranu 2026-12-20 o 22 48 48" src="https://github.com/user-attachments/assets/57b8c0d1-961a-46c5-a181-c5b2d06632b4" />
+<img width="1639" height="1237" alt="Zrzut ekranu 2026-12-20 o 22 48 56" src="https://github.com/user-attachments/assets/6e685b0d-20dd-4109-96af-91f0121a564a" />
+<img width="1776" height="1243" alt="Zrzut ekranu 2026-12-20 o 22 50 00" src="https://github.com/user-attachments/assets/339c6be7-fd20-4312-8049-4c3948ee06dd" />
+<img width="826" height="730" alt="Zrzut ekranu 2026-12-20 o 22 50 24" src="https://github.com/user-attachments/assets/49db6cb4-aaf8-4800-a9c0-5ab9ab1ebe0e" />
+<img width="1643" height="1069" alt="Zrzut ekranu 2026-12-20 o 22 50 46" src="https://github.com/user-attachments/assets/992ddd88-8f67-4ff5-9552-770e2ce9a39b" />
+<img width="1725" height="1227" alt="Zrzut ekranu 2026-12-20 o 22 51 13" src="https://github.com/user-attachments/assets/55e84e02-0c39-4838-81a9-92c8854627fc" />
+<img width="1112" height="712" alt="Zrzut ekranu 2026-12-20 o 22 51 29" src="https://github.com/user-attachments/assets/f2729421-3e74-43b7-b65b-b6e368a02159" />
+<img width="932" height="820" alt="Zrzut ekranu 2026-12-20 o 22 52 00" src="https://github.com/user-attachments/assets/188ceb2a-ffc8-48d4-80ac-11d989e7248b" />
+<img width="1012" height="712" alt="Zrzut ekranu 2026-12-20 o 22 52 18" src="https://github.com/user-attachments/assets/28f01d51-a23d-4924-b867-b2847adada44" />
+<img width="1055" height="756" alt="Zrzut ekranu 2026-12-20 o 22 55 51" src="https://github.com/user-attachments/assets/50165b74-9f99-477a-8625-95c1a3bf6de5" />
+<img width="1047" height="754" alt="Zrzut ekranu 2026-12-20 o 22 56 12" src="https://github.com/user-attachments/assets/d4c8d01c-deda-4e4d-bd1f-4a25c32880d9" />
+<img width="1566" height="1090" alt="Zrzut ekranu 2026-12-20 o 22 56 23" src="https://github.com/user-attachments/assets/f37da275-df09-4b57-bd16-f619b19a0f2b" />
 
 ## Najważniejsze funkcje
 
