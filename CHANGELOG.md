@@ -10,6 +10,9 @@
 - **Dziennik w oknie głównym przeliczany przy każdym odczycie radia** – okno główne odświeża się kilka razy na sekundę (stan CAT), a razem z nim cała tabela dziennika: filtrowanie i sortowanie wszystkich łączności do 5 razy na jedno odświeżenie. Raporty macOS o nadmiernym użyciu procesora (85–99% przez półtorej minuty, 10 raportów od 16.12) wskazują na tabelę. Teraz dziennik odświeża się tylko po zmianie dziennika, filtrów albo sortowania, a przefiltrowana lista i lista pasm są liczone raz na zmianę.
 - **Strażnik zawieszeń** – zrzut stosów (`sample`) nie wstrzymuje już strażnika; czas zawieszenia jest mierzony poprawnie także podczas zrzutu.
 
+### Dokumentacja
+- **Wiki po angielsku** – wszystkie 17 stron przetłumaczone (strona startowa *English*, menu boczne w dwóch częściach, przełącznik języka na stronie głównej). Nazwy menu i przycisków jak w angielskiej wersji programu. Przy okazji uzupełnione strony polskie (menu paska bocznego, pęk kluczy, zawieszenia, Icom bez tunera, poziom TX dla radia i pasma).
+
 ### Aktualizacje
 - **Sprawdzanie przy każdym uruchomieniu** i potem co 24 h, gdy program jest otwarty. Dotąd najwyżej raz na dobę i tylko przy starcie – przy programie otwartym kilka dni nowa wersja nie była zauważana, a po ponownym uruchomieniu w ciągu doby nie była sprawdzana.
 

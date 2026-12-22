@@ -28,6 +28,7 @@ pytać o tuner.
   coraz rzadziej, do raz na 2 minuty, bez zapełniania Dziennika CAT.
 - **Sprawdzanie aktualizacji** przy każdym uruchomieniu programu i co 24 godziny, gdy program jest otwarty
   (dotąd najwyżej raz na dobę i tylko przy starcie).
+- **Wiki po angielsku** – cała dokumentacja także po angielsku ([Wiki → English](https://github.com/SP5XTF/QSOStudio/wiki/English)).
 - **Raport dla testerów** dołącza zrzuty zawieszeń i raporty macOS o wymuszonym zamknięciu programu.
 
 ### Instalacja / aktualizacja
@@ -75,6 +76,7 @@ refusal the program stops asking about the tuner.
   retried less and less often, up to once every 2 minutes, without filling the CAT log.
 - **Update check** at every program launch and every 24 hours while the program is open (until now at most once
   a day and only at launch).
+- **Wiki in English** – the whole documentation is now also available in English ([Wiki → English](https://github.com/SP5XTF/QSOStudio/wiki/English)).
 - **Tester report** includes freeze snapshots and macOS reports of force-quitting the program.
 
 ### Install / update

@@ -28,6 +28,7 @@ refusal the program stops asking about the tuner.
   retried less and less often, up to once every 2 minutes, without filling the CAT log.
 - **Update check** at every program launch and every 24 hours while the program is open (until now at most once
   a day and only at launch).
+- **Wiki in English** – the whole documentation is now also available in English ([Wiki → English](https://github.com/SP5XTF/QSOStudio/wiki/English)).
 - **Tester report** includes freeze snapshots and macOS reports of force-quitting the program.
 
 ### Install / update

@@ -28,6 +28,7 @@ pytać o tuner.
   coraz rzadziej, do raz na 2 minuty, bez zapełniania Dziennika CAT.
 - **Sprawdzanie aktualizacji** przy każdym uruchomieniu programu i co 24 godziny, gdy program jest otwarty
   (dotąd najwyżej raz na dobę i tylko przy starcie).
+- **Wiki po angielsku** – cała dokumentacja także po angielsku ([Wiki → English](https://github.com/SP5XTF/QSOStudio/wiki/English)).
 - **Raport dla testerów** dołącza zrzuty zawieszeń i raporty macOS o wymuszonym zamknięciu programu.
 
 ### Instalacja / aktualizacja

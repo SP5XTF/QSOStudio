@@ -104,7 +104,7 @@ obsługiwane przez Hamlib) na pasmach od 160 m do 23 cm. Można też logować be
   „Jak mnie słychać” (PSKReporter i Reverse Beacon Network na mapie).
 - Panele w osobnych oknach, grupowanie okien w karty i zapisane układy okien (*Okno → Układy okien*, ⌥⌘1…⌥⌘9).
 
-Pełny opis jest w [Wiki](../../wiki).
+Pełny opis jest w [Wiki](../../wiki) (także [po angielsku](../../wiki/English)).
 
 ## Wymagania
 
@@ -196,6 +196,8 @@ control, DX Cluster, POTA, digital modes and station tools.
 - **Tester report** (Help): one ZIP with the problem description, program and CAT logs, crash reports and freeze snapshots – passwords masked.
 - **Windows:** detachable panels, window tabs and saved window layouts.
 - **Tools:** radio RF scope with waterfall (IC-7300 / IC-7300MK2 and other Icoms via CI-V, FT-710 via its FT4222 USB chip), antenna SWR sweep, propagation with a per-station path prediction, "who hears me" (PSKReporter, RBN).
+
+Documentation: [Wiki in English](../../wiki/English).
 
 Build: `./build_app.sh --install` (or `--dmg` for a disk image; pushing a `v*` tag builds the DMG on GitHub Actions). The interface is available in Polish and English (Settings → Program).
 Licence: GPL-3.0. Status: beta – please report issues with the contents of **Radio → CAT log**.
