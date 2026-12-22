@@ -110,8 +110,10 @@ struct LogModePreset: Hashable, Identifiable {
 @MainActor
 final class LogbookStore: ObservableObject {
     @Published private(set) var qsos: [QSO] = [] {         // najnowsze pierwsze
-        didSet { indexDirty = true; countryIndexDirty = true; numbersDirty = true }
+        didSet { indexDirty = true; countryIndexDirty = true; numbersDirty = true; revision &+= 1 }
     }
+    /// Numer zmiany dziennika - widoki zapamiętują przefiltrowane listy, dopóki się nie zmieni.
+    private(set) var revision = 0
 
     // MARK: Indeks według znaku (budowany raz po zmianie dziennika - nie przy każdym przerysowaniu)
     private var indexDirty = true

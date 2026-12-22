@@ -1113,4 +1113,6 @@ let qsoStudioEnglishStrings: [String: String] = [
     "Raport dla testerów…": "Tester report…",
     "Pokaż dzienniki programu": "Show program logs",
     "! {1} (w tle) nie odpowiada - kolejne próby coraz rzadziej (do 2 min), bez wpisów": "! {1} (background) not responding – retrying less and less often (up to 2 min), without log entries",
+    "CI-V: radio nie ma tunera (odrzuca 1C 01) - bez odpytywania tunera": "CI-V: the radio has no tuner (rejects 1C 01) – tuner polling off",
+    "Poziom jest zapamiętywany osobno dla każdego radia i pasma (jak w WSJT-X) - po zmianie pasma albo radia suwak wraca do wartości ustawionej ostatnio dla tego radia na tym paśmie.": "The level is remembered separately for each radio and band (as in WSJT-X) – after a band or radio change the slider returns to the value last set for that radio on that band.",
 ]

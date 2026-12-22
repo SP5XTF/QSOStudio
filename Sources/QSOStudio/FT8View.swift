@@ -204,8 +204,11 @@ struct FT8View: View {
                         .wheelAdjust($ft8.txAttenuationDB, in: -45...0, step: 0.5)
                     Text(String(format: "%.1f dB", ft8.txAttenuationDB))
                         .font(.caption.monospacedDigit()).frame(width: 52, alignment: .trailing)
+                    if !ft8.txLevelBand.isEmpty {
+                        Text(ft8.txLevelBand).font(.caption2).foregroundStyle(.secondary).fixedSize()
+                    }
                 }
-                .help(L("Poziom dźwięku nadawania FT8/FT4 jak „Pwr” w WSJT-X: tłumienie 0 … -45 dB, zmiana działa od razu (także w trakcie nadawania). Ustaw tak, żeby ALC prawie nie wychylało przy pełnej mocy. Kółko myszy nad suwakiem: krok 0,5 dB."))
+                .help(L("Poziom dźwięku nadawania FT8/FT4 jak „Pwr” w WSJT-X: tłumienie 0 … -45 dB, zmiana działa od razu (także w trakcie nadawania). Ustaw tak, żeby ALC prawie nie wychylało przy pełnej mocy. Kółko myszy nad suwakiem: krok 0,5 dB.") + "\n" + L("Poziom jest zapamiętywany osobno dla każdego radia i pasma (jak w WSJT-X) - po zmianie pasma albo radia suwak wraca do wartości ustawionej ostatnio dla tego radia na tym paśmie."))
                 ALCMeterView(meters: cat.meters, transmitting: cat.transmitting)
             }
             .fixedSize()

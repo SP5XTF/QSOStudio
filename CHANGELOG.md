@@ -1,5 +1,21 @@
 # Historia zmian
 
+## 1.0.2 – 2026-12-22
+
+### FT8 / FT4
+- **Poziom TX osobno dla każdego radia i pasma** (jak w WSJT-X; prośba SP5XTF) – inna antena i inny SWR na każdym paśmie wymagają innego wysterowania, a dwa radia KF na różnych antenach mają na tym samym paśmie osobne wartości. Suwak *Poziom TX* zapamiętuje wartość dla bieżącego radia i pasma (nazwa pasma obok suwaka), a po zmianie pasma albo radia wraca do wartości ustawionej ostatnio dla tego radia na tym paśmie. Połączenie bez zapisanej wartości przejmuje bieżącą.
+
+### Zawieszenia i obciążenie procesora (raport SP5XTF z 22.12, 7825 QSO)
+- **Pęk kluczy na wątku głównym** – zrzuty zawieszeń pokazały, że program stał 11–20 s w odczycie hasła z pęku kluczy macOS (pobieranie potwierdzeń Club Log / QRZ zaraz po starcie, wysyłka QSO po zapisie łączności). Hasła są teraz pamiętane w programie (każde czytane z pęku najwyżej raz na uruchomienie), a przy starcie program wczytuje je w tle. Odczyt dłuższy niż 1 s trafia do dziennika programu.
+- **Dziennik w oknie głównym przeliczany przy każdym odczycie radia** – okno główne odświeża się kilka razy na sekundę (stan CAT), a razem z nim cała tabela dziennika: filtrowanie i sortowanie wszystkich łączności do 5 razy na jedno odświeżenie. Raporty macOS o nadmiernym użyciu procesora (85–99% przez półtorej minuty, 10 raportów od 16.12) wskazują na tabelę. Teraz dziennik odświeża się tylko po zmianie dziennika, filtrów albo sortowania, a przefiltrowana lista i lista pasm są liczone raz na zmianę.
+- **Strażnik zawieszeń** – zrzut stosów (`sample`) nie wstrzymuje już strażnika; czas zawieszenia jest mierzony poprawnie także podczas zrzutu.
+
+### Aktualizacje
+- **Sprawdzanie przy każdym uruchomieniu** i potem co 24 h, gdy program jest otwarty. Dotąd najwyżej raz na dobę i tylko przy starcie – przy programie otwartym kilka dni nowa wersja nie była zauważana, a po ponownym uruchomieniu w ciągu doby nie była sprawdzana.
+
+### Icom bez tunera (raport SP5BOM, IC-9700)
+- **IC-9700, IC-705, IC-905** – program co kilka sekund pytał o stan tunera (CI-V `1C 01`), a radio bez wbudowanego tunera odpowiadało NG: setki wpisów „NG (radio odrzuciło komendę 1C)” w Dzienniku CAT (700 w jednej sesji). Po pierwszym NG program przestaje pytać o tuner i zapisuje jedną informację.
+
 ## 1.0.1 – 2026-12-22
 
 ### Zawieszanie się programu (zgłoszenie SP5XTF, FT8)

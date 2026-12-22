@@ -2,7 +2,7 @@ import Foundation
 import AppKit
 
 /// Sprawdzanie aktualizacji: najnowsze opublikowane wydanie na GitHubie (szkice i wersje testowe są pomijane).
-/// Automatycznie raz na dobę po starcie programu (można wyłączyć) i ręcznie z menu QSO Studio.
+/// Automatycznie przy każdym starcie i co 24 h przy otwartym programie (można wyłączyć), ręcznie z menu QSO Studio.
 @MainActor
 final class UpdateChecker {
     static let shared = UpdateChecker()
@@ -28,12 +28,23 @@ final class UpdateChecker {
 
     private var checking = false
 
-    /// Po starcie: najwyżej raz na 24 h, cicho (komunikat tylko gdy jest nowsza wersja i nie została pominięta).
+    private var periodicTask: Task<Void, Never>?
+
+    /// Po każdym starcie (5 s po uruchomieniu) i potem co 24 h, gdy program jest otwarty - cicho (komunikat tylko
+    /// gdy jest nowsza wersja i nie została pominięta). Dotąd najwyżej raz na dobę i tylko przy starcie: przy
+    /// programie otwartym kilka dni nowa wersja nie była w ogóle zauważana.
     func checkAtLaunch() {
-        guard Self.autoCheck else { return }
-        let last = UserDefaults.standard.double(forKey: Self.lastCheckKey)
-        guard Date().timeIntervalSince1970 - last > 24 * 3600 else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { self.check(manual: false) }
+        guard periodicTask == nil else { return }
+        periodicTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            if Self.autoCheck { self?.check(manual: false) }
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 3600 * 1_000_000_000)     // co godzinę: czy minęła doba
+                guard let self, Self.autoCheck else { continue }
+                let last = UserDefaults.standard.double(forKey: Self.lastCheckKey)
+                if Date().timeIntervalSince1970 - last >= 24 * 3600 { self.check(manual: false) }
+            }
+        }
     }
 
     /// Menu „Sprawdź aktualizacje…”: zawsze odpowiada (także „masz najnowszą wersję” i błędy sieci).

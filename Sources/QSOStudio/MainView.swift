@@ -635,9 +635,10 @@ struct MainView: View {
                 } else {
                     GeometryReader { box in
                         if box.size.height >= 70 {
-                            LogbookWindowView(embedded: true) { qso in
+                            EmbeddedLogbook { [lookup, qrz] qso in
                                 lookup.request(qso.call, using: qrz, gridHint: qso.grid)
                             }
+                            .equatable()
                             .glassCard(material: .regularMaterial)
                             .frame(width: box.size.width, height: box.size.height)
                             .overlay(alignment: .topTrailing) {
@@ -1442,4 +1443,14 @@ extension View {
         background(GeometryReader { geo in Color.clear.preference(key: key, value: geo.size.height) })
             .onPreferenceChange(key) { value in action(value.rounded(.up)) }
     }
+}
+
+/// Dziennik w oknie głównym. Okno główne odświeża się przy każdej zmianie stanu radia (kilka razy na sekundę),
+/// a domknięcie `onSelectQSO` jest za każdym razem „nowe” - bez `.equatable()` tabela z tysiącami łączności była
+/// przeliczana przy każdym odczycie CAT. Dziennik odświeża się sam, gdy zmieni się to, co obserwuje (dziennik,
+/// filtry, wysyłka); domknięcie wywołuje tylko obiekty, które się nie zmieniają (CallLookup, QRZClient).
+struct EmbeddedLogbook: View, Equatable {
+    let onSelectQSO: (QSO) -> Void
+    nonisolated static func == (lhs: EmbeddedLogbook, rhs: EmbeddedLogbook) -> Bool { true }
+    var body: some View { LogbookWindowView(embedded: true, onSelectQSO: onSelectQSO) }
 }

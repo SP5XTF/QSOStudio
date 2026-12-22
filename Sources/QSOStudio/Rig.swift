@@ -933,8 +933,11 @@ final class IcomDriver: SerialRigDriver, RigDriver {
 
     private var commands: [[UInt8]] = []                   // komendy użytkownika - pierwszeństwo
     private var polls: [[UInt8]] = []                      // odpytywanie
-    private var awaiting: (cmd: UInt8, serial: Int)?
+    private var awaiting: (cmd: UInt8, serial: Int, body: [UInt8])?
     private var serial = 0
+    /// Radio odrzuciło odczyt tunera (1C 01 → NG), np. IC-9700, IC-705, IC-905 bez wbudowanego tunera:
+    /// odtąd bez odpytywania tunera (dotąd NG co kilka sekund zapełniało Dziennik CAT).
+    private var noTuner = false
 
     private func enqueue(_ body: [UInt8]) {
         commands.append(body)
@@ -949,7 +952,7 @@ final class IcomDriver: SerialRigDriver, RigDriver {
         else { return }
         serial += 1
         let current = serial
-        awaiting = (body[0], current)
+        awaiting = (body[0], current, body)
         port.write(bytes: frame(body))
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 300_000_000)
@@ -969,7 +972,10 @@ final class IcomDriver: SerialRigDriver, RigDriver {
         } else {
             list.append([0x15, 0x02])                          // S-metr
         }
-        if slow { list += [[0x14, 0x0A], [0x1C, 0x01]] }       // moc, tuner
+        if slow {
+            list.append([0x14, 0x0A])                          // moc
+            if !noTuner { list.append([0x1C, 0x01]) }          // tuner
+        }
         polls = list
         pump()
     }
@@ -1340,6 +1346,13 @@ final class IcomDriver: SerialRigDriver, RigDriver {
         if to == Self.controller, let waiting = awaiting, cmd == waiting.cmd || cmd == 0xFB || cmd == 0xFA {
             awaiting = nil
             lastRejectedCommand = cmd == 0xFA ? waiting.cmd : nil
+            if cmd == 0xFA, waiting.body == [0x1C, 0x01], !noTuner {
+                noTuner = true
+                lastRejectedCommand = nil
+                onLog?(L("CI-V: radio nie ma tunera (odrzuca 1C 01) - bez odpytywania tunera"))
+                pump()
+                return
+            }
             if waiting.cmd == 0x26, let pending = pendingMode26 {
                 pendingMode26 = nil
                 if cmd == 0xFA {

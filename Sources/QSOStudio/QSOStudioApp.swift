@@ -7,7 +7,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         TesterReport.logStartup()                           // dziennik programu: wersja, system, Mac
         HangWatchdog.shared.start()                         // zawieszenia interfejsu: wpis i zrzut stosów
-        UpdateChecker.shared.checkAtLaunch()                // nowa wersja na GitHubie (raz na dobę)
+        Keychain.warmUp()                                   // hasła z pęku kluczy - w tle, nie przy wysyłce QSO
+        UpdateChecker.shared.checkAtLaunch()                // nowa wersja na GitHubie (przy starcie i co 24 h)
         RotatorController.shared.start()                    // rotor anteny (jeśli włączony)
         // Ikona w Docku przy uruchamianiu z Xcode / swift run (w .app ikonę daje Info.plist).
         if Bundle.main.bundleURL.pathExtension != "app",

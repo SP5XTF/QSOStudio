@@ -491,10 +491,37 @@ struct LogbookWindowView: View {
     @State private var activeFilter: SavedLogFilter?
     @State private var savingFilter: SavedLogFilter?
 
+    /// Klucz listy widocznych łączności: przy 8 tys. QSO filtr i sortowanie liczone są raz na zmianę,
+    /// a nie przy każdym przerysowaniu (dotąd do 5 razy na jedno odświeżenie widoku).
+    private struct FilterKey: Equatable {
+        var revision: Int, search: String, band: String, mode: String, period: String, since: Date?
+        var saved: SavedLogFilter?, qsl: Int, eqsl: Bool, qrz: Bool
+        var sort: [KeyPathComparator<QSO>]
+    }
+    private final class FilterCache {
+        var key: FilterKey?
+        var rows: [QSO] = []
+        var bands: [String] = []
+        var bandsRevision = -1
+    }
+    @State private var filterCache = FilterCache()
+
     /// Wyszukiwanie (znak, kraj, imię), filtry: potwierdzenia, pasmo, emisja, okres; potem sortowanie kolumn.
     private var filtered: [QSO] {
         let query = search.trimmingCharacters(in: .whitespaces).uppercased()
-        let since = (QSOMapPeriod(rawValue: periodFilter) ?? .all).start
+        var since = (QSOMapPeriod(rawValue: periodFilter) ?? .all).start
+        if let s = since { since = Date(timeIntervalSinceReferenceDate: (s.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60) }
+        let key = FilterKey(revision: store.revision, search: query, band: bandFilter, mode: modeFilter,
+                            period: periodFilter, since: since, saved: activeFilter, qsl: qslFilter,
+                            eqsl: countEQSL, qrz: countQRZ, sort: sortOrder)
+        if filterCache.key == key { return filterCache.rows }
+        let rows = computeFiltered(query: query, since: since)
+        filterCache.key = key
+        filterCache.rows = rows
+        return rows
+    }
+
+    private func computeFiltered(query: String, since: Date?) -> [QSO] {
         let list = store.qsos.filter { q in
             if !query.isEmpty, !q.call.contains(query), !q.country.uppercased().contains(query),
                !q.name.uppercased().contains(query) { return false }
@@ -517,7 +544,11 @@ struct LogbookWindowView: View {
     @State private var periodFilter = QSOMapPeriod.all.rawValue
 
     private var logBands: [String] {
-        AwardCalculator.orderedBands(Set(store.qsos.map { $0.band.lowercased() }.filter { !$0.isEmpty }))
+        if filterCache.bandsRevision == store.revision { return filterCache.bands }
+        let bands = AwardCalculator.orderedBands(Set(store.qsos.map { $0.band.lowercased() }.filter { !$0.isEmpty }))
+        filterCache.bands = bands
+        filterCache.bandsRevision = store.revision
+        return bands
     }
 
     /// Filtr potwierdzeń: 0 wszystkie, 1 potwierdzone, 2 niepotwierdzone (wg źródeł liczonych do statystyk).

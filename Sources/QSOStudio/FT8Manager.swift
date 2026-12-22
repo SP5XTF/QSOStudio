@@ -170,7 +170,45 @@ final class FT8Manager: ObservableObject {
         didSet {
             save("txAttenuationDB", txAttenuationDB)
             txPlayer?.volume = Float(txGain)
+            // jak w WSJT-X: poziom zapamiętany osobno dla każdego pasma (inna antena, inny SWR, inne ALC)
+            if !applyingBandLevel, !txLevelKey.isEmpty, txLevelByBand[txLevelKey] != txAttenuationDB {
+                txLevelByBand[txLevelKey] = txAttenuationDB
+                save("txdBByBand", txLevelByBand)
+            }
         }
+    }
+    /// Pasmo, dla którego obowiązuje teraz `txAttenuationDB` (puste - radio poza pasmem albo brak częstotliwości).
+    @Published private(set) var txLevelBand = ""
+    /// Poziom TX (dB) zapamiętany dla radia i pasma: klucz „<id radia> <pasmo>” (bez radia - samo pasmo).
+    /// Dwa radia KF na różnych antenach mają na tym samym paśmie osobne wartości.
+    private var txLevelByBand: [String: Double] = [:]
+    private var txLevelKey = ""
+    private var applyingBandLevel = false
+
+    /// Zmiana pasma: suwak „Poziom TX” przyjmuje wartość zapamiętaną dla nowego pasma. Pasmo bez zapisanej
+    /// wartości dostaje bieżącą (pierwsze użycie zachowuje się jak dotąd) i od tej chwili ma własną.
+    func updateTXLevelBand() {
+        let band = currentBand
+        guard !band.isEmpty else { return }
+        let key = Self.txLevelKey(radio: cat?.selectedID, band: band)
+        guard key != txLevelKey else { return }
+        txLevelKey = key
+        txLevelBand = band
+        if let stored = txLevelByBand[key] {
+            if stored != txAttenuationDB {
+                applyingBandLevel = true
+                txAttenuationDB = stored
+                applyingBandLevel = false
+            }
+        } else {
+            txLevelByBand[key] = txAttenuationDB
+            save("txdBByBand", txLevelByBand)
+        }
+    }
+
+    nonisolated static func txLevelKey(radio: UUID?, band: String) -> String {
+        guard let radio else { return band }
+        return radio.uuidString + " " + band
     }
     var txGain: Double { pow(10, min(0, max(-45, txAttenuationDB)) / 20) }
     @Published var watchdogMinutes: Int { didSet { save("watchdog", watchdogMinutes) } }
@@ -292,6 +330,7 @@ final class FT8Manager: ObservableObject {
         } else {
             txAttenuationDB = -10
         }
+        txLevelByBand = (d.dictionary(forKey: "ft8.txdBByBand") as? [String: Double]) ?? [:]
         watchdogMinutes = d.object(forKey: "ft8.watchdog") as? Int ?? 6
         disableAfter73 = d.object(forKey: "ft8.disableAfter73") as? Bool ?? true
         skipTx1 = d.object(forKey: "ft8.skipTx1") as? Bool ?? false
@@ -339,6 +378,9 @@ final class FT8Manager: ObservableObject {
             Task { @MainActor in self?.pushSettings(); self?.generateMessages() }
         })
         observers.append(logbook.$myGrid.sink { [weak self] _ in Task { @MainActor in self?.generateMessages() } })
+        // pasmo radia → poziom TX zapamiętany dla tego pasma
+        observers.append(cat.$rigFreq.map { _ in () }.merge(with: cat.$manualFreq.map { _ in () }, cat.$isConnected.map { _ in () }, cat.$selectedID.map { _ in () })
+            .sink { [weak self] in Task { @MainActor in self?.updateTXLevelBand() } })
         pushSettings()
         pushLevels()
         checkClock()

@@ -105,14 +105,17 @@ final class HangWatchdog: @unchecked Sendable {
         process.arguments = [String(ProcessInfo.processInfo.processIdentifier), "3", "-mayDie", "-file", file.path]
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
+        // bez czekania: strażnik dalej mierzy czas zawieszenia (dotąd stał razem z `sample` kilkanaście sekund)
+        process.terminationHandler = { _ in
+            AppLog.warn("Zawieszenie", "zrzut stosów: \(file.lastPathComponent)")
+            for old in Self.sampleFiles().dropFirst(5) { try? FileManager.default.removeItem(at: old) }
+            AppLog.flush()
+        }
         do {
             try process.run()
-            process.waitUntilExit()                     // wątek strażnika, nie główny
-            AppLog.warn("Zawieszenie", "zrzut stosów: \(file.lastPathComponent)")
         } catch {
             AppLog.warn("Zawieszenie", "nie udało się uruchomić sample: \(error.localizedDescription)")
         }
-        for old in Self.sampleFiles().dropFirst(5) { try? FileManager.default.removeItem(at: old) }
         #endif
     }
 
