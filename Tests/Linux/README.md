@@ -13,6 +13,7 @@ zamiennikami (CoreLocation, Combine, Network).
 | Logika (78) | prognoza propagacji, spoty SOTA/WWFF, numery z dziennika, spoty QO-100, wykrywanie sygnałów WB DATV, rozbiór linii ON4KST, kąty rotora |
 | Rotor (14) | `RotctldBackend` z prawdziwym `rotctld -m 1` i `HamlibRotorBackend` z prawdziwą `libhamlib` (wirtualny rotor, błędy portu i modelu) |
 | ON4KST (19) | cała klasa `KSTChat` z podstawionym serwerem (`kst/server.py`): logowanie, pokój, `/set qra`, `/sh us`, wiadomości, wzmianki, błędne hasło |
+| Strażnik zawieszeń (9) | `HangWatchdog`: wykrycie, jeden wpis na zawieszenie, wpis po odwieszeniu; odstępy prób radia w tle |
 | Druk QSL (12) | grupowanie łączności na kartach i etykietach |
 
 Nie są tu testowane widoki SwiftUI, rysowanie PDF (AppKit) ani dźwięk klucznika (AVFoundation).

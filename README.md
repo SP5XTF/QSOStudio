@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Wersja" src="https://img.shields.io/badge/wersja-0.9.30_beta-orange">
+  <img alt="Wersja" src="https://img.shields.io/badge/wersja-1.0.1_beta-orange">
   <img alt="macOS" src="https://img.shields.io/badge/macOS-13%2B-blue">
   <img alt="Swift" src="https://img.shields.io/badge/Swift-5.9-F05138">
   <img alt="Licencja" src="https://img.shields.io/badge/licencja-GPL--3.0-green">
@@ -22,7 +22,7 @@ QSO Studio łączy w jednym oknie dziennik łączności, sterowanie radiem przez
 cyfrowe i narzędzia stacji. Działa z wieloma radiostacjami (Yaesu, Kenwood, Elecraft, Icom i każde radio
 obsługiwane przez Hamlib) na pasmach od 160 m do 23 cm. Można też logować bez radia, wpisując częstotliwość ręcznie.
 
-> **Wersja beta (0.9.x).** Program jest używany na co dzień, ale nie każdy model radia był sprawdzony przy
+> **Wersja beta.** Program jest używany na co dzień, ale nie każdy model radia był sprawdzony przy
 > sprzęcie. Zgłaszaj problemy w [Issues](../../issues) – najlepiej z zawartością okna **Radio → Dziennik CAT**.
 
 <img width="1928" height="1460" alt="Zrzut ekranu 2026-12-20 o 22 31 17" src="https://github.com/user-attachments/assets/57722553-77cd-447e-92e8-154103cb67da" />
@@ -62,7 +62,7 @@ obsługiwane przez Hamlib) na pasmach od 160 m do 23 cm. Można też logować be
 - Profile stacji (dom, /P, park POTA…) i aktywności przełączające profil, radio i panel jednym kliknięciem.
 - Import i eksport ADIF, automatyczna kopia w iCloud Drive, odbiór łączności z WSJT-X / JTDX (UDP).
 - **Druk QSL**: kolejka papierowych QSL, etykiety Avery / Brother i karty 14 × 9 cm do PDF, oznaczanie wysłanych.
-- **Raport dla testerów** (Pomoc): jedna paczka ZIP z opisem problemu, dziennikami programu i CAT oraz raportami awarii – hasła maskowane.
+- **Raport dla testerów** (Pomoc): jedna paczka ZIP z opisem problemu, dziennikami programu i CAT, raportami awarii oraz zrzutami zawieszeń – hasła maskowane.
 - Zawody: CQ WW, CQ WPX, IARU HF, SP DX Contest, ARRL DX, zawody ogólne i cotygodniowe mini-zawody CW
   (CWT, SST, MST, TTC z etapami), eksport Cabrillo.
 
@@ -193,7 +193,7 @@ control, DX Cluster, POTA, digital modes and station tools.
 - **Spots and modes:** DX Cluster (up to 4 nodes), POTA, SOTA, WWFF, ON4KST chat, bandmap with band plan, alerts; FT8/FT4, CW, RTTY, PSK31/63, SSTV over the radio's USB audio; satellites with Doppler; QO-100 NB and WB DATV; repeaters; contests incl. CWT/SST/MST/TTC.
 - **Radio extras:** several radios at once (routing by band), PTT via CAT or DTR/RTS lines, CAT Share (rigctld server for WSJT-X/JTDX), antenna rotator (rotctld or built-in Hamlib), voice keyer.
 - **QSL printing:** paper QSL queue, Avery / Brother labels and 14 × 9 cm cards as PDF.
-- **Tester report** (Help): one ZIP with the problem description, program and CAT logs and crash reports – passwords masked.
+- **Tester report** (Help): one ZIP with the problem description, program and CAT logs, crash reports and freeze snapshots – passwords masked.
 - **Windows:** detachable panels, window tabs and saved window layouts.
 - **Tools:** radio RF scope with waterfall (IC-7300 / IC-7300MK2 and other Icoms via CI-V, FT-710 via its FT4222 USB chip), antenna SWR sweep, propagation with a per-station path prediction, "who hears me" (PSKReporter, RBN).
 

@@ -28,15 +28,18 @@ enum TesterReport {
     static func logFiles() -> [URL] {
         let fm = FileManager.default
         let candidates = AppLog.app.allFiles + AppLog.cat.allFiles + [AppLog.folder.appendingPathComponent("hamlib.log")]
+            + HangWatchdog.sampleFiles()
         return candidates.filter { fm.fileExists(atPath: $0.path) && size($0) > 0 }
     }
 
     /// Raporty awarii macOS dla QSO Studio z ostatnich dni (~/Library/Logs/DiagnosticReports).
     static func crashReports(days: Int) -> [URL] {
         let fm = FileManager.default
-        let dir = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/DiagnosticReports")
+        // awarie: w folderze użytkownika; zawieszenia (wymuszone zakończenie, .hang / .spin) - zwykle w /Library
+        let dirs = [fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/DiagnosticReports"),
+                    URL(fileURLWithPath: "/Library/Logs/DiagnosticReports")]
         let cutoff = Date().addingTimeInterval(-Double(days) * 86400)
-        guard let items = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return [] }
+        let items = dirs.flatMap { (try? fm.contentsOfDirectory(at: $0, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] }
         return items.filter { url in
             let name = url.lastPathComponent
             guard name.hasPrefix("QSO Studio") || name.hasPrefix("QSOStudio") || name.hasPrefix("QSO_Studio") else { return false }

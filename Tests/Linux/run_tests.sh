@@ -84,6 +84,21 @@ mkdir -p "$W/kst" && sed -e '/^import Network/d' -e '/^import CoreLocation/d' -e
 step "Dziennik programu: maskowanie haseł, rotacja, wiele wątków"
 mkdir -p "$W/log" && cp "$SRC/AppLog.swift" "$HERE/applog/main.swift" "$W/log/" && swiftc "$W/log"/*.swift -o "$W/log/t" 2>&1 | grep -E "error"; "$W/log/t" || FAIL=1
 
+step "Strażnik zawieszeń i ponawianie radia w tle"
+mkdir -p "$W/hang" && cp "$SRC/AppLog.swift" "$SRC/HangWatchdog.swift" "$HERE/hang/main.swift" "$W/hang/" && python3 - "$SRC/RigController.swift" "$W/hang/Rig.swift" <<'PY'
+import re,sys
+t=open(sys.argv[1]).read()
+m=re.search(r"nonisolated static func standbyRetryDelay[^{]*\{",t); i=m.end()-1; d=0; j=i
+while True:
+    if t[j]=='{': d+=1
+    elif t[j]=='}':
+        d-=1
+        if d==0: break
+    j+=1
+open(sys.argv[2],'w').write("import Foundation\nenum RigController {\n    "+t[m.start():j+1].replace("nonisolated ","")+"\n}\n")
+PY
+swiftc "$W/hang"/*.swift -o "$W/hang/t" 2>&1 | grep -E "error"; "$W/hang/t" || FAIL=1
+
 step "Druk QSL: grupowanie łączności"
 mkdir -p "$W/qsl" && python3 - "$SRC" "$W/qsl" <<'PY'
 import re,sys

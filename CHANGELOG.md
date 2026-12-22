@@ -1,5 +1,14 @@
 # Historia zmian
 
+## 1.0.1 – 2026-12-22
+
+### Zawieszanie się programu (zgłoszenie SP5XTF, FT8)
+- **Strażnik zawieszeń** – osobny wątek co pół sekundy sprawdza, czy interfejs odpowiada. Po 5 s bez odpowiedzi wpisuje do `qsostudio.log` „[Zawieszenie] wątek główny nie odpowiada” i zapisuje zrzut stosów wszystkich wątków (`/usr/bin/sample`, 3 s) do `zawieszenie-<czas>.txt` w folderze dzienników (do 3 zrzutów na uruchomienie, 5 ostatnich plików). Po odwieszeniu – wpis z czasem trwania. Zrzuty trafiają do *Raportu dla testerów* i pokazują dokładnie, w której funkcji program stoi.
+- **Raport dla testerów** – dołącza też raporty zawieszeń macOS (wymuszone zakończenie: `.hang` / `.spin`) z `/Library/Logs/DiagnosticReports`.
+- **Ślady w dzienniku programu** – kliknięcie stacji w FT8 (znak, częstotliwość) i zapis QSO (znak, liczba łączności w dzienniku), żeby było widać, co poprzedziło zawieszenie.
+- **Radio w tle, które od razu zamyka połączenie** (np. IC-706MKIIG przez rigctld / CAT2RIG przy wyłączonym radiu) – dotąd próba co 5 s i dwa wpisy w dzienniku CAT za każdym razem (setki na godzinę). Teraz kolejne próby co 5, 10, 20, 40, 80, 120 s, w dzienniku tylko pierwszy błąd i jedna informacja; po pierwszym odczycie z radia albo po *Połącz* – znów normalnie.
+- Testy: 9 nowych (wykrycie zawieszenia, jeden wpis na zawieszenie, wpis po odwieszeniu, odstępy prób).
+
 ## 0.9.30 – 2026-12-19
 
 ### Dla testerów

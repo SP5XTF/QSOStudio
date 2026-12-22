@@ -461,6 +461,7 @@ final class LogbookStore: ObservableObject {
             announceLogged(qso)
             return
         }
+        AppLog.info("Dziennik", "zapis QSO \(qso.call) (\(qsos.count + 1) w dzienniku)")
         qsos.append(qso)
         qsos.sort { $0.start > $1.start }
         save()

@@ -217,6 +217,7 @@ final class RigController: ObservableObject {
             return
         }
         multiActive = true
+        standbyRetry.removeAll()                              // Połącz: radia w tle próbujemy od razu
         let driver = Self.makeDriver(profile)
         driver.onReading = { [weak self] reading in self?.apply(reading) }
         driver.onLog = { [weak self] line in self?.appendLog(line) }
@@ -752,6 +753,9 @@ final class RigController: ObservableObject {
     @Published private(set) var standbyState: [UUID: (hz: Int, mode: RigMode?)] = [:]
     private var standby: [UUID: RigDriver] = [:]
     private var standbyErrors: [UUID: String] = [:]
+    /// Radio w tle, które łączy się i od razu rozłącza (np. rigctld / CAT2RIG przy wyłączonym radiu): kolejne próby
+    /// coraz rzadziej (5 s … 2 min) i bez zapisywania każdej z nich w dzienniku CAT. Kasowane po pierwszym odczycie.
+    private var standbyRetry: [UUID: (failures: Int, next: Date)] = [:]
     private var standbyTask: Task<Void, Never>?
     /// Radia w tle łączymy, gdy użytkownik połączył radio (Połącz / automatycznie); „Rozłącz” wyłącza to do czasu Połącz.
     private var multiActive = false
@@ -829,7 +833,13 @@ final class RigController: ObservableObject {
         d.onReading = { [weak self] reading in
             guard let self else { return }
             var state = self.standbyState[id] ?? (0, nil)
-            if let hz = reading.freqHz, hz > 0 { state.hz = hz }
+            if let hz = reading.freqHz, hz > 0 {
+                state.hz = hz
+                if self.standbyRetry[id] != nil {
+                    self.standbyRetry[id] = nil                       // radio odpowiada - znów normalnie
+                    self.appendLog(L("! {1} połączone w tle", name))
+                }
+            }
             if let mode = reading.mode { state.mode = mode }
             if self.standbyState[id]?.hz != state.hz || self.standbyState[id]?.mode != state.mode {
                 self.standbyState[id] = state
@@ -841,7 +851,14 @@ final class RigController: ObservableObject {
         d.onToken = nil
         d.onFailure = { [weak self] message in
             guard let self else { return }
-            self.appendLog(L("! {1} (w tle): {2}", name, message))
+            let failures = (self.standbyRetry[id]?.failures ?? 0) + 1
+            let delay = Self.standbyRetryDelay(failures: failures)
+            self.standbyRetry[id] = (failures, Date().addingTimeInterval(delay))
+            if failures == 1 {
+                self.appendLog(L("! {1} (w tle): {2}", name, message))
+            } else if failures == 3 {
+                self.appendLog(L("! {1} (w tle) nie odpowiada - kolejne próby coraz rzadziej (do 2 min), bez wpisów", name))
+            }
             self.closeStandby(id)
         }
     }
@@ -871,7 +888,9 @@ final class RigController: ObservableObject {
 
     private func connectMissingStandby() {
         refreshPorts()
+        let now = Date()
         for profile in profiles where profile.id != selectedID && standby[profile.id] == nil {
+            if let retry = standbyRetry[profile.id], now < retry.next { continue }
             if profile.proto.usesSerial && (profile.port.isEmpty || !ports.contains(profile.port)) { continue }
             // ten sam port co aktywne radio (dwa profile jednego radia) - pomijamy
             if profile.proto.usesSerial, profile.port == selectedProfile?.port { continue }
@@ -882,7 +901,7 @@ final class RigController: ObservableObject {
                 standby[profile.id] = d
                 standbyErrors[profile.id] = nil
                 standbyState[profile.id] = (0, nil)
-                appendLog(L("! {1} połączone w tle", profile.name))
+                if standbyRetry[profile.id] == nil { appendLog(L("! {1} połączone w tle", profile.name)) }
             } catch {
                 let message = error.localizedDescription
                 if standbyErrors[profile.id] != message {
@@ -891,6 +910,12 @@ final class RigController: ObservableObject {
                 }
             }
         }
+    }
+
+    /// Odstęp do następnej próby połączenia radia w tle po `failures` nieudanych: 5, 10, 20, 40, 80, 120 s.
+    nonisolated static func standbyRetryDelay(failures: Int) -> TimeInterval {
+        guard failures > 0 else { return 0 }
+        return min(5 * pow(2, Double(min(failures, 10) - 1)), 120)
     }
 
     /// Radio bez trybu DATA wykryte w pracy: prośba o DATA-U, a radio zostało w USB - zapamiętane dla profilu.

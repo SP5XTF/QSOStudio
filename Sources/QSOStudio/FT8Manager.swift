@@ -543,6 +543,7 @@ final class FT8Manager: ObservableObject {
     /// Kliknięcie komunikatu: odbiór na jego częstotliwości i znak do dziennika.
     func select(_ decode: FTDecode) {
         guard !decode.isSeparator else { return }
+        AppLog.info("FT8", "kliknięcie: \(decode.info.from ?? "-") · \(decode.freq) Hz")     // ślad dla zawieszeń
         rxFreq = decode.freq
         if let call = decode.info.from, FTMessageInfo.isCallsign(call) { logbook?.prefill(call) }
     }

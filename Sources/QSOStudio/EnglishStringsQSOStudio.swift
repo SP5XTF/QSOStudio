@@ -1112,4 +1112,5 @@ let qsoStudioEnglishStrings: [String: String] = [
     "Zapisano {1}. Wyślij ten plik autorowi (e-mail, WhatsApp, zgłoszenie na GitHubie).": "Saved {1}. Send this file to the author (e-mail, WhatsApp, GitHub issue).",
     "Raport dla testerów…": "Tester report…",
     "Pokaż dzienniki programu": "Show program logs",
+    "! {1} (w tle) nie odpowiada - kolejne próby coraz rzadziej (do 2 min), bez wpisów": "! {1} (background) not responding – retrying less and less often (up to 2 min), without log entries",
 ]
