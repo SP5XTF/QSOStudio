@@ -1,5 +1,27 @@
 # Historia zmian
 
+## 1.0.3 – 2026-12-27
+
+### FT8 / FT4
+- **Filtr krajów** (prośba SP5BOM; wzorem *Filters → Territory* w WSJT-X) – przycisk *Filtr krajów…* nad listą dekodów i dział FT8/FT4 w Konfiguracji. Kraje wybiera się z listy (szukanie po nazwie polskiej, angielskiej albo prefiksie), a znaki wpisuje jako początek znaku (`EU1`), zakres (`UA-UI`, `R0-R9`) albo pojedynczy znak (`=R1ABC`).
+- **Auto-sekwencja pomija te stacje** przy wyborze wołającego po Twoim CQ i przy *Po QSO odpowiadaj następnemu wołającemu*. Program nie nadaje do nich także po dwukliku, po wywołaniu z GridTracker i po ręcznym wpisaniu znaku; wyjaśnia to pod panelem nadawania.
+- Na listach dekodów stacje z filtra są ukryte albo przygaszone (do wyboru). Można je też pominąć w alertach FT8, DX Cluster i POTA (domyślnie włączone).
+- Testy: 33 nowych (reguły filtra i prawdziwy sekwencer FT8).
+
+### Zawody
+- **Kalendarz zawodów** (prośba SP5XTF) – w zakładce *Zawody* przełącznik *Log zawodów / Kalendarz*. Lista trwających i nadchodzących zawodów: czas UTC i lokalny, odliczanie, link do regulaminu i *Rozpocznij log…*. Filtry: okres, emisja, krajowe, cotygodniowe mini-zawody, tylko z punktacją. Terminy program liczy sam z reguł regulaminów, więc kalendarz działa bez internetu i na kolejne lata. Krajowe zawody jednorazowe są wpisane do końca marca 2027 (wg kalendarza SP9CXN).
+- **Eksport do Kalendarza…** – widoczne zawody w pliku .ics z przypomnieniem godzinę wcześniej.
+- **14 nowych zawodów z punktacją i Cabrillo**: CQ WW RTTY, CQ WPX RTTY, CQ WW 160 m, ARRL RTTY Roundup, SP DX RTTY, OK/OM DX, LZ DX, SAC, PACC, HA DX, PGA-TEST, Russian DX Contest, CQ-M i RAEM (punkty z różnicy współrzędnych).
+- **CQ WW i CQ WPX na RTTY** – dotąd liczone regułami CW/SSB, co dawało zły wynik. Teraz RTTY to osobne pozycje z własnymi regułami.
+- **Pasmo spoza zawodów** (np. 30 m w CQ WW) daje 0 punktów i nie daje mnożnika; program ostrzega o tym przy wpisywaniu. Nie dotyczy *zawodów ogólnych*.
+- Testy: 277 nowych (terminy 2026 i 2027 porównane z opublikowanymi kalendarzami, punktacja, Cabrillo).
+
+### Bandmapa
+- **Układ poziomy** – w szerokim, niskim panelu na dole okna głównego skala biegnie teraz wzdłuż panelu, a spoty stoją pod nią w kolumnach przy swoich częstotliwościach. Dotąd skala była zawsze pionowa: spoty tłoczyły się po lewej, a reszta panelu była pusta. *Układ*: *Automatyczny* (domyślnie: w wysokim oknie zostaje pionowy), *Poziomy* albo *Pionowy*.
+- **Za dużo spotów na raz** – gdy nie mieszczą się w panelu, zostają najnowsze, a w rogu jest liczba pominiętych (np. *+12*). Dotąd nadmiar wychodził poza górną krawędź bez żadnej informacji.
+- **Przewijanie** – w układzie poziomym kółko w górę przesuwa widok w stronę wyższych częstotliwości; na gładziku działa też przesuwanie w bok. Przewijanie nie „gubi się” już na krańcu pasma.
+- Testy: 19 nowych (rozmieszczenie spotów, w tym 3000 losowych układów).
+
 ## 1.0.2 – 2026-12-22
 
 ### FT8 / FT4

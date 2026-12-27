@@ -88,6 +88,8 @@ struct FTDecode: Identifiable, Equatable {
     var isTX = false
     /// Nadawca jest już w dzienniku na tym paśmie (szary tekst, bez zielonego CQ).
     var workedOnBand = false
+    /// Nadawca jest na liście filtra krajów (CountryFilter) - bez odpowiedzi, ukryty albo przygaszony na liście.
+    var filtered = false
     var isSeparator: Bool { text.isEmpty }
 
     static func == (a: FTDecode, b: FTDecode) -> Bool { a.id == b.id }
@@ -364,7 +366,10 @@ final class FT8Manager: ObservableObject {
             Task { @MainActor in self?.indexDirty = true; self?.scheduleHighlightRefresh() }
         })
         observers.append(cty.$table.sink { [weak self] _ in
-            Task { @MainActor in self?.indexDirty = true; self?.scheduleHighlightRefresh() }
+            Task { @MainActor in self?.indexDirty = true; self?.scheduleHighlightRefresh(); self?.refreshCountryFilter() }
+        })
+        observers.append(CountryFilter.shared.objectWillChange.sink { [weak self] _ in
+            Task { @MainActor in self?.refreshCountryFilter() }          // po zmianie - wartości są już nowe
         })
         observers.append(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).sink { [weak self] _ in
             Task { @MainActor in
@@ -477,6 +482,7 @@ final class FT8Manager: ObservableObject {
             var item = FTDecode(slot: slot, mode: d.mode, snr: d.snr, dt: d.dt, freq: Int(d.freq.rounded()),
                                 text: d.text, info: info, country: c.country, highlights: c.highlights, toMe: toMe)
             item.workedOnBand = c.workedOnBand
+            item.filtered = Self.isFiltered(info)
             items.append(item)
         }
         // separator cyklu (pusta linia z czasem), potem komunikaty od najniższej częstotliwości
@@ -495,6 +501,24 @@ final class FT8Manager: ObservableObject {
         reportToPSK(items)
         WSJTXBroadcaster.shared.sendDecodes(items)                  // GridTracker / JTAlert (UDP jak WSJT-X)
         AlertCenter.shared.ft8(items, band: band, dial: cat?.activeFreq ?? 0)
+    }
+
+    private static func isFiltered(_ info: FTMessageInfo) -> Bool {
+        guard let from = info.from, FTMessageInfo.isCallsign(from) else { return false }
+        return CountryFilter.shared.blocks(from)
+    }
+
+    /// Po zmianie filtra krajów (albo pobraniu cty.dat): ponowna ocena całej listy.
+    private func refreshCountryFilter() {
+        var list = activity
+        for i in list.indices where !list[i].isSeparator && !list[i].isTX { list[i].filtered = Self.isFiltered(list[i].info) }
+        activity = list                                      // przypisanie zawsze - zmiana „ukryj / przygaszone” odświeża widok
+    }
+
+    /// Lista dekodów bez stacji ukrytych filtrem krajów.
+    var shownActivity: [FTDecode] {
+        guard CountryFilter.shared.hideDecodes, CountryFilter.shared.isActive else { return activity }
+        return activity.filter { !$0.filtered }
     }
 
     /// Zgłoszenie nadawców z cyklu do PSKReporter: tylko znaki odczytane wprost (bez rozwinięć skrótów <…>),
@@ -579,7 +603,7 @@ final class FT8Manager: ObservableObject {
     /// Okno „RX Frequency”: komunikaty blisko częstotliwości odbioru oraz wszystkie skierowane do mnie.
     var rxWindow: [FTDecode] {
         let tolerance = Int(mode.bandwidth) + 10
-        return activity.filter { !$0.isSeparator && (abs($0.freq - rxFreq) <= tolerance || $0.toMe || $0.isTX) }
+        return shownActivity.filter { !$0.isSeparator && (abs($0.freq - rxFreq) <= tolerance || $0.toMe || $0.isTX) }
     }
 
     /// Kliknięcie komunikatu: odbiór na jego częstotliwości i znak do dziennika.
@@ -591,7 +615,7 @@ final class FT8Manager: ObservableObject {
     }
 
     func copyActivity() {
-        let lines = activity.map { d in
+        let lines = shownActivity.map { d in
             d.isSeparator ? "------ \(d.timeText) ------"
                           : String(format: "%@ %+3ld %+4.1f %4ld ~  %@", d.timeText, d.snr, d.dt, d.freq, d.text)
         }

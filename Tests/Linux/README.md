@@ -14,6 +14,9 @@ zamiennikami (CoreLocation, Combine, Network).
 | Rotor (14) | `RotctldBackend` z prawdziwym `rotctld -m 1` i `HamlibRotorBackend` z prawdziwą `libhamlib` (wirtualny rotor, błędy portu i modelu) |
 | ON4KST (19) | cała klasa `KSTChat` z podstawionym serwerem (`kst/server.py`): logowanie, pokój, `/set qra`, `/sh us`, wiadomości, wzmianki, błędne hasło |
 | Strażnik zawieszeń (9) | `HangWatchdog`: wykrycie, jeden wpis na zawieszenie, wpis po odwieszeniu; odstępy prób radia w tle |
+| Zawody (277) | terminy kalendarza 2026-2027, plik .ics, punktacja i mnożniki nowych zawodów, Cabrillo |
+| Bandmapa (19) | układ poziomy: kolumny spotów nie nachodzą na siebie, nic nie ginie, zostają najnowsze spoty |
+| Filtr krajów (33) | reguły `CountryFilterRules` i prawdziwy sekwencer FT8 (`call`, `sequence`, `respond`, `prepareTX`) |
 | Druk QSL (12) | grupowanie łączności na kartach i etykietach |
 
 Nie są tu testowane widoki SwiftUI, rysowanie PDF (AppKit) ani dźwięk klucznika (AVFoundation).

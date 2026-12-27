@@ -172,18 +172,22 @@ struct FrequencyEntryField: View {
 /// Kółko w górę zawsze zwiększa częstotliwość, niezależnie od „naturalnego przewijania”.
 struct ScrollWheelCatcher: NSViewRepresentable {
     var enabled: Bool
+    /// Skala pozioma: przesunięcie palców w bok też działa (treść idzie za palcami, w lewo - wyższe częstotliwości).
+    var horizontal = false
     let onSteps: (Int) -> Void
 
     func makeNSView(context: Context) -> CatcherView {
         let view = CatcherView()
         view.onSteps = onSteps
         view.enabled = enabled
+        view.horizontal = horizontal
         return view
     }
 
     func updateNSView(_ view: CatcherView, context: Context) {
         view.onSteps = onSteps
         view.enabled = enabled
+        view.horizontal = horizontal
     }
 
     static func dismantleNSView(_ view: CatcherView, coordinator: ()) {
@@ -193,6 +197,7 @@ struct ScrollWheelCatcher: NSViewRepresentable {
     final class CatcherView: NSView {
         var onSteps: ((Int) -> Void)?
         var enabled = true
+        var horizontal = false
         private var monitor: Any?
         private var accumulated: CGFloat = 0
 
@@ -222,6 +227,7 @@ struct ScrollWheelCatcher: NSViewRepresentable {
             guard event.momentumPhase == [] else { return }
             var delta = event.scrollingDeltaY
             if event.isDirectionInvertedFromDevice { delta = -delta }
+            if horizontal, abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) { delta = -event.scrollingDeltaX }
             if event.hasPreciseScrollingDeltas {
                 // Gładzik / Magic Mouse: płynne wartości - krok co 12 punktów przesunięcia.
                 accumulated += delta

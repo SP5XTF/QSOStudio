@@ -18,21 +18,24 @@ struct ContestView: View {
     @State private var confirmDelete = false
     @State private var confirmAddToLog = false
     @FocusState private var callFocused: Bool
+    /// Widok: log bieżących zawodów albo kalendarz.
+    @AppStorage("contest.showCalendar") private var showCalendar = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            header
-            if !contest.ctyReady {
-                Text(L("Do liczenia punktów potrzebna jest baza krajów - kliknij „Aktualizuj bazę krajów” (wymaga internetu)."))
-                    .font(.caption).foregroundStyle(.orange)
+            Picker("", selection: $showCalendar) {
+                Text(L("Log zawodów")).tag(false)
+                Text(L("Kalendarz")).tag(true)
             }
-            HStack(alignment: .top, spacing: 14) {
-                entryPanel
-                Divider()
-                scorePanel.frame(width: 340)
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 260)
+            if showCalendar {
+                ContestCalendarView { kind, mode in pendingKind = kind; pendingMode = mode; confirmNew = true }
+                    .equatable()
+            } else {
+                logView
             }
-            Divider()
-            recentList
         }
         .sheet(isPresented: $showHeader) { CabrilloHeaderView(session: $contest.session) }
         .sheet(item: $spotting) { spot in ContestSpotSheet(command: spot.command, cluster: cluster) }
@@ -55,11 +58,28 @@ struct ContestView: View {
         }
         .confirmationDialog(Text(L("Rozpocząć nowe zawody: {1} ({2})?", pendingKind.name, pendingMode.rawValue)),
                             isPresented: $confirmNew) {
-            Button(L("Nowe zawody")) { contest.newSession(kind: pendingKind, mode: pendingMode); callFocused = true }
+            Button(L("Nowe zawody")) { contest.newSession(kind: pendingKind, mode: pendingMode); showCalendar = false; callFocused = true }
         } message: {
             Text(L("Numeracja zacznie się od 001, a wynik od zera. Log poprzednich zawodów zostaje zapisany (osobny plik)."))
         }
         .onAppear { callFocused = true }
+    }
+
+    private var logView: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            header
+            if !contest.ctyReady {
+                Text(L("Do liczenia punktów potrzebna jest baza krajów - kliknij „Aktualizuj bazę krajów” (wymaga internetu)."))
+                    .font(.caption).foregroundStyle(.orange)
+            }
+            HStack(alignment: .top, spacing: 14) {
+                entryPanel
+                Divider()
+                scorePanel.frame(width: 340)
+            }
+            Divider()
+            recentList
+        }
     }
 
     // MARK: - Nagłówek
@@ -71,10 +91,14 @@ struct ContestView: View {
                 Text("\(contest.session.kind.name) · \(contest.session.mode.rawValue)").font(.title3.bold())
                 if contest.session.kind == .ttc { TTCStageBadge() }
                 Menu(L("Nowe zawody…")) {
-                    ForEach(ContestKind.allCases.filter { !$0.isWeekly }) { kind in
-                        Menu(kind.name) {
-                            ForEach(kind.modes) { mode in
-                                Button(mode.rawValue) { pendingKind = kind; pendingMode = mode; confirmNew = true }
+                    ForEach(ContestKind.allCases.filter { !$0.isWeekly && $0 != .generic } + [.generic]) { kind in
+                        if kind.modes.count == 1 {
+                            Button(kind.name) { pendingKind = kind; pendingMode = kind.modes[0]; confirmNew = true }
+                        } else {
+                            Menu(kind.name) {
+                                ForEach(kind.modes) { mode in
+                                    Button(mode.rawValue) { pendingKind = kind; pendingMode = mode; confirmNew = true }
+                                }
                             }
                         }
                     }
@@ -183,7 +207,7 @@ struct ContestView: View {
             .controlSize(.small)
             HStack(spacing: 12) {
                 Text(L("Nadaję: {1}", contest.sentExchange)).font(.system(size: 17, weight: .semibold, design: .monospaced))
-                if !contest.sendsSerial || contest.session.kind == .mst {
+                if !contest.sendsSerial || contest.session.kind == .mst || contest.sendsNumberAndText {
                     Text(contest.session.kind == .mst ? L("Moje imię") : L("Moja wymiana")).font(.callout).foregroundStyle(.secondary)
                     TextField("", text: $contest.session.myExchange)
                         .frame(width: contest.session.kind.hasName ? 140 : 100)
@@ -211,6 +235,11 @@ struct ContestView: View {
         case .cwt: return L("Imię i numer CWops (np. MIREK 1234); bez członkostwa: imię i prefiks kraju (np. MIREK SP)")
         case .sst: return L("Imię i prefiks kraju, np. MIREK SP")
         case .mst: return L("Twoje imię - numer dodaje się sam")
+        case .cqwwrtty, .cq160: return L("Twoja strefa CQ (Polska: 15)")
+        case .lz: return L("Twoja strefa ITU (Polska: 28)")
+        case .spdxrtty: return L("Skrót Twojego powiatu (2 litery, lista w regulaminie)")
+        case .raem: return L("Twoje współrzędne w pełnych stopniach, np. 52N21O (O = wschód) - numer dodaje się sam")
+        case .pga: return L("Skrót Twojej gminy PGA, np. EL09 - numer dodaje się sam")
         default: return ""
         }
     }
@@ -284,6 +313,9 @@ struct ContestView: View {
                 .foregroundStyle(Theme.accent)
             Text(L("Tempo: {1}/h (10 min) · {2} QSO w ostatniej godzinie", contest.rate10, contest.rate60))
                 .font(.callout)
+            if contest.score.factor > 1 {
+                Text(L("W wyniku także mnożnik kontynentów: {1}", contest.score.factor)).font(.caption).foregroundStyle(.secondary)
+            }
             if contest.score.dupes > 0 {
                 Text(L("Duble w logu: {1} (bez punktów)", contest.score.dupes)).font(.caption).foregroundStyle(.secondary)
             }

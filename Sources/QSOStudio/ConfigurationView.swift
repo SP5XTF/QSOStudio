@@ -246,6 +246,9 @@ struct FT8ConfigSection: View {
         VStack(alignment: .leading, spacing: 16) {
             FT8SequenceOptionsForm(ft8: ft8)
             Divider()
+            Text(L("Filtr krajów FT8/FT4")).font(.headline)
+            CountryFilterForm().frame(width: 440)
+            Divider()
             Toggle(L("Zgłaszaj odebrane stacje do PSKReporter"), isOn: $ft8.pskEnabled)
             Text(L("Zgłaszanie odebranych stacji do pskreporter.info (co 5 min, każda stacja najwyżej raz na godzinę na paśmie)"))
                 .font(.caption).foregroundStyle(.secondary)

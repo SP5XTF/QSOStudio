@@ -142,8 +142,8 @@ struct FT8View: View {
     }
 
     private var visibleActivity: [FTDecode] {
-        guard ft8.onlyCQ else { return ft8.activity }
-        return ft8.activity.filter { $0.isSeparator || $0.info.isCQ || $0.toMe || $0.isTX }
+        guard ft8.onlyCQ else { return ft8.shownActivity }
+        return ft8.shownActivity.filter { $0.isSeparator || $0.info.isCQ || $0.toMe || $0.isTX }
     }
 
     // MARK: - Górny pasek
@@ -401,6 +401,7 @@ struct FT8DecodeList: View {
                 Spacer()
                 if showCountry {
                     Toggle(L("Tylko CQ i do mnie"), isOn: $ft8.onlyCQ).controlSize(.mini)
+                    CountryFilterButton()
                     Button(L("Kolory…")) { showColors.toggle() }
                         .controlSize(.mini)
                         .popover(isPresented: $showColors, arrowEdge: .bottom) { FT8HighlightSettings(ft8: ft8) }
@@ -473,6 +474,7 @@ struct FT8DecodeList: View {
             }
             .font(.system(size: 12, design: .monospaced))
             .foregroundStyle(textColor(d))
+            .opacity(d.filtered ? 0.45 : 1)
             .padding(.vertical, 1)
             .background(background(d))
             .contentShape(Rectangle())
@@ -484,7 +486,7 @@ struct FT8DecodeList: View {
 
     /// Pierwsza pasująca i włączona kategoria (kolejność pierwszeństwa jak w WSJT-X).
     private func highlight(_ d: FTDecode) -> FTHighlight? {
-        d.highlights.first { ft8.highlightEnabled.contains($0) }
+        d.filtered ? nil : d.highlights.first { ft8.highlightEnabled.contains($0) }
     }
 
     private func background(_ d: FTDecode) -> Color {
@@ -501,6 +503,7 @@ struct FT8DecodeList: View {
     /// Podpowiedź: wszystkie pasujące kategorie (także wyłączone) i kraj.
     private func help(_ d: FTDecode) -> String {
         var parts = d.highlights.map(\.name)
+        if d.filtered { parts.append(L("Na liście filtra krajów")) }
         if d.workedOnBand { parts.append(L("Już w dzienniku na tym paśmie w {1}", d.mode.rawValue)) }
         if !d.country.isEmpty { parts.append(d.country) }
         return parts.joined(separator: " · ")

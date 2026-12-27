@@ -335,6 +335,7 @@ final class AlertCenter: ObservableObject {
 
     private func raise(_ kinds: [AlertKind], origin: AlertOrigin, call: String, band: String, mode: String,
                        frequencyHz: Int, detail: String) {
+        if CountryFilter.shared.skipsAlert(call) { return }      // filtr krajów: FT8, DX Cluster i POTA
         // pierwszy włączony rodzaj w kolejności pierwszeństwa
         guard let kind = AlertKind.allCases.first(where: { kinds.contains($0) && enabledKinds.contains($0) }) else { return }
         if !bands.isEmpty, !bands.contains(band) { return }

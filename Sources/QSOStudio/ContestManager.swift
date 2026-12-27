@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import CoreLocation
 import Combine
 import UniformTypeIdentifiers
 
@@ -76,6 +77,9 @@ final class ContestManager: ObservableObject {
 
     /// Moja wymiana: strefa z bazy krajów, a w mini-zawodach imię (z profilu stacji) + prefiks kraju.
     private func defaultMyExchange(_ kind: ContestKind) -> String {
+        if kind == .raem {
+            return Geo.coordinate(fromGrid: logbook?.myGrid ?? "").map { ContestEngine.raemCoordinates(latitude: $0.latitude, longitude: $0.longitude) } ?? ""
+        }
         guard kind.hasName else { return ContestEngine.defaultMyExchange(kind: kind, me: me) }
         let name = (logbook?.myName ?? "").split(separator: " ").first.map { String($0).uppercased() } ?? ""
         if kind == .mst { return name }
@@ -99,7 +103,7 @@ final class ContestManager: ObservableObject {
     private func saveSession() {
         guard let data = try? JSONEncoder().encode(session) else { return }
         UserDefaults.standard.set(data, forKey: "contest.session")
-        if session.kind.hasName, !session.myExchange.isEmpty {
+        if session.kind.hasName || session.kind == .pga, !session.myExchange.isEmpty {
             UserDefaults.standard.set(session.myExchange, forKey: "contest.myExchange." + session.kind.rawValue)
         }
         try? data.write(to: Self.sessionURL(session.id), options: .atomic)   // ustawienia zawodów obok ich logu
@@ -136,7 +140,7 @@ final class ContestManager: ObservableObject {
         var session = ContestSession(id: id)
         if let contestID = qsos.first(where: { $0.extra["CONTEST_ID"] != nil })?.extra["CONTEST_ID"] {
             outer: for kind in ContestKind.allCases {
-                for mode in ContestMode.allCases where kind.cabrilloName(mode: mode) == contestID {
+                for mode in kind.modes where kind.cabrilloName(mode: mode) == contestID {
                     session.kind = kind
                     session.mode = mode
                     break outer
@@ -298,13 +302,9 @@ final class ContestManager: ObservableObject {
     var ctyReady: Bool { cty.table != nil }
 
     /// Czy odbierana wymiana to numer kolejny.
-    var receivesSerial: Bool {
-        switch session.kind {
-        case .cqwpx, .generic, .mst, .ttc: return true
-        case .spdx: return role == .spStation
-        default: return false
-        }
-    }
+    var receivesSerial: Bool { ContestEngine.receivesSerial(kind: session.kind, role: role) }
+    /// Numer i stały tekst: PGA-TEST - skrót gminy (001EL09; stacje zagraniczne sam numer), RAEM - współrzędne (001 52N21O).
+    var sendsNumberAndText: Bool { session.kind == .raem || (session.kind == .pga && role != .spForeign) }
 
     /// Grupa emisji bieżącej łączności (dla dubli i pola MODE).
     var modeGroup: String {
@@ -323,10 +323,14 @@ final class ContestManager: ObservableObject {
         switch session.kind {
         case .cwt, .sst: return session.myExchange.uppercased()
         case .mst: return "\(session.myExchange.uppercased()) \(nextSerial)"
+        case .raem: return numberAndText
+        case .pga where sendsNumberAndText: return "\(rstSent) \(numberAndText)"
         default:
             return sendsSerial ? "\(rstSent) \(String(format: "%03d", nextSerial))" : "\(rstSent) \(session.myExchange)"
         }
     }
+
+    private var numberAndText: String { String(format: "%03d", nextSerial) + (session.kind == .raem ? " " : "") + session.myExchange.uppercased().filter { !$0.isWhitespace } }
 
     var currentBand: String { LogFrequency.band(for: cat?.activeFreq ?? 0) ?? "" }
 
@@ -370,7 +374,8 @@ final class ContestManager: ObservableObject {
     func evaluate() {
         guard let table = cty.table, call.count >= 3 else { evaluation = ContestEvaluation(); return }
         evaluation = ContestEngine.evaluate(kind: session.kind, myCall: myCall, call: call, band: currentBand, mode: modeGroup,
-                                            exchange: exchange, previous: infos, cty: table)
+                                            exchange: exchange, previous: infos, cty: table,
+                                            myExchange: session.myExchange)
     }
 
     func clearEntry() {
@@ -399,8 +404,15 @@ final class ContestManager: ObservableObject {
         let exch = exchange.uppercased().trimmingCharacters(in: .whitespaces)
         let name = rcvdName.uppercased().trimmingCharacters(in: .whitespaces)
         if session.kind.hasName, name.isEmpty { message = L("Wpisz imię"); return }
+        if session.kind == .raem, ContestEngine.coordinates(session.myExchange) == nil {
+            message = L("Wpisz swoje współrzędne w polu „Moja wymiana”, np. 52N21O"); return
+        }
+        if sendsNumberAndText, session.myExchange.isEmpty { message = L("Wpisz skrót swojej gminy PGA (np. EL09)"); return }
         guard !exch.isEmpty else { message = L("Wpisz wymianę: {1}", receivedLabel); return }
         if receivesSerial, Int(exch) == nil { message = L("Numer musi składać się z cyfr"); return }
+        if session.kind == .raem, !exch.contains(" ") || ContestEngine.coordinates(exch) == nil {
+            message = L("Wpisz numer, spację i współrzędne, np. 004 53N40O"); return
+        }
         if evaluation.dupe, !dupeConfirmed {
             dupeConfirmed = true
             message = L("DUBEL - naciśnij Enter jeszcze raz, żeby zapisać mimo to (0 punktów)")
@@ -416,6 +428,7 @@ final class ContestManager: ObservableObject {
         qso.extra[Self.sessionField] = session.id.uuidString
         if sendsSerial { qso.extra["STX"] = String(nextSerial) } else { qso.extra["STX_STRING"] = session.myExchange.uppercased() }
         if receivesSerial { qso.extra["SRX"] = String(Int(exch) ?? 0) } else { qso.extra["SRX_STRING"] = exch }
+        if sendsNumberAndText { qso.extra["STX_STRING"] = numberAndText }
         if session.kind.hasName {
             // wymiana z imieniem: całość w *_STRING (Cabrillo: imię + numer / stan), numer także w STX/SRX
             qso.extra["STX_STRING"] = sentExchange
@@ -459,7 +472,8 @@ final class ContestManager: ObservableObject {
         }
         recent = Array(sessionQSOs.reversed())
         if let table = cty.table {
-            let newScore = ContestEngine.score(kind: session.kind, myCall: myCall, qsos: infos, cty: table)
+            let newScore = ContestEngine.score(kind: session.kind, myCall: myCall, qsos: infos, cty: table,
+                                               myExchange: session.myExchange)
             if newScore != score { score = newScore }
         }
         let now = Date()
@@ -490,7 +504,7 @@ final class ContestManager: ObservableObject {
         fresh.address = session.address
         // moja wymiana z imieniem przechodzi na kolejne zawody tego samego rodzaju (np. numer CWops)
         let saved = UserDefaults.standard.string(forKey: "contest.myExchange." + kind.rawValue) ?? ""
-        fresh.myExchange = kind.hasName && !saved.isEmpty ? saved : defaultMyExchange(kind)
+        fresh.myExchange = (kind.hasName || kind == .pga) && !saved.isEmpty ? saved : defaultMyExchange(kind)
         session = fresh
         clearEntry()
         message = L("Nowe zawody: {1} ({2})", kind.name, mode.rawValue)

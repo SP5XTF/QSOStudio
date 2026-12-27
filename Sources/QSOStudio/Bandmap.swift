@@ -81,8 +81,8 @@ struct BandmapSpot: Identifiable {
 
 // MARK: - Widok
 
-/// Bandmapa: pionowa skala pasma z planem pasma (kolorowy pasek), częstotliwością radia (czerwona linia)
-/// i spotami z DX Cluster i POTA. Kliknięcie spotu stroi radio i wpisuje znak, kliknięcie skali - stroi radio.
+/// Bandmapa: skala pasma z planem pasma (kolorowy pasek), częstotliwością radia (czerwona linia)
+/// i spotami z DX Cluster i POTA. Układ pionowy albo poziomy (w szerokim, niskim panelu), patrz BandmapOrientation. Kliknięcie spotu stroi radio i wpisuje znak, kliknięcie skali - stroi radio.
 /// Kółko myszy przesuwa widok; „Za radiem” - widok podąża za częstotliwością radia.
 struct BandmapView: View {
     @ObservedObject var rig: RigController
@@ -95,9 +95,10 @@ struct BandmapView: View {
     @AppStorage("bandmap.maxAge") private var maxAgeMinutes = 30
     @AppStorage("bandmap.showPOTA") private var showPOTA = true
     @AppStorage("bandmap.showCluster") private var showCluster = true
-    /// Część pasma: "" - całe, "CW" / "DIGI" / "PHONE" - tylko ten odcinek planu pasma na całą wysokość
+    /// Część pasma: "" - całe, "CW" / "DIGI" / "PHONE" - tylko ten odcinek planu pasma na całej skali
     /// (na 20 m odcinek CW to 70 kHz z 350 - przy całym paśmie spoty CW były ściśnięte).
     @AppStorage("bandmap.segment") private var segmentRaw = ""
+    @AppStorage("bandmap.orientation") private var orientation = BandmapOrientation.auto
     @State private var follow = true
     @State private var manualCenter: Int?
     @State private var pinnedBand: String?
@@ -200,7 +201,14 @@ struct BandmapView: View {
                 Text(L("Fonia")).tag("PHONE")
             }
             .frame(width: 170)
-            .help(L("Tylko wybrany odcinek planu pasma na całą wysokość bandmapy - spoty CW nie są ściśnięte"))
+            .help(L("Tylko wybrany odcinek planu pasma na całej skali bandmapy - spoty CW nie są ściśnięte"))
+            Picker(L("Układ"), selection: $orientation) {
+                Text(L("Automatyczny")).tag(BandmapOrientation.auto)
+                Text(L("Poziomy")).tag(BandmapOrientation.horizontal)
+                Text(L("Pionowy")).tag(BandmapOrientation.vertical)
+            }
+            .frame(width: 170)
+            .help(L("Automatyczny: w szerokim, niskim panelu skala biegnie poziomo, w wysokim oknie - pionowo"))
             Toggle(L("Za radiem"), isOn: Binding(get: { follow }, set: { follow = $0; if $0 { manualCenter = nil } }))
                 .toggleStyle(.checkbox)
                 .help(L("Widok podąża za częstotliwością radia; kółko myszy przesuwa widok i wyłącza tę opcję"))
@@ -236,39 +244,66 @@ struct BandmapView: View {
 
     // MARK: Skala i spoty
 
-    private func y(_ hz: Int, _ height: CGFloat) -> CGFloat {
+    /// Miejsce częstotliwości na skali o danej długości (wysokość mapy w układzie pionowym, szerokość w poziomym).
+    private func position(_ hz: Int, _ length: CGFloat) -> CGFloat {
         let range = window
         let span = CGFloat(max(range.upperBound - range.lowerBound, 1))
-        return CGFloat(hz - range.lowerBound) / span * height
+        return CGFloat(hz - range.lowerBound) / span * length
     }
 
-    private func hz(atY value: CGFloat, _ height: CGFloat) -> Int {
+    private func hz(at value: CGFloat, _ length: CGFloat) -> Int {
         let range = window
-        let raw = range.lowerBound + Int(Double(value / max(height, 1)) * Double(range.upperBound - range.lowerBound))
+        let raw = range.lowerBound + Int(Double(value / max(length, 1)) * Double(range.upperBound - range.lowerBound))
         let step = (range.upperBound - range.lowerBound) > 1_000_000 ? 5_000 : ((range.upperBound - range.lowerBound) > 200_000 ? 1_000 : 100)
         return (raw / step) * step
     }
 
-    /// Krok podziałki: 1, 2 albo 5 × 10ⁿ Hz, ok. 10-15 kresek na wysokość.
-    private func tickStep(_ span: Int, _ height: CGFloat) -> Int {
-        let target = Double(span) / Double(max(6, Int(height / 40)))
+    /// Krok podziałki: 1, 2 albo 5 × 10ⁿ Hz, kreski co najmniej co `spacing` punktów (i nie mniej niż ok. 6).
+    private func tickStep(_ span: Int, _ length: CGFloat, spacing: CGFloat) -> Int {
+        let target = Double(span) / Double(max(6, Int(length / spacing)))
         let exponent = pow(10, floor(log10(target)))
         for factor in [1.0, 2.0, 5.0, 10.0] where factor * exponent >= target { return Int(factor * exponent) }
         return Int(10 * exponent)
     }
 
-    @ViewBuilder
+    private func tickLabel(_ hz: Int, _ step: Int) -> String {
+        String(format: step >= 1000 ? "%.0f" : "%.1f", Double(hz) / 1000)
+    }
+
     private func map(size: CGSize) -> some View {
+        let horizontal = orientation.isHorizontal(width: size.width, height: size.height)
+        return Group {
+            if horizontal { horizontalMap(size: size) } else { verticalMap(size: size) }
+        }
+        .frame(width: size.width, height: size.height)
+        .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 8))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(
+            ScrollWheelCatcher(enabled: true, horizontal: horizontal) { steps in
+                // kółko: przesuwanie widoku o 1/10 zakresu; w układzie poziomym w górę = w prawo (wyższe częstotliwości)
+                let range = window
+                let shift = steps * (range.upperBound - range.lowerBound) / 10
+                manualCenter = (range.lowerBound + range.upperBound) / 2 + (horizontal ? shift : -shift)
+                follow = false
+            }
+        )
+    }
+
+    // MARK: Układ pionowy
+
+    private func verticalMap(size: CGSize) -> some View {
         let height = size.height
         let range = window
         let scaleX: CGFloat = 110                        // oś: częstotliwości po lewej, plan pasma, linia skali
-        let placed = layout(spots, height: height)
-        ZStack(alignment: .topLeading) {
+        let all = spots
+        let kept = BandmapLayout.newest(ages: all.map(\.age), capacity: max(1, Int(height / 16)))
+        let placed = layout(kept.map { all[$0] }, height: height)
+        return ZStack(alignment: .topLeading) {
             Canvas { context, canvasSize in
                 // plan pasma - kolorowy pasek przy skali
                 for segment in BandGuide.segments(for: band) where segment.high > range.lowerBound && segment.low < range.upperBound {
-                    let top = y(max(segment.low, range.lowerBound), height)
-                    let bottom = y(min(segment.high, range.upperBound), height)
+                    let top = position(max(segment.low, range.lowerBound), height)
+                    let bottom = position(min(segment.high, range.upperBound), height)
                     let rect = CGRect(x: scaleX - 14, y: top, width: 10, height: max(bottom - top, 1))
                     context.fill(Path(rect), with: .color(segment.kind.color.opacity(0.85)))
                     if bottom - top > 26 {
@@ -279,15 +314,15 @@ struct BandmapView: View {
                 }
                 // podziałka
                 let span = range.upperBound - range.lowerBound
-                let step = tickStep(span, height)
+                let step = tickStep(span, height, spacing: 40)
                 var tick = (range.lowerBound / step + 1) * step
                 while tick < range.upperBound {
-                    let ty = y(tick, height)
+                    let ty = position(tick, height)
                     var line = Path()
                     line.move(to: CGPoint(x: scaleX - 3, y: ty))
                     line.addLine(to: CGPoint(x: scaleX + 6, y: ty))
                     context.stroke(line, with: .color(.white.opacity(0.5)), lineWidth: 1)
-                    let label = step >= 1000 ? String(format: "%.0f", Double(tick) / 1000) : String(format: "%.1f", Double(tick) / 1000)
+                    let label = tickLabel(tick, step)
                     let text = context.resolve(Text(label).font(.system(size: 10, design: .monospaced)).foregroundColor(.secondary))
                     context.draw(text, at: CGPoint(x: scaleX - 32, y: ty), anchor: .trailing)
                     tick += step
@@ -306,7 +341,7 @@ struct BandmapView: View {
                 }
                 // częstotliwość radia
                 if range.contains(rig.activeFreq) {
-                    let ry = y(rig.activeFreq, height)
+                    let ry = position(rig.activeFreq, height)
                     var marker = Path()
                     marker.move(to: CGPoint(x: 0, y: ry))
                     marker.addLine(to: CGPoint(x: canvasSize.width, y: ry))
@@ -315,45 +350,144 @@ struct BandmapView: View {
             }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onEnded { value in
-                rig.setFrequency(hz(atY: value.location.y, height))
+                rig.setFrequency(hz(at: value.location.y, height))
             })
             .onContinuousHover { phase in
-                if case .active(let point) = phase { hoverHz = hz(atY: point.y, height) } else { hoverHz = nil }
+                if case .active(let point) = phase { hoverHz = hz(at: point.y, height) } else { hoverHz = nil }
             }
             ForEach(placed) { item in
-                Button { tap(item.spot) } label: {
-                    HStack(spacing: 6) {
-                        Text(item.spot.call)
-                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(item.color)
-                        Text(verbatim: String(format: "%.1f", Double(item.spot.hz) / 1000))
-                            .font(.system(size: 10, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                        Text(item.spot.detail)
-                            .font(.system(size: 10))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                    .opacity(item.spot.age > 900 ? 0.55 : 1)
-                }
-                .buttonStyle(.plain)
-                .help(item.spot.detail)
+                spotButton(item.spot, color: item.color, showDetail: true)
                 .frame(width: 300, alignment: .leading)
                 .position(x: scaleX + 30 + 150, y: item.labelY)
             }
+            hiddenBadge(all.count - kept.count, size: size)
         }
-        .frame(width: size.width, height: size.height)
-        .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 8))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay(
-            ScrollWheelCatcher(enabled: true) { steps in
-                // kółko: przesuwanie widoku o 1/10 zakresu
-                follow = false
-                let range = window
-                let center = (manualCenter ?? (range.lowerBound + range.upperBound) / 2)
-                manualCenter = center - steps * (range.upperBound - range.lowerBound) / 10
+    }
+
+    // MARK: Układ poziomy
+
+    /// Skala u góry na całą szerokość, pod nią spoty w kolumnach przy swoich częstotliwościach.
+    private func horizontalMap(size: CGSize) -> some View {
+        let width = size.width
+        let range = window
+        let axisY: CGFloat = 30                          // od góry: częstotliwości, plan pasma, linia skali
+        let labelsTop: CGFloat = 44
+        let rowHeight: CGFloat = 16
+        let columnWidth: CGFloat = 124                   // znak i częstotliwość; opis, gdy obok jest miejsce
+        let rows = max(1, Int((size.height - labelsTop) / rowHeight))
+        let all = spots
+        let kept = BandmapLayout.newest(
+            ages: all.map(\.age),
+            capacity: rows * BandmapLayout.columnCount(width: width, minWidth: columnWidth))
+        let placed = flags(kept.map { all[$0] }, width: width, columnWidth: columnWidth, rows: rows,
+                           top: labelsTop, rowHeight: rowHeight)
+        return ZStack(alignment: .topLeading) {
+            Canvas { context, canvasSize in
+                // plan pasma - kolorowy pasek nad skalą
+                for segment in BandGuide.segments(for: band) where segment.high > range.lowerBound && segment.low < range.upperBound {
+                    let left = position(max(segment.low, range.lowerBound), width)
+                    let right = position(min(segment.high, range.upperBound), width)
+                    let rect = CGRect(x: left, y: 16, width: max(right - left, 1), height: 10)
+                    context.fill(Path(rect), with: .color(segment.kind.color.opacity(0.85)))
+                    if right - left > 40 {
+                        let text = context.resolve(Text(segment.label).font(.system(size: 8, weight: .bold))
+                            .foregroundColor(.black.opacity(0.75)))
+                        context.draw(text, at: CGPoint(x: (left + right) / 2, y: 21))
+                    }
+                }
+                // podziałka
+                let step = tickStep(range.upperBound - range.lowerBound, width, spacing: 70)
+                var tick = (range.lowerBound / step + 1) * step
+                while tick < range.upperBound {
+                    let tx = position(tick, width)
+                    var line = Path()
+                    line.move(to: CGPoint(x: tx, y: axisY - 4))
+                    line.addLine(to: CGPoint(x: tx, y: axisY + 3))
+                    context.stroke(line, with: .color(.white.opacity(0.5)), lineWidth: 1)
+                    let text = context.resolve(Text(tickLabel(tick, step)).font(.system(size: 10, design: .monospaced))
+                        .foregroundColor(.secondary))
+                    context.draw(text, at: CGPoint(x: min(max(tx, 26), width - 26), y: 8))
+                    tick += step
+                }
+                var axis = Path()
+                axis.move(to: CGPoint(x: 0, y: axisY))
+                axis.addLine(to: CGPoint(x: canvasSize.width, y: axisY))
+                context.stroke(axis, with: .color(.white.opacity(0.35)), lineWidth: 1)
+                // linie od skali do etykiet: najpierw do dolnych, żeby górne nie były zasłonięte
+                for item in placed.reversed() {
+                    var leader = Path()
+                    leader.move(to: CGPoint(x: item.freqX, y: axisY))
+                    leader.addLine(to: CGPoint(x: item.freqX, y: axisY + 3))
+                    leader.addLine(to: CGPoint(x: item.x + 1, y: labelsTop - 3))
+                    leader.addLine(to: CGPoint(x: item.x + 1, y: item.y))
+                    leader.addLine(to: CGPoint(x: item.x + 4, y: item.y))
+                    context.stroke(leader, with: .color(item.color.opacity(0.6)), lineWidth: 1)
+                }
+                // częstotliwość radia
+                if range.contains(rig.activeFreq) {
+                    let rx = position(rig.activeFreq, width)
+                    var marker = Path()
+                    marker.move(to: CGPoint(x: rx, y: 0))
+                    marker.addLine(to: CGPoint(x: rx, y: canvasSize.height))
+                    context.stroke(marker, with: .color(rig.transmitting ? Theme.tx : Color.red.opacity(0.9)), lineWidth: 1.5)
+                }
             }
-        )
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onEnded { value in
+                rig.setFrequency(hz(at: value.location.x, width))
+            })
+            .onContinuousHover { phase in
+                if case .active(let point) = phase { hoverHz = hz(at: point.x, width) } else { hoverHz = nil }
+            }
+            ForEach(placed) { item in
+                spotButton(item.spot, color: item.color, showDetail: item.width >= 180)
+                    .frame(width: item.width, alignment: .leading)
+                    .position(x: item.x + 7 + item.width / 2, y: item.y)
+            }
+            hiddenBadge(all.count - kept.count, size: size)
+        }
+    }
+
+    // MARK: Etykiety
+
+    private func spotButton(_ spot: BandmapSpot, color: Color, showDetail: Bool) -> some View {
+        Button { tap(spot) } label: {
+            HStack(spacing: 6) {
+                Text(spot.call)
+                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(color)
+                    .lineLimit(1)
+                    .layoutPriority(2)
+                Text(verbatim: String(format: "%.1f", Double(spot.hz) / 1000))
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .layoutPriority(1)
+                if showDetail {
+                    Text(spot.detail)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .opacity(spot.age > 900 ? 0.55 : 1)
+        }
+        .buttonStyle(.plain)
+        .help(spot.detail)
+    }
+
+    /// Ile starszych spotów nie zmieściło się na mapie (prawy dolny róg).
+    @ViewBuilder
+    private func hiddenBadge(_ count: Int, size: CGSize) -> some View {
+        if count > 0 {
+            Text(verbatim: "+\(count)")
+                .font(.system(size: 10, weight: .semibold))
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(Color.black.opacity(0.7), in: Capsule())
+                .help(L("Tyle starszych spotów się nie zmieściło - zmniejsz zakres, wybierz część pasma albo powiększ panel"))
+                .position(x: size.width - 24, y: size.height - 11)
+        }
     }
 
     private func tap(_ spot: BandmapSpot) {
@@ -373,12 +507,38 @@ struct BandmapView: View {
         var id: String { spot.id }
     }
 
+    /// Etykieta w układzie poziomym: miejsce na skali, lewa krawędź kolumny, środek wiersza.
+    private struct Flag: Identifiable {
+        let spot: BandmapSpot
+        let freqX: CGFloat
+        let x: CGFloat
+        let y: CGFloat
+        let width: CGFloat
+        let color: Color
+        var id: String { spot.id }
+    }
+
+    private func flags(_ spots: [BandmapSpot], width: CGFloat, columnWidth: CGFloat, rows: Int,
+                       top: CGFloat, rowHeight: CGFloat) -> [Flag] {
+        let positions = spots.map { position($0.hz, width) }
+        var result: [Flag] = []
+        for column in BandmapLayout.columns(positions: positions, width: width, minWidth: columnWidth, rows: rows) {
+            for (row, index) in column.items.enumerated() {
+                let spot = spots[index]
+                result.append(Flag(spot: spot, freqX: positions[index], x: column.x,
+                                   y: top + (CGFloat(row) + 0.5) * rowHeight, width: min(column.width - 10, 300),
+                                   color: spot.isPOTA ? Theme.ok : Self.color(for: spot)))
+            }
+        }
+        return result
+    }
+
     /// Etykiety w kolejności częstotliwości, rozsunięte tak, żeby się nie nakładały (najmniej 16 pt).
     private func layout(_ spots: [BandmapSpot], height: CGFloat) -> [Placed] {
         let gap: CGFloat = 16
         var result: [Placed] = []
         for spot in spots {
-            let freqY = y(spot.hz, height)
+            let freqY = position(spot.hz, height)
             let color = spot.isPOTA ? Theme.ok : Self.color(for: spot)
             var labelY = max(freqY, gap / 2)
             if let last = result.last, labelY - last.labelY < gap { labelY = last.labelY + gap }

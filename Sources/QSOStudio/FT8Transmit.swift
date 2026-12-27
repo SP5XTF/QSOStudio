@@ -70,6 +70,10 @@ extension FT8Manager {
         guard !decode.isSeparator, !decode.isTX, let from = decode.info.from, FTMessageInfo.isCallsign(from),
               !myCallUpper.isEmpty else { return }
         select(decode)
+        if CountryFilter.shared.blocks(from) {                 // także „Reply” z GridTracker
+            txStatus = Self.filterMessage(from)
+            return
+        }
         // Hound: TX zostaje powyżej 1000 Hz (Fox nie odpowiada wołającym niżej); bez trybu Hound - jak w WSJT-X
         if !holdTxFreq, !houndMode { txFreq = decode.freq }
         if houndMode {
@@ -90,6 +94,10 @@ extension FT8Manager {
         txStatus = nil
         txEnabled = true
         touch()
+    }
+
+    static func filterMessage(_ call: String) -> String {
+        L("{1} jest na liście filtra krajów - nie nadaję do tej stacji. Żeby ją zawołać, wyłącz filtr.", call.uppercased())
     }
 
     /// Wołanie CQ (Tx6).
@@ -115,8 +123,12 @@ extension FT8Manager {
 
     // MARK: - Sekwencer QSO (po każdym cyklu odbioru)
 
-    func sequence(after items: [FTDecode]) {
+    func sequence(after decodes: [FTDecode]) {
         guard autoSequence, !myCallUpper.isEmpty else { return }
+        // filtr krajów: te stacje dla sekwencera nie istnieją - ani jako wołający po CQ, ani jako „następny wołający”
+        let items = decodes.filter { !$0.filtered }
+        let skipped = decodes.filter { $0.filtered && $0.toMe }.compactMap(\.info.from)
+        if !skipped.isEmpty { AppLog.info("FT8", "filtr krajów - bez odpowiedzi: " + skipped.joined(separator: ", ")) }
         if houndMode {
             houndSequence(items)
             return
@@ -415,6 +427,12 @@ extension FT8Manager {
         guard !text.isEmpty else {
             txEnabled = false
             txStatus = L("Komunikat Tx{1} jest pusty.", nextTx + 1)
+            return
+        }
+        // ostatnia zapora filtra krajów: znak wpisany ręcznie albo kraj dodany do filtra w trakcie QSO
+        if let to = FTMessageInfo.parse(text).to, CountryFilter.shared.blocks(to) {
+            txEnabled = false
+            txStatus = Self.filterMessage(to)
             return
         }
         preparingSlot = slot

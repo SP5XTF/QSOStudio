@@ -17,6 +17,19 @@ step "Logika: prognoza, SOTA/WWFF, QO-100, WB DATV, ON4KST, rotor"
 mkdir -p "$W/logic" && python3 "$HERE/logic/extract.py" "$W/logic" >/dev/null && cp "$HERE/logic/Shims.swift" "$HERE/logic/main.swift" "$W/logic/" \
   && swiftc -O "$W/logic"/*.swift -o "$W/logic/t" 2>&1 | grep -E "error" ; "$W/logic/t" || FAIL=1
 
+step "Zawody: kalendarz (terminy 2026-2027), punktacja, Cabrillo"
+mkdir -p "$W/contest" && cp "$SRC/Contest.swift" "$SRC/ContestCalendar.swift" "$HERE/contest/Shims.swift" "$HERE/contest/main.swift" "$W/contest/" \
+  && sed '/^\/\/\/ Plik cty.dat programu/,$d' "$SRC/CTY.swift" > "$W/contest/CTY.swift" \
+  && swiftc -O "$W/contest"/*.swift -o "$W/contest/t" 2>&1 | grep -E "error" ; "$W/contest/t" || FAIL=1
+
+step "Filtr krajów FT8/FT4: reguły i sekwencer"
+mkdir -p "$W/filter" && python3 "$HERE/filter/extract.py" "$W/filter" && cp "$HERE/filter/Shims.swift" "$HERE/filter/main.swift" "$W/filter/" \
+  && swiftc "$W/filter"/*.swift -o "$W/filter/t" 2>&1 | grep -E "error" ; "$W/filter/t" || FAIL=1
+
+step "Bandmapa pozioma: rozmieszczenie spotów"
+mkdir -p "$W/bandmap" && cp "$SRC/BandmapLayout.swift" "$HERE/bandmap/main.swift" "$W/bandmap/" \
+  && swiftc -O "$W/bandmap"/*.swift -o "$W/bandmap/t" 2>&1 | grep -E "error" ; "$W/bandmap/t" || FAIL=1
+
 step "Rotor: prawdziwy rotctld i libhamlib (wirtualny rotor)"
 mkdir -p "$W/rot" && python3 - "$SRC" "$W/rot" <<'PY'
 import re,sys,os

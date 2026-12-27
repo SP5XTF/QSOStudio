@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Wersja" src="https://img.shields.io/badge/wersja-1.0.2_beta-orange">
+  <img alt="Wersja" src="https://img.shields.io/badge/wersja-1.0.3_beta-orange">
   <img alt="macOS" src="https://img.shields.io/badge/macOS-13%2B-blue">
   <img alt="Swift" src="https://img.shields.io/badge/Swift-5.9-F05138">
   <img alt="Licencja" src="https://img.shields.io/badge/licencja-GPL--3.0-green">
@@ -63,8 +63,9 @@ obsługiwane przez Hamlib) na pasmach od 160 m do 23 cm. Można też logować be
 - Import i eksport ADIF, automatyczna kopia w iCloud Drive, odbiór łączności z WSJT-X / JTDX (UDP).
 - **Druk QSL**: kolejka papierowych QSL, etykiety Avery / Brother i karty 14 × 9 cm do PDF, oznaczanie wysłanych.
 - **Raport dla testerów** (Pomoc): jedna paczka ZIP z opisem problemu, dziennikami programu i CAT, raportami awarii oraz zrzutami zawieszeń – hasła maskowane.
-- Zawody: CQ WW, CQ WPX, IARU HF, SP DX Contest, ARRL DX, zawody ogólne i cotygodniowe mini-zawody CW
-  (CWT, SST, MST, TTC z etapami), eksport Cabrillo.
+- Zawody: CQ WW i CQ WPX (CW, SSB, RTTY), CQ 160 m, IARU HF, SP DX, SP DX RTTY, ARRL DX, ARRL RTTY Roundup, OK/OM DX, LZ DX,
+  SAC, PACC, HA DX, RDXC, CQ-M, RAEM, PGA-TEST, zawody ogólne i cotygodniowe mini-zawody CW (CWT, SST, MST, TTC z etapami), eksport Cabrillo.
+- Kalendarz zawodów z odliczaniem, rozpoczęciem logu i eksportem do Kalendarza macOS.
 
 **Radio**
 - Ponad 45 modeli radiostacji z gotowymi ustawieniami: Yaesu (FT-710, FT-991A, FTDX10/101, FT-891…, także binarny CAT
@@ -85,8 +86,8 @@ obsługiwane przez Hamlib) na pasmach od 160 m do 23 cm. Można też logować be
 - DX Cluster (do 4 węzłów naraz), POTA, **SOTA i WWFF** – kliknięcie spotu wypełnia formularz, dwuklik albo
   strzałki stroją radio. Alerty o stacjach i krajach.
 - **Czat ON4KST** (UKF, mikrofale, EME) z listą stacji, odległością i azymutem.
-- Bandmapa z planem pasma: spoty z klastra i POTA na skali częstotliwości obok częstotliwości radia.
-- FT8/FT4 (poziom TX zapamiętywany dla każdego radia i pasma, jak w WSJT-X), CW (linia DTR/RTS albo klucz radia przez CAT, podsłuch nadawanych znaków w Macu), RTTY, PSK31/63, SSTV –
+- Bandmapa z planem pasma: spoty z klastra i POTA na skali częstotliwości obok częstotliwości radia; układ poziomy albo pionowy.
+- FT8/FT4 (poziom TX zapamiętywany dla każdego radia i pasma, filtr krajów i znaków, jak w WSJT-X), CW (linia DTR/RTS albo klucz radia przez CAT, podsłuch nadawanych znaków w Macu), RTTY, PSK31/63, SSTV –
   dźwięk przez kodek USB radia.
 - **Przemienniki**: baza przemienniki.net i HearHam, mapa, import CHIRP / KML / GPX, ustawienie w radiu dwuklikiem.
 - **Satelity**: przeloty nad lokatorem, mapa ze śladem i zasięgiem, wykres biegunowy, efekt Dopplera,
@@ -190,7 +191,7 @@ control, DX Cluster, POTA, digital modes and station tools.
 - **Log:** QLog-style entry form with country, distance, bearing and local time; QRZ/HamQTH lookup with photo;
   LoTW, eQSL, QRZ Logbook, Club Log, HRDLog, Cloudlog/Wavelog, WRL; awards; DX Stats grid; saved filters;
   station profiles and activities; ADIF; iCloud backup; WSJT-X UDP.
-- **Spots and modes:** DX Cluster (up to 4 nodes), POTA, SOTA, WWFF, ON4KST chat, bandmap with band plan, alerts; FT8/FT4 (TX level remembered per radio and band, as in WSJT-X), CW, RTTY, PSK31/63, SSTV over the radio's USB audio; satellites with Doppler; QO-100 NB and WB DATV; repeaters; contests incl. CWT/SST/MST/TTC.
+- **Spots and modes:** DX Cluster (up to 4 nodes), POTA, SOTA, WWFF, ON4KST chat, bandmap with band plan, alerts; FT8/FT4 (TX level remembered per radio and band, country and call filter, as in WSJT-X), CW, RTTY, PSK31/63, SSTV over the radio's USB audio; satellites with Doppler; QO-100 NB and WB DATV; repeaters; contests incl. CWT/SST/MST/TTC.
 - **Radio extras:** several radios at once (routing by band), PTT via CAT or DTR/RTS lines, CAT Share (rigctld server for WSJT-X/JTDX), antenna rotator (rotctld or built-in Hamlib), voice keyer.
 - **QSL printing:** paper QSL queue, Avery / Brother labels and 14 × 9 cm cards as PDF.
 - **Tester report** (Help): one ZIP with the problem description, program and CAT logs, crash reports and freeze snapshots – passwords masked.
