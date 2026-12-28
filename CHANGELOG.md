@@ -1,5 +1,22 @@
 # Historia zmian
 
+## 1.0.4 – 2026-12-28
+
+### Zawieszanie się programu w FT8 (raporty testera z 28.12)
+- **Mapa na karcie stacji** – program zawieszał się na stałe w chwili, gdy karta dostawała nową stację, np. gdy ktoś odpowiedział na CQ, także bez nikogo przy komputerze. Zrzuty stosów z obu zawieszeń wskazały ustawianie widoku mapy w trakcie odświeżania okna: MapKit wymuszał ponowne ułożenie tego samego okna i odświeżanie nie miało końca. Widok mapy jest teraz ustawiany dopiero po odświeżeniu; gdy w tym czasie zmieni się stacja, liczy się najnowsza.
+
+### FT8 / FT4
+- **Szeroki filtr odbioru w FT-710** – przy otwarciu panelu FT8 (gdy program ustawia wtedy radio), zmianie pasma w panelu i *Ustaw radio: DATA-U* program ustawia szerokość 3000 Hz. Dotąd jej nie ruszał, więc po innym programie (np. Maclink) zostawało ok. 500–600 Hz i większość pasma FT8 była niesłyszalna. Pozostałe radia bez zmian.
+- **Odległość przy własnych komunikatach** – żółte wiersze (nasze nadawanie) pokazywały odległość od nas do środka naszego kraju, dla każdej stacji taką samą. Teraz jest to odległość do wołanej stacji, a przy własnym CQ pole jest puste.
+
+### Mapa i dane stacji
+- **Ścieżka do stacji bez lokatora** – konto QRZ bez subskrypcji XML nie podaje lokatora ani współrzędnych. Mapa nie rysowała wtedy ścieżki, a dystans i azymut liczyły się do środka kraju, więc każda polska stacja miała te same wartości. Teraz program szuka na mapach Apple miejscowości z QRZ/HamQTH i rysuje do niej ścieżkę z dopiskiem *przybliżone*.
+- **Do środka kraju** – gdy nie ma też miejscowości, ścieżka jest przerywana, a przy odległości jest napisane, że prowadzi tylko do środka kraju. Położenia przybliżonego program nie zapisuje w dzienniku.
+- **Ta sama stacja w dwóch miejscach** – FT8 przekazuje lokator 4-znakowy, więc po kliknięciu takiej łączności mapa pokazywała środek dużego kwadratu. Gdy w innej łączności z tym znakiem jest dokładny lokator z tego samego kwadratu, mapa używa dokładnego. Zapis w dzienniku się nie zmienia.
+- **Podpowiedzi pod mapą** – czego brakuje i gdzie to ustawić (konto HamQTH, login i hasło zamiast klucza API). W Profilu stacji jest przycisk *Usuń konto* przy QRZ.com.
+- **Dziennik programu** – logowanie i błędy QRZ/HamQTH trafiają do raportu dla testerów, bez loginów i haseł.
+- Testy: 31 nowych (odległość na listach FT8, uściślanie lokatora, wybór położenia, zmiana znaku w trakcie szukania).
+
 ## 1.0.3 – 2026-12-27
 
 ### FT8 / FT4

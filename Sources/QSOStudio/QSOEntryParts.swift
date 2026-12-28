@@ -43,6 +43,8 @@ struct StationInfoBox: View {
     let call: String
     let grid: String
     let record: QRZRecord?
+    /// Położenie miejscowości z QRZ, gdy brakuje lokatora i współrzędnych.
+    var town: (name: String, coordinate: CLLocationCoordinate2D)? = nil
     let myGrid: String
     let previous: [QSO]
     @ObservedObject private var cty = CTYDatabase.shared
@@ -52,16 +54,11 @@ struct StationInfoBox: View {
         return cty.table?.lookup(call)
     }
 
-    /// Położenie stacji: lokator z formularza, z QRZ, a w ostateczności środek kraju z cty.dat.
-    private var target: (coordinate: CLLocationCoordinate2D, precise: Bool)? {
-        if let c = Geo.coordinate(fromGrid: grid) { return (c, true) }
-        if let lat = record?.latitude, let lon = record?.longitude {
-            return (CLLocationCoordinate2D(latitude: lat, longitude: lon), true)
-        }
-        if let entity = match?.entity {
-            return (CLLocationCoordinate2D(latitude: entity.latitude, longitude: entity.longitude), false)
-        }
-        return nil
+    /// Położenie stacji: lokator z formularza, z QRZ, miejscowość, a w ostateczności środek kraju z cty.dat.
+    private var target: StationPosition? {
+        StationPosition.best(exact: Geo.coordinate(fromGrid: grid) ?? record?.coordinate, town: town,
+                             country: match.map { ($0.entity.name, CLLocationCoordinate2D(latitude: $0.entity.latitude,
+                                                                                          longitude: $0.entity.longitude)) })
     }
 
     var body: some View {
@@ -86,7 +83,7 @@ struct StationInfoBox: View {
                     let sp = Geo.bearing(mine, target.coordinate)
                     let lp = (sp + 180).truncatingRemainder(dividingBy: 360)
                     HStack {
-                        Label(String(format: target.precise ? "%.0f km" : "≈ %.0f km", km), systemImage: "ruler")
+                        Label(String(format: target.isExact ? "%.0f km" : "≈ %.0f km", km), systemImage: "ruler")
                         Spacer()
                         Label(String(format: "%.0f° (LP %.0f°)", sp, lp), systemImage: "location.north.line")
                         RotorBeamButtons(rotator: RotatorController.shared, bearing: sp)
@@ -98,6 +95,13 @@ struct StationInfoBox: View {
                         RotatorController.shared.stationCall = call
                     }
                     .onDisappear { RotatorController.shared.stationBearing = nil }
+                    if let note = target.note {
+                        Text(note)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 } else if myGrid.isEmpty {
                     Text(L("Ustaw swój lokator w Profilu stacji, aby widzieć odległość i azymut."))
                         .font(.caption2).foregroundStyle(.secondary)

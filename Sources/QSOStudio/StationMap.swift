@@ -7,6 +7,8 @@ struct StationMap: NSViewRepresentable {
     let homeLabel: String
     let remote: CLLocationCoordinate2D?
     let remoteLabel: String
+    /// Znamy tylko kraj stacji - trasa do środka kraju linią przerywaną.
+    var dashed = false
     /// Przyciski + / − / widok startowy (MapZoomButtons); kółko myszy przybliża zawsze.
     var zoom: MapZoomController? = nil
 
@@ -25,9 +27,12 @@ struct StationMap: NSViewRepresentable {
     }
 
     func updateNSView(_ map: MKMapView, context: Context) {
+        // podpisy też: dwie stacje z tego samego kraju mogą mieć ten sam punkt (środek kraju)
         let key = "\(home.map { "\($0.latitude),\($0.longitude)" } ?? "-")|\(remote.map { "\($0.latitude),\($0.longitude)" } ?? "-")"
+            + "|\(homeLabel)|\(remoteLabel)|\(dashed)"
         guard key != context.coordinator.lastKey else { return }       // nie przerysowuj bez zmian
         context.coordinator.lastKey = key
+        context.coordinator.dashed = dashed
 
         map.removeAnnotations(map.annotations)
         map.removeOverlays(map.overlays)
@@ -58,28 +63,40 @@ struct StationMap: NSViewRepresentable {
             let margin = max(bounds.width, bounds.height) * 0.12
             let rect = bounds.insetBy(dx: -margin, dy: -margin)
             let padding = NSEdgeInsets(top: 50, left: 40, bottom: 40, right: 40)
-            map.setVisibleMapRect(rect, edgePadding: padding, animated: false)
+            context.coordinator.show(on: map, key: key) { $0.setVisibleMapRect(rect, edgePadding: padding, animated: false) }
             zoom?.homeRect = (rect, padding)
         } else if let only = points.first {
             let region = MKCoordinateRegion(center: only, span: MKCoordinateSpan(latitudeDelta: 30, longitudeDelta: 40))
-            map.setRegion(region, animated: false)
+            context.coordinator.show(on: map, key: key) { $0.setRegion(region, animated: false) }
             zoom?.homeRegion = region
         } else {
             let region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 30, longitude: 10),
                                             span: MKCoordinateSpan(latitudeDelta: 140, longitudeDelta: 340))
-            map.setRegion(region, animated: false)
+            context.coordinator.show(on: map, key: key) { $0.setRegion(region, animated: false) }
             zoom?.homeRegion = region
         }
     }
 
     final class Coordinator: NSObject, MKMapViewDelegate {
         var lastKey = ""
+        var dashed = false
+
+        /// Widok mapy ustawiany dopiero po zakończeniu odświeżania SwiftUI. setVisibleMapRect wymusza ułożenie całego
+        /// okna; wywołane wprost z updateNSView wracało do trwającego odświeżania i program stawał w pętli bez końca.
+        /// `key`: gdy w międzyczasie wybrano inną stację, starszy widok jest pomijany.
+        func show(on map: MKMapView, key: String, _ apply: @escaping @MainActor (MKMapView) -> Void) {
+            DispatchQueue.main.async { [weak self, weak map] in
+                guard let self, let map, self.lastKey == key else { return }
+                apply(map)
+            }
+        }
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             guard let line = overlay as? MKPolyline else { return MKOverlayRenderer(overlay: overlay) }
             let renderer = MKPolylineRenderer(polyline: line)
             renderer.strokeColor = NSColor(calibratedRed: 1.0, green: 0.45, blue: 0.25, alpha: 0.95)
             renderer.lineWidth = 2.5
+            if dashed { renderer.lineDashPattern = [7, 6] }
             return renderer
         }
 

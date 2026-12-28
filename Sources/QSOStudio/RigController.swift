@@ -583,6 +583,16 @@ final class RigController: ObservableObject {
         }
     }
 
+    /// Szeroki filtr odbioru dla FT8/FT4. Z opóźnieniem: po zmianie pasma tryb jest wysyłany drugi raz po 0,35 s,
+    /// a szerokość dotyczy trybu, w którym radio jest w chwili odebrania komendy.
+    func widenDataFilter() {
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            guard let self, self.isConnected, self.activeMode == .dataU, !self.transmitting else { return }
+            self.driver?.setWideDataFilter()
+        }
+    }
+
     /// Strojenie z trybem (spot klastra, POTA, przycisk pasma): najpierw tryb, potem częstotliwość - wiele radiostacji
     /// przy zmianie trybu przesuwa VFO (np. o ton CW), więc częstotliwość wysyłamy jeszcze raz po 0,3 s.
     /// `mode` - kod jak Yaesu MD ("3" CW-U, "C" DATA-U…).

@@ -30,6 +30,10 @@ step "Bandmapa pozioma: rozmieszczenie spotów"
 mkdir -p "$W/bandmap" && cp "$SRC/BandmapLayout.swift" "$HERE/bandmap/main.swift" "$W/bandmap/" \
   && swiftc -O "$W/bandmap"/*.swift -o "$W/bandmap/t" 2>&1 | grep -E "error" ; "$W/bandmap/t" || FAIL=1
 
+step "Położenie stacji: lokator, miejscowość, środek kraju"
+mkdir -p "$W/position" && python3 "$HERE/position/extract.py" "$W/position" && cp "$HERE/position/Shims.swift" "$HERE/position/main.swift" "$W/position/" \
+  && swiftc "$W/position"/*.swift -o "$W/position/t" 2>&1 | grep -E "error" ; "$W/position/t" || FAIL=1
+
 step "Rotor: prawdziwy rotctld i libhamlib (wirtualny rotor)"
 mkdir -p "$W/rot" && python3 - "$SRC" "$W/rot" <<'PY'
 import re,sys,os

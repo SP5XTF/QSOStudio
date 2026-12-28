@@ -201,9 +201,13 @@ struct StationProfileView: View {
         GroupBox(L("QRZ.com (opcjonalnie)")) {
             VStack(alignment: .leading, spacing: 6) {
                 if qrz.isConfigured {
-                    Text(L("Konto QRZ: {1} · {2}", qrz.username, qrz.status))
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                    HStack {
+                        Text(L("Konto QRZ: {1} · {2}", qrz.username, qrz.status))
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button(L("Usuń konto")) { qrz.forget() }
+                    }
                 } else {
                     Text(L("Konto QRZ pozwala pobrać dane po znaku - tu i przy każdej łączności w dzienniku. Hasło trafi do pęku kluczy macOS."))
                         .font(.caption)

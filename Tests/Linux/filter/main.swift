@@ -101,6 +101,18 @@ MainActor.assumeIsolated {
     CountryFilter.shared.rules = CountryFilterRules()
     m = manager(); m.sequence(after: [decode("SP5XTF UA3ABC KO85")])
     check(m.dxCall == "UA3ABC" && m.nextTx == 1, "bez filtra - jak dotąd")
+
+    // odległość na listach: w odebranych do nadawcy, w naszych nadanych do adresata
+    @MainActor func sent(_ text: String) -> (call: String, grid: String?)? {
+        var d = decode(text); d.isTX = true
+        return FT8Manager.distanceStation(of: d)
+    }
+    let received = FT8Manager.distanceStation(of: decode("SP5XTF OD5JL KM73"))
+    check(received?.call == "OD5JL" && received?.grid == "KM73", "odległość: odebrany - nadawca i jego lokator")
+    check(sent("OD5JL SP5XTF R+16")?.call == "OD5JL", "odległość: nadany - adresat")
+    let first = sent("OD5JL SP5XTF KO02")
+    check(first?.call == "OD5JL" && first?.grid == nil, "odległość: nadany - nie nasz lokator")
+    check(sent("CQ SP5XTF KO02") == nil, "odległość: nasze CQ - bez odległości")
 }
 
 print("  filtr krajów: \(passed) OK, \(failed) błędów")

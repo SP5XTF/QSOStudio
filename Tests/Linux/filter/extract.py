@@ -12,7 +12,8 @@ open(dest + '/CTY.swift', 'w').write(read('CTY.swift').split('/// Plik cty.dat p
 blocks = [block(manager, p) for p in (r'^struct FTMessageInfo', r'^struct FTDecode', r'^enum FTCallerPreference')]
 methods = [block(transmit, p) for p in (
     r'^\s*func call\(_ decode', r'^\s*static func filterMessage', r'^\s*func sequence\(after', r'^\s*func respond\(to',
-    r'^\s*private func startQSO', r'^\s*private func prepareTX', r'^\s*static func isReport', r'^\s*static func isEvenSlot')]
+    r'^\s*private func startQSO', r'^\s*private func prepareTX', r'^\s*static func isReport', r'^\s*static func isEvenSlot',
+    r'^\s*static func distanceStation')]
 methods.append(block(manager, r'^\s*private static func isFiltered').replace('private ', ''))
 open(dest + '/Sequencer.swift', 'w').write(
     'import Foundation\n' + '\n'.join(blocks) + '\nextension FT8Manager {\n'

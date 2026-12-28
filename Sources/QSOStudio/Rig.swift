@@ -374,6 +374,8 @@ protocol RigDriver: AnyObject {
     func startTune()
     func setFrequency(_ hz: Int)
     func setMode(_ mode: RigMode, hz: Int)
+    /// Szeroki filtr odbioru (3000 Hz) w DATA-U - FT8/FT4 potrzebują całego pasma audio.
+    func setWideDataFilter()
     /// Nadawanie (PTT przez CAT). Sterownik ustawia też komendę zwolnienia przy zamykaniu programu.
     func ptt(_ on: Bool)
     /// Surowa komenda tekstowa (Yaesu/Kenwood/Elecraft) - odpowiedzi przychodzą przez onToken.
@@ -444,6 +446,7 @@ enum CTCSS {
 
 /// Domyślnie: tylko odbiór (radio bez obsługi splitu przez CAT).
 extension RigDriver {
+    func setWideDataFilter() {}                                // inne radia: szerokość filtra bez zmian
     func satPrepare(_ layout: SatLayout, rxMode: RigMode?, txMode: RigMode?) {
         if let rxMode { setMode(rxMode, hz: 0) }
         if layout == .split || layout == .satMode {
@@ -589,6 +592,13 @@ final class YaesuDriver: SemicolonRigDriver, RigDriver {
     }
 
     func setMode(_ mode: RigMode, hz: Int) { sendText("MD0\(mode.rawValue);", quiet: false) }
+
+    /// FT-710: SH00 + indeks szerokości z tabeli trybów wąskich i DATA; 18 = 3000 Hz. Radio pamięta szerokość,
+    /// więc po innym programie (np. Maclink przez Hamlib) zostawało ok. 500 Hz.
+    func setWideDataFilter() {
+        guard profile.model.contains("FT-710") else { return }
+        sendText("SH0018;", quiet: false)
+    }
 
     // MARK: Satelity
 

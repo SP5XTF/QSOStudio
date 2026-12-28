@@ -16,7 +16,8 @@ zamiennikami (CoreLocation, Combine, Network).
 | Strażnik zawieszeń (9) | `HangWatchdog`: wykrycie, jeden wpis na zawieszenie, wpis po odwieszeniu; odstępy prób radia w tle |
 | Zawody (277) | terminy kalendarza 2026-2027, plik .ics, punktacja i mnożniki nowych zawodów, Cabrillo |
 | Bandmapa (19) | układ poziomy: kolumny spotów nie nachodzą na siebie, nic nie ginie, zostają najnowsze spoty |
-| Filtr krajów (33) | reguły `CountryFilterRules` i prawdziwy sekwencer FT8 (`call`, `sequence`, `respond`, `prepareTX`) |
+| Filtr krajów (37) | reguły `CountryFilterRules`, prawdziwy sekwencer FT8 (`call`, `sequence`, `respond`, `prepareTX`) i stacja, do której liczona jest odległość na listach |
+| Położenie stacji (27) | prawdziwy `CallLookup` z podstawionym QRZ i mapami: lokator, miejscowość, środek kraju, zmiana znaku w trakcie szukania |
 | Druk QSL (12) | grupowanie łączności na kartach i etykietach |
 
 Nie są tu testowane widoki SwiftUI, rysowanie PDF (AppKit) ani dźwięk klucznika (AVFoundation).

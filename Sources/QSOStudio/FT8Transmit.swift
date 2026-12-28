@@ -227,25 +227,30 @@ extension FT8Manager {
 
     /// Odległość dla list FT8: km i czy przybliżona (bez lokatora - środek kraju z cty.dat).
     func distanceText(to decode: FTDecode) -> String {
-        guard let home = Geo.coordinate(fromGrid: logbook?.myGrid ?? ""), let call = decode.info.from,
-              FTMessageInfo.isCallsign(call) else { return "" }
-        if let grid = decode.info.grid ?? knownGrids[QRZClient.baseCall(call)], let there = Geo.coordinate(fromGrid: grid) {
-            return "\(Int(Geo.distanceKm(home, there).rounded()))"
-        }
-        guard let entity = CTYDatabase.shared.table?.lookup(call)?.entity else { return "" }
-        let km = Geo.distanceKm(home, CLLocationCoordinate2D(latitude: entity.latitude, longitude: entity.longitude))
-        return "~\(Int(km.rounded()))"
+        guard let (km, exact) = distance(to: decode) else { return "" }
+        return "\(exact ? "" : "~")\(Int(km.rounded()))"
     }
 
     /// Odległość do stacji (km): lokator z komunikatu, z wcześniejszych komunikatów tej stacji w tej sesji,
     /// a bez lokatora - położenie kraju z cty.dat. nil - brak własnego lokatora albo nieznany kraj.
-    func distanceKm(to decode: FTDecode) -> Double? {
-        guard let home = Geo.coordinate(fromGrid: logbook?.myGrid ?? ""), let call = decode.info.from else { return nil }
-        if let grid = decode.info.grid ?? knownGrids[QRZClient.baseCall(call)], let there = Geo.coordinate(fromGrid: grid) {
-            return Geo.distanceKm(home, there)
+    func distanceKm(to decode: FTDecode) -> Double? { distance(to: decode)?.km }
+
+    private func distance(to decode: FTDecode) -> (km: Double, exact: Bool)? {
+        guard let home = Geo.coordinate(fromGrid: logbook?.myGrid ?? ""),
+              let station = Self.distanceStation(of: decode) else { return nil }
+        if let grid = station.grid ?? knownGrids[QRZClient.baseCall(station.call)],
+           let there = Geo.coordinate(fromGrid: grid) {
+            return (Geo.distanceKm(home, there), true)
         }
-        guard let entity = CTYDatabase.shared.table?.lookup(call)?.entity else { return nil }
-        return Geo.distanceKm(home, CLLocationCoordinate2D(latitude: entity.latitude, longitude: entity.longitude))
+        guard let entity = CTYDatabase.shared.table?.lookup(station.call)?.entity else { return nil }
+        return (Geo.distanceKm(home, CLLocationCoordinate2D(latitude: entity.latitude, longitude: entity.longitude)), false)
+    }
+
+    /// Stacja, do której liczymy odległość: w odebranych - nadawca, w naszych nadanych (żółte) - adresat. Lokator
+    /// w naszym komunikacie jest nasz własny, więc go pomijamy; nasze CQ nie ma adresata - bez odległości.
+    static func distanceStation(of decode: FTDecode) -> (call: String, grid: String?)? {
+        guard let call = decode.isTX ? decode.info.to : decode.info.from, FTMessageInfo.isCallsign(call) else { return nil }
+        return (call, decode.isTX ? nil : decode.info.grid)
     }
 
     /// Odpowiedź na komunikat skierowany do nas - wybór następnego Tx wg standardowej sekwencji.

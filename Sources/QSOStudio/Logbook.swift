@@ -620,6 +620,12 @@ final class LogbookStore: ObservableObject {
         return byBaseCall[QRZClient.baseCall(call)] ?? []
     }
 
+    /// Lokator łączności do pokazania na mapie: 4-znakowy z FT8 uściślony z innych łączności z tym samym znakiem.
+    /// Zapisu w dzienniku nie zmienia.
+    func mapGrid(for qso: QSO) -> String {
+        StationPosition.refinedGrid(qso.grid, known: previous(call: qso.call).filter { $0.call == qso.call }.map(\.grid))
+    }
+
     /// Ta sama łączność: znak, pasmo, tryb i początek w odstępie do 2 minut.
     // MARK: - Duplikaty i import
 

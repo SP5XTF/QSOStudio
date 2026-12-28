@@ -635,8 +635,8 @@ struct MainView: View {
                 } else {
                     GeometryReader { box in
                         if box.size.height >= 70 {
-                            EmbeddedLogbook { [lookup, qrz] qso in
-                                lookup.request(qso.call, using: qrz, gridHint: qso.grid)
+                            EmbeddedLogbook { [lookup, qrz, logbook] qso in
+                                lookup.request(qso.call, using: qrz, gridHint: logbook.mapGrid(for: qso))
                             }
                             .equatable()
                             .glassCard(material: .regularMaterial)

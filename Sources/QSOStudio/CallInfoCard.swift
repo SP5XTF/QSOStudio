@@ -18,8 +18,9 @@ struct CallInfoCard: View {
             header
             StationMap(home: home,
                        homeLabel: myCall.isEmpty ? myGrid.uppercased() : myCall,
-                       remote: lookup.coordinate,
-                       remoteLabel: lookup.call,
+                       remote: lookup.position?.coordinate,
+                       remoteLabel: remoteLabel,
+                       dashed: lookup.position?.isCountryCenter ?? false,
                        zoom: mapZoom)
                 .overlay(alignment: .topTrailing) { MapZoomButtons(controller: mapZoom) }
                 .frame(minHeight: 110, maxHeight: .infinity)
@@ -42,7 +43,8 @@ struct CallInfoCard: View {
             Text(statusText)
                 .font(.system(size: 10))
                 .foregroundStyle(isErrorPhase ? Theme.tx : Theme.dim)
-                .lineLimit(2)
+                .lineLimit(4)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -116,9 +118,14 @@ struct CallInfoCard: View {
                     Text(path)
                         .font(.system(size: 12, design: .monospaced))
                         .foregroundStyle(Theme.accent)
-                    if let home, let remote = lookup.coordinate {
+                    if let home, let remote = lookup.position?.coordinate {
                         RotorBeamButtons(rotator: RotatorController.shared, bearing: Geo.bearing(home, remote))
                     }
+                }
+                if let note = lookup.position?.note {
+                    Text(note)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.header)
                 }
             }
         }
@@ -162,8 +169,17 @@ struct CallInfoCard: View {
 
     // MARK: - Teksty
 
+    /// Podpis stacji na mapie; przy położeniu przybliżonym z dopiskiem.
+    private var remoteLabel: String {
+        switch lookup.position?.source {
+        case .town: return lookup.call + L(" (przybl.)")
+        case .country: return lookup.call + L(" (środek kraju)")
+        case .exact, nil: return lookup.call
+        }
+    }
+
     private var pathText: String? {
-        guard let home, let remote = lookup.coordinate else { return nil }
+        guard let home, let remote = lookup.position?.coordinate else { return nil }
         let km = Geo.distanceKm(home, remote)
         let bearing = Geo.bearing(home, remote)
         let longPath = (bearing + 180).truncatingRemainder(dividingBy: 360)
@@ -177,6 +193,15 @@ struct CallInfoCard: View {
         return parts.allSatisfy(\.isEmpty) ? "" : parts.map { $0.isEmpty ? "–" : $0 }.joined(separator: " / ")
     }
 
+    /// Dlaczego nie ma lokatora stacji i co z tym zrobić.
+    private var missingLocatorText: String {
+        if qrz.hasHamQTH { return L("Ta stacja nie ma lokatora w dostępnych danych QRZ i HamQTH.") }
+        if qrz.limitedData {
+            return L("QRZ bez subskrypcji XML nie podaje lokatora stacji. Dodaj w Profilu stacji bezpłatne konto HamQTH.com - uzupełni brakujące dane.")
+        }
+        return L("Ta stacja nie ma lokatora w QRZ. Bezpłatne konto HamQTH.com (Profil stacji) może uzupełnić brakujące dane.")
+    }
+
     private var isErrorPhase: Bool {
         if case .failed = lookup.phase { return true }
         return false
@@ -187,10 +212,20 @@ struct CallInfoCard: View {
         switch lookup.phase {
         case .idle: parts.append(L("Wpisz znak, aby zobaczyć dane stacji."))
         case .loading: parts.append(L("Szukam w QRZ…"))
-        case .found: if qrz.limitedData { parts.append(L("QRZ bez subskrypcji XML: część danych jest niedostępna.")) }
+        case .found:
+            if lookup.coordinate == nil {
+                parts.append(missingLocatorText)
+            } else if qrz.limitedData {
+                parts.append(L("QRZ bez subskrypcji XML: część danych jest niedostępna."))
+            }
         case .notFound: parts.append(L("Znaku nie ma w QRZ."))
-        case .noAccount: parts.append(L("Podaj konto QRZ w oknie dziennika, aby pobierać dane."))
-        case .failed(let message): parts.append(L("QRZ: {1}", message))
+        case .noAccount:
+            parts.append(L("Aby pobierać dane stacji, podaj w Profilu stacji login i hasło QRZ.com albo HamQTH. Klucz API z Usług online służy tylko do dziennika QRZ."))
+        case .failed(let message):
+            parts.append(message.hasPrefix("HamQTH") ? message : L("QRZ: {1}", message))
+            if message.lowercased().contains("password") {
+                parts.append(L("Sprawdź login i hasło w Profilu stacji (hasło do strony, nie klucz API)."))
+            }
         }
         if home == nil { parts.append(L("Ustaw „Mój lokator” w oknie dziennika, aby liczyć odległość.")) }
         return parts.joined(separator: " ")

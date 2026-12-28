@@ -33,8 +33,10 @@ struct QRZRecord: Equatable {
         state = fields["state"] ?? ""
         country = fields["country"] ?? fields["land"] ?? ""
         grid = fields["grid"] ?? ""
-        latitude = fields["lat"].flatMap { Double($0) }
-        longitude = fields["lon"].flatMap { Double($0) }
+        // środek kraju (geoloc=dxcc) to nie położenie stacji
+        let located = StationPosition.isStationLocation(geoloc: fields["geoloc"])
+        latitude = located ? fields["lat"].flatMap { Double($0) } : nil
+        longitude = located ? fields["lon"].flatMap { Double($0) } : nil
         dxcc = fields["dxcc"] ?? ""
         cqZone = fields["cqzone"] ?? ""
         ituZone = fields["ituzone"] ?? ""
@@ -212,7 +214,9 @@ final class QRZClient: ObservableObject {
                     return .failed(L("Brak połączenia z HamQTH"))
                 }
                 guard let id = login.session["session_id"], !id.isEmpty else {
-                    return .failed(L("HamQTH: {1}", login.session["error"] ?? L("logowanie nieudane")))
+                    let error = login.session["error"] ?? L("logowanie nieudane")
+                    logOnce("HamQTH", "błąd logowania: " + error)
+                    return .failed(L("HamQTH: {1}", error))
                 }
                 hamqthSession = id
                 hamqthSessionTime = Date()
@@ -227,7 +231,9 @@ final class QRZClient: ObservableObject {
             let error = (response.session["error"] ?? "").lowercased()
             if error.contains("not found") { return .notFound }
             if error.contains("session") { hamqthSession = nil; continue }      // sesja wygasła
-            return .failed(L("HamQTH: {1}", response.session["error"] ?? L("nieoczekiwana odpowiedź")))
+            let reason = response.session["error"] ?? L("nieoczekiwana odpowiedź")
+            logOnce("HamQTH", "błąd: " + reason)
+            return .failed(L("HamQTH: {1}", reason))
         }
         return .failed(L("HamQTH: nie udało się odnowić sesji"))
     }
@@ -240,10 +246,7 @@ final class QRZClient: ObservableObject {
         guard let url = components.url else { return nil }
         var request = URLRequest(url: url)
         request.timeoutInterval = 10
-        guard let (data, _) = try? await URLSession.shared.data(for: request) else { return nil }
-        let parser = QRZXMLParser()
-        guard parser.parse(data) else { return nil }
-        return (parser.session, parser.callsign)
+        return await fetch(request, from: "HamQTH")
     }
 
     /// Zapisuje konto; puste hasło = zostaw dotychczasowe. Od razu sprawdza logowanie.
@@ -335,7 +338,9 @@ final class QRZClient: ObservableObject {
                 sessionKey = nil                               // sesja wygasła - zaloguj ponownie
                 continue
             }
-            return .failed(error.isEmpty ? L("Nieoczekiwana odpowiedź QRZ") : error)
+            let reason = error.isEmpty ? L("Nieoczekiwana odpowiedź QRZ") : error
+            logOnce("QRZ", "błąd: " + reason)
+            return .failed(reason)
         }
         return .failed(L("Nie udało się odnowić sesji QRZ"))
     }
@@ -346,6 +351,7 @@ final class QRZClient: ObservableObject {
             cachedPassword = Keychain.get(service: Self.keychainService, account: username)
         }
         guard let password = cachedPassword else {
+            logOnce("QRZ", "brak dostępu do hasła w pęku kluczy")
             hasPassword = false
             status = L("Brak konta QRZ")
             return L("Brak konta QRZ")
@@ -362,10 +368,13 @@ final class QRZClient: ObservableObject {
             limitedData = subscription.isEmpty || subscription.contains("non")
             status = limitedData ? L("Zalogowano do QRZ (bez subskrypcji XML - dane ograniczone)")
                                  : L("Zalogowano do QRZ")
+            logOnce("QRZ", limitedData ? "zalogowano, konto bez subskrypcji XML (bez lokatora i współrzędnych stacji)" : "zalogowano",
+                    warning: false)
             return nil
         }
         let error = response.session["error"] ?? L("Logowanie nie powiodło się")
         status = L("Błąd: {1}", error)
+        logOnce("QRZ", "błąd logowania: " + error)
         return error
     }
 
@@ -379,14 +388,33 @@ final class QRZClient: ObservableObject {
         guard let url = components.url else { return nil }
         var request = URLRequest(url: url)
         request.timeoutInterval = 10
+        return await fetch(request, from: "QRZ")
+    }
+
+    /// Wspólne pobranie odpowiedzi XML. Do dziennika trafia tylko opis błędu, nigdy adres (są w nim login i hasło).
+    private func fetch(_ request: URLRequest, from service: String) async -> (session: [String: String], callsign: [String: String])? {
         do {
-            let (data, _) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await URLSession.shared.data(for: request)
             let parser = QRZXMLParser()
-            guard parser.parse(data) else { return nil }
+            guard parser.parse(data) else {
+                let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+                logOnce(service, "odpowiedź nie jest poprawnym XML (HTTP \(code))")
+                return nil
+            }
             return (parser.session, parser.callsign)
         } catch {
+            if (error as? URLError)?.code != .cancelled { logOnce(service, "brak połączenia: \(error.localizedDescription)") }
             return nil
         }
+    }
+
+    /// Ostatni wpis każdego serwisu - ten sam błąd przy kolejnych znakach nie zapełnia dziennika programu.
+    private var lastLogged: [String: String] = [:]
+
+    private func logOnce(_ service: String, _ message: String, warning: Bool = true) {
+        guard lastLogged[service] != message else { return }
+        lastLogged[service] = message
+        if warning { AppLog.warn(service, message) } else { AppLog.info(service, message) }
     }
 }
 
@@ -394,7 +422,7 @@ final class QRZClient: ObservableObject {
 @MainActor
 final class CallLookup: ObservableObject {
     /// Wspólna dla okna głównego i karty stacji w osobnym oknie.
-    static let shared = CallLookup()
+    static let shared = CallLookup(locatesTown: true)
     enum Phase: Equatable {
         case idle, loading, found, notFound, noAccount
         case failed(String)
@@ -406,10 +434,22 @@ final class CallLookup: ObservableObject {
     /// Lokator z dziennika - pozwala pokazać mapę i odległość także bez danych z QRZ.
     @Published private(set) var gridHint: String?
 
+    /// Położenie miejscowości z QRZ, gdy brakuje lokatora i współrzędnych.
+    @Published private(set) var town: (name: String, coordinate: CLLocationCoordinate2D)?
+
+    /// Trwa szukanie miejscowości na mapie.
+    @Published private(set) var locating = false
+
+    /// Szukaj położenia miejscowości - tylko tam, gdzie jest mapa (formularze zawodów i emisji go nie potrzebują).
+    private let locatesTown: Bool
     private var task: Task<Void, Never>?
+
+    init(locatesTown: Bool = false) { self.locatesTown = locatesTown }
 
     func clear() {
         task?.cancel()
+        town = nil
+        locating = false
         call = ""
         record = nil
         gridHint = nil
@@ -434,6 +474,8 @@ final class CallLookup: ObservableObject {
         call = callsign
         gridHint = hint
         record = nil
+        town = nil
+        locating = false
         guard qrz.canLookup else {
             phase = .noAccount
             return
@@ -446,14 +488,39 @@ final class CallLookup: ObservableObject {
             guard !Task.isCancelled, let self, self.call == callsign else { return }
             switch outcome {
             case .found(let record):
-                self.record = record
+                self.locating = true
+                self.record = record                            // formularz dostaje dane od razu, mapa czeka na miejscowość
                 self.phase = .found
+                let town = await self.locateTown(record, call: callsign)
+                guard !Task.isCancelled, self.call == callsign else { return }
+                self.town = town
+                self.locating = false
             case .notFound:
                 self.phase = .notFound
             case .failed(let message):
                 self.phase = .failed(message)
             }
         }
+    }
+
+    /// Miejscowość stacji na mapie - tylko gdy nie ma dokładnego położenia. Dla stacji pracującej spoza swojego kraju
+    /// (P4/WE9V) miejscowość z QRZ to jej dom, więc zostaje środek kraju z prefiksu.
+    private func locateTown(_ record: QRZRecord, call: String) async -> (name: String, coordinate: CLLocationCoordinate2D)? {
+        guard locatesTown, record.coordinate == nil, gridHint.flatMap({ Geo.coordinate(fromGrid: $0) }) == nil,
+              !OperatingLocation.isAwayFromHome(call) else { return nil }
+        let country = record.country.isEmpty ? (CTYDatabase.shared.table?.lookup(call)?.entity.name ?? "") : record.country
+        guard let query = StationPosition.townQuery(city: record.city, state: record.state, country: country),
+              let coordinate = await TownGeocoder.shared.coordinate(of: query) else { return nil }
+        return (record.city, coordinate)
+    }
+
+    /// Położenie do mapy i odległości: dokładne, z miejscowości albo środek kraju. W czasie szukania tylko dokładne,
+    /// żeby ścieżka nie przeskakiwała.
+    var position: StationPosition? {
+        let entity = phase == .loading || phase == .idle || locating ? nil : CTYDatabase.shared.table?.lookup(call)?.entity
+        return StationPosition.best(exact: coordinate, town: town, country: entity.map {
+            ($0.name, CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude))
+        })
     }
 
     /// Pozycja oglądanej stacji: QRZ, a w drugiej kolejności lokator z dziennika.

@@ -433,10 +433,15 @@ final class FT8Manager: ObservableObject {
         guard let cat, cat.isConnected else { return }
         if transmitting || txEnabled { haltTX(L("Zmiana pasma - nadawanie zatrzymane.")) }
         cat.tune(hz: hz, mode: cat.digitalModeCode)        // DATA-U, a w radiu bez DATA (IC-706) - USB
+        cat.widenDataFilter()
         clearActivity()
     }
 
-    func setRadioDataU() { if let cat { cat.setMode(cat.digitalModeCode) } }
+    func setRadioDataU() {
+        guard let cat else { return }
+        cat.setMode(cat.digitalModeCode)
+        cat.widenDataFilter()
+    }
 
     /// Otwarcie panelu FT8: radio na częstotliwość wybierania bieżącego trybu na tym paśmie i w DATA-U.
     /// Wcześniej panel nie ruszał radia - jeśli było poza 14,074 / 7,074… albo w USB, dekodów nie było, dopóki nie
@@ -445,8 +450,9 @@ final class FT8Manager: ObservableObject {
         guard prepareRadioOnOpen, enabled, let cat, cat.isConnected, cat.activeFreq > 0, !transmitting else { return }
         if let target = mode.dialFrequency(sameBandAs: cat.activeFreq), abs(target - cat.activeFreq) > 500 {
             tune(to: target)                                 // częstotliwość i DATA-U razem
-        } else if !cat.inDigitalMode {
-            cat.setMode(cat.digitalModeCode)
+        } else {
+            if !cat.inDigitalMode { cat.setMode(cat.digitalModeCode) }
+            cat.widenDataFilter()
         }
     }
 

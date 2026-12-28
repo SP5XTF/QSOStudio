@@ -133,7 +133,7 @@ struct QSOStudioApp: App {
         // Dziennik w osobnym oknie (np. na drugim monitorze). Zaznaczona łączność - do karty stacji.
         Window(L("Dziennik łączności"), id: "logbook") {
             LogbookWindowView { [services] qso in
-                CallLookup.shared.request(qso.call, using: services.qrz, gridHint: qso.grid)
+                CallLookup.shared.request(qso.call, using: services.qrz, gridHint: services.logbook.mapGrid(for: qso))
             }
             .toolbar { ToolbarItem(placement: .primaryAction) { DockBackButton(key: DetachedMain.logKey, windowID: "logbook") } }
             .background(DockOnCloseWatcher(key: DetachedMain.logKey))

@@ -113,7 +113,8 @@ struct QuickLogView: View {
                 }
                 .onSubmit { save() }
                 // informacje o stacji (jak w QLog): kraj, odległość, azymut, czas lokalny, czy już była
-                StationInfoBox(call: draft.call, grid: draft.grid, record: lookup.record, myGrid: store.myGrid,
+                StationInfoBox(call: draft.call, grid: draft.grid, record: lookup.record,
+                               town: lookup.call == draft.call ? lookup.town : nil, myGrid: store.myGrid,
                                previous: draft.call.count >= 3 ? store.previous(call: draft.call) : [])
                     .frame(minWidth: 200, idealWidth: 260, maxWidth: 260)   // zwęża się, gdy karta stacji jest szersza
                     .frame(maxHeight: .infinity, alignment: .top)
