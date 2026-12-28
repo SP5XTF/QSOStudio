@@ -226,11 +226,13 @@ final class HeardMeService: ObservableObject {
         }
     }
 
-    /// Najnowszy raport dla każdej pary odbiorca + pasmo.
+    /// Najnowszy raport dla każdej pary odbiorca + pasmo. Przy równym czasie (stacje z tego samego cyklu FT8) decyduje id:
+    /// słownik oddaje wartości za każdym razem w innej kolejności, więc mapa przy każdym odświeżeniu okna widziała
+    /// „nową” listę, rysowała wszystko od nowa i stacje migały.
     static func latestPerReceiver(_ reports: [HeardReport]) -> [HeardReport] {
         var best: [String: HeardReport] = [:]
         for report in reports where report.time > (best[report.id]?.time ?? .distantPast) { best[report.id] = report }
-        return best.values.sorted { $0.time > $1.time }
+        return best.values.sorted { $0.time != $1.time ? $0.time > $1.time : $0.id < $1.id }
     }
 
     /// XML PSKReporter: <receptionReport receiverCallsign=… receiverLocator=… frequency=… flowStartSeconds=… mode=… sNR=…/>
@@ -338,7 +340,6 @@ struct HeardMeMap: NSViewRepresentable {
             map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: 50_000_000, pitch: 0, heading: 0),
                           animated: true)
         }
-        c.showLabels = showLabels
         if mapStyle != c.mapStyle || bigCitiesOnly != c.bigCitiesOnly {
             c.mapStyle = mapStyle
             c.bigCitiesOnly = bigCitiesOnly
@@ -363,39 +364,60 @@ struct HeardMeMap: NSViewRepresentable {
             terminator.title = Self.terminatorTag
             map.addOverlay(terminator, level: .aboveRoads)
         }
-        // odbiorcy - tylko po zmianie listy
-        let signature = reports.map { $0.id + "\($0.time.timeIntervalSince1970)" }.joined(separator: ",")
-            + "\(home?.latitude ?? 0)" + (showLabels ? "L" : "") + (labelSNR ? "D" : "") + (colorBySNR ? "S" : "B")
-        guard signature != c.drawnSignature else { return }
-        c.drawnSignature = signature
-        map.removeAnnotations(map.annotations.filter { $0 is ReceiverAnnotation || $0 is ReceiverLabel })   // nazwy miast zostają
-        map.removeOverlays(map.overlays.filter { $0 is MKGeodesicPolyline })
-        if let home {
-            let annotation = ReceiverAnnotation(coordinate: home, color: .white, title: L("Twoja stacja"), subtitle: nil)
-            annotation.isHome = true
-            map.addAnnotation(annotation)
+        syncReceivers(on: map, c)
+    }
+
+    /// Odbiorcy i linie: podmiana tylko tego, co się zmieniło. Usuwanie i dodawanie wszystkiego naraz gasiło
+    /// na chwilę całą mapę przy każdym nowym raporcie.
+    @MainActor private func syncReceivers(on map: MKMapView, _ c: Coordinator) {
+        let points = HeardMapPoints.build(reports: reports, home: home, showLabels: showLabels,
+                                          labelSNR: labelSNR, colorBySNR: colorBySNR)
+        let change = HeardMapPoints.change(from: Set(c.drawnAnnotations.keys).union(c.drawnPaths.keys), to: points)
+        guard !change.isEmpty else { return }
+
+        var oldAnnotations: [MKAnnotation] = [], oldPaths: [MKOverlay] = []
+        for key in change.removed {
+            if let annotation = c.drawnAnnotations.removeValue(forKey: key) { oldAnnotations.append(annotation) }
+            if let path = c.drawnPaths.removeValue(forKey: key) { oldPaths.append(path) }
         }
-        for report in reports.prefix(500) {
-            guard let coordinate = report.coordinate else { continue }
+        var newAnnotations: [MKAnnotation] = [], newPaths: [MKOverlay] = []
+        for point in change.added {
+            guard let report = point.report else {
+                let annotation = ReceiverAnnotation(coordinate: point.coordinate, color: .white,
+                                                    title: L("Twoja stacja"), subtitle: nil)
+                annotation.isHome = true
+                c.drawnAnnotations[point.key] = annotation
+                newAnnotations.append(annotation)
+                continue
+            }
             let color = colorBySNR ? Self.snrColor(report.snr) : NSColor(PropagationView.bandColor(report.band))
             let snr = report.snr.map { " \($0 > 0 ? "+" : "")\($0) dB" } ?? ""
-            let annotation = ReceiverAnnotation(coordinate: coordinate, color: color, title: report.receiver,
-                                                subtitle: "\(report.band) \(report.mode)\(snr)")
-            map.addAnnotation(annotation)
-            if showLabels {
+            let subtitle = "\(report.band) \(report.mode)\(snr)"
+            switch point.kind {
+            case .path:
+                guard let home else { continue }
+                let path = MKGeodesicPolyline(coordinates: [home, point.coordinate], count: 2)
+                path.title = Self.colorTag(color)                         // kolor linii zapisany w title (#RRGGBB)
+                c.drawnPaths[point.key] = path
+                newPaths.append(path)
+            case .plate:
                 // tabliczka jako osobna adnotacja: przy nakładaniu MapKit chowa słabsze (priorytet z SNR),
                 // a przy przybliżeniu pokazuje kolejne - kropki zostają zawsze
-                let plate = ReceiverLabel(coordinate: coordinate, color: color, call: report.receiver,
-                                          snr: labelSNR ? report.snr : nil, title: report.receiver,
-                                          subtitle: "\(report.band) \(report.mode)\(snr)")
-                map.addAnnotation(plate)
-            }
-            if let home, reports.count <= 300 {
-                let path = MKGeodesicPolyline(coordinates: [home, coordinate], count: 2)
-                path.title = Self.colorTag(color)                         // kolor linii zapisany w title (#RRGGBB)
-                map.addOverlay(path, level: .aboveRoads)
+                let plate = ReceiverLabel(coordinate: point.coordinate, color: color, call: report.receiver,
+                                          snr: labelSNR ? report.snr : nil, title: report.receiver, subtitle: subtitle)
+                c.drawnAnnotations[point.key] = plate
+                newAnnotations.append(plate)
+            case .dot, .home:
+                let annotation = ReceiverAnnotation(coordinate: point.coordinate, color: color,
+                                                    title: report.receiver, subtitle: subtitle)
+                c.drawnAnnotations[point.key] = annotation
+                newAnnotations.append(annotation)
             }
         }
+        if !oldAnnotations.isEmpty { map.removeAnnotations(oldAnnotations) }
+        if !oldPaths.isEmpty { map.removeOverlays(oldPaths) }
+        if !newPaths.isEmpty { map.addOverlays(newPaths, level: .aboveRoads) }
+        if !newAnnotations.isEmpty { map.addAnnotations(newAnnotations) }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -507,8 +529,9 @@ struct HeardMeMap: NSViewRepresentable {
 
     final class Coordinator: NSObject, MKMapViewDelegate {
         var drawnMinute = -1
-        var drawnSignature = ""
-        var showLabels = false
+        /// Narysowani odbiorcy (kropki, tabliczki, własna stacja) i linie, wg klucza z HeardMapPoints.
+        var drawnAnnotations: [String: MKAnnotation] = [:]
+        var drawnPaths: [String: MKGeodesicPolyline] = [:]
         var worldRequest = 0
         var mapStyle = -1
         var bigCitiesOnly = true

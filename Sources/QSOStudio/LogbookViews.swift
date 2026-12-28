@@ -496,12 +496,14 @@ struct LogbookWindowView: View {
     /// a nie przy każdym przerysowaniu (dotąd do 5 razy na jedno odświeżenie widoku).
     private struct FilterKey: Equatable {
         var revision: Int, search: String, band: String, mode: String, period: String, since: Date?
-        var saved: SavedLogFilter?, qsl: Int, eqsl: Bool, qrz: Bool
+        var chosen: Bool, saved: SavedLogFilter?, qsl: Int, eqsl: Bool, qrz: Bool
         var sort: [KeyPathComparator<QSO>]
     }
     private final class FilterCache {
         var key: FilterKey?
         var rows: [QSO] = []
+        /// Zmienia się, gdy tabelę trzeba zbudować od nowa (LogTableRebuild) - identyfikator widoku tabeli.
+        var generation = 0
         var bands: [String] = []
         var bandsRevision = -1
     }
@@ -511,18 +513,21 @@ struct LogbookWindowView: View {
     private var filtered: [QSO] {
         let query = search.trimmingCharacters(in: .whitespaces).uppercased()
         var since = (QSOMapPeriod(rawValue: periodFilter) ?? .all).start
+        if LogDefaultPeriod.searchesWholeLog(chosen: periodChosen, query: query) { since = nil }
         if let s = since { since = Date(timeIntervalSinceReferenceDate: (s.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60) }
         let key = FilterKey(revision: store.revision, search: query, band: bandFilter, mode: modeFilter,
-                            period: periodFilter, since: since, saved: activeFilter, qsl: qslFilter,
+                            period: periodFilter, since: since, chosen: periodChosen, saved: activeFilter, qsl: qslFilter,
                             eqsl: countEQSL, qrz: countQRZ, sort: sortOrder)
         if filterCache.key == key { return filterCache.rows }
         let rows = computeFiltered(query: query, since: since)
+        if LogTableRebuild.needed(old: filterCache.rows.map(\.id), new: rows.map(\.id)) { filterCache.generation += 1 }
         filterCache.key = key
         filterCache.rows = rows
         return rows
     }
 
-    private func computeFiltered(query: String, since: Date?) -> [QSO] {
+    private func computeFiltered(query: String, since requested: Date?) -> [QSO] {
+        let since = LogDefaultPeriod.since(requested, chosen: periodChosen, starts: store.qsos.lazy.map(\.start))
         let list = store.qsos.filter { q in
             if !query.isEmpty, !q.call.contains(query), !q.country.uppercased().contains(query),
                !q.name.uppercased().contains(query) { return false }
@@ -542,7 +547,10 @@ struct LogbookWindowView: View {
     @State private var sortOrder = [KeyPathComparator(\QSO.start, order: .reverse)]
     @State private var bandFilter = ""
     @State private var modeFilter = ""
-    @State private var periodFilter = QSOMapPeriod.all.rawValue
+    /// Domyślnie ostatnie 30 dni: przy kilku tysiącach łączności pełna lista bywała powodem zawieszeń.
+    @State private var periodFilter = QSOMapPeriod.days30.rawValue
+    /// Okres wybrany przez użytkownika (także z zapisanego filtra) - wtedy obowiązuje również przy szukaniu.
+    @State private var periodChosen = false
 
     private var logBands: [String] {
         if filterCache.bandsRevision == store.revision { return filterCache.bands }
@@ -648,6 +656,7 @@ struct LogbookWindowView: View {
         .sheet(item: $importPreview) { preview in
             ImportPreviewView(preview: preview) {
                 store.addImported(preview.analysis.newQSOs)
+                if !periodChosen { periodFilter = QSOMapPeriod.all.rawValue }      // importowane bywają starsze niż 30 dni
                 info = L("Import: dodano {1}, duplikaty {2}, pominięte {3}",
                          preview.analysis.newQSOs.count, preview.analysis.duplicates.count, preview.analysis.invalid)
             }
@@ -690,6 +699,12 @@ struct LogbookWindowView: View {
 
     // MARK: Zapisane filtry
 
+    /// Okres do zapisanego filtra - ten, który naprawdę działa na widoczną listę.
+    private var periodToSave: String {
+        LogDefaultPeriod.searchesWholeLog(chosen: periodChosen, query: search.trimmingCharacters(in: .whitespaces))
+            ? QSOMapPeriod.all.rawValue : periodFilter
+    }
+
     private var filtersMenu: some View {
         Menu {
             if savedFilters.filters.isEmpty {
@@ -707,7 +722,7 @@ struct LogbookWindowView: View {
             Divider()
             Button(L("Zapisz bieżące filtry…")) {
                 savingFilter = SavedLogFilter(name: activeFilter?.name ?? "", search: search, band: bandFilter,
-                                              mode: modeFilter, period: periodFilter, qsl: qslFilter,
+                                              mode: modeFilter, period: periodToSave, qsl: qslFilter,
                                               country: activeFilter?.country ?? "",
                                               stationCall: activeFilter?.stationCall ?? "",
                                               comment: activeFilter?.comment ?? "",
@@ -750,6 +765,7 @@ struct LogbookWindowView: View {
         bandFilter = filter.band
         modeFilter = filter.mode
         periodFilter = filter.period
+        periodChosen = true
         qslFilter = filter.qsl
     }
 
@@ -760,6 +776,7 @@ struct LogbookWindowView: View {
         bandFilter = ""
         modeFilter = ""
         periodFilter = QSOMapPeriod.all.rawValue
+        periodChosen = true
         qslFilter = 0
     }
 
@@ -842,11 +859,12 @@ struct LogbookWindowView: View {
                 .labelsHidden()
                 .frame(width: 150)
                 .layoutPriority(1)
-                Picker("", selection: $periodFilter) {
+                Picker("", selection: Binding(get: { periodFilter }, set: { periodFilter = $0; periodChosen = true })) {
                     ForEach(QSOMapPeriod.allCases) { Text($0.name).tag($0.rawValue) }
                 }
                 .labelsHidden()
                 .frame(width: 140)
+                .help(L("Domyślnie ostatnie 30 dni. Szukanie znaku obejmuje cały dziennik, chyba że sam wybierzesz okres."))
                 .layoutPriority(1)
                 Picker("", selection: $qslFilter) {
                     Text(L("Wszystkie")).tag(0)
@@ -971,7 +989,8 @@ struct LogbookWindowView: View {
     private var configurableTable: some View {
         let columns = LogColumn.load(columnsRaw)
         let myGrid = store.myGrid
-        return Table(filtered, selection: $selection, sortOrder: $sortOrder) {
+        let rows = filtered                              // najpierw lista - ustala też filterCache.generation
+        return Table(rows, selection: $selection, sortOrder: $sortOrder) {
             TableColumnForEach(columns) { column in
                 TableColumn(column.title, sortUsing: column.comparator) { q in
                     LogColumnCell(column: column, qso: q, number: store.number(of: q.id), myGrid: myGrid)
@@ -985,6 +1004,7 @@ struct LogbookWindowView: View {
             edit(ids)                                   // podwójne kliknięcie
         }
         .onDeleteCommand { if !selection.isEmpty { confirmDelete = true } }   // klawisz Delete (z potwierdzeniem)
+        .id(filterCache.generation)
     }
 
     @ViewBuilder
@@ -1013,7 +1033,8 @@ struct LogbookWindowView: View {
     }
 
     private var classicTable: some View {
-        Table(filtered, selection: $selection, sortOrder: $sortOrder) {
+        let rows = filtered
+        return Table(rows, selection: $selection, sortOrder: $sortOrder) {
             TableColumn(L("Data / czas UTC"), value: \.start) { q in
                 Text(utcFormatter.string(from: q.start)).monospacedDigit()
             }
@@ -1060,6 +1081,7 @@ struct LogbookWindowView: View {
             edit(ids)                                   // podwójne kliknięcie
         }
         .onDeleteCommand { if !selection.isEmpty { confirmDelete = true } }   // klawisz Delete (z potwierdzeniem)
+        .id(filterCache.generation)
     }
 
     private func editSelected() { edit(selection) }

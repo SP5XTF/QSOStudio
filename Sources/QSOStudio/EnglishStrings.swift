@@ -43,6 +43,7 @@ let baseEnglishStrings: [String: String] = [
     "24 godziny": "24 hours",
     "2D – waterfall": "2D – waterfall",
     "30 dni": "30 days",
+    "Domyślnie ostatnie 30 dni. Szukanie znaku obejmuje cały dziennik, chyba że sam wybierzesz okres.": "Last 30 days by default. Searching for a call covers the whole log unless you choose a period yourself.",
     "3D – perspektywa": "3D – perspective",
     "3D: ostatnie linie widma w perspektywie, kolor według wysokości sygnału. Strojenie kliknięciem działa według przedniej (najnowszej) linii.": "3D: the latest spectrum lines in perspective, coloured by signal height. Click tuning follows the front (newest) line.",
     "40 stref CQ (CQ Magazine)": "40 CQ zones (CQ Magazine)",

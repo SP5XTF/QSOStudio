@@ -30,6 +30,14 @@ step "Bandmapa pozioma: rozmieszczenie spotów"
 mkdir -p "$W/bandmap" && cp "$SRC/BandmapLayout.swift" "$HERE/bandmap/main.swift" "$W/bandmap/" \
   && swiftc -O "$W/bandmap"/*.swift -o "$W/bandmap/t" 2>&1 | grep -E "error" ; "$W/bandmap/t" || FAIL=1
 
+step "Tabela dziennika: kiedy budować od nowa"
+mkdir -p "$W/logtable" && cp "$SRC/LogTableRebuild.swift" "$HERE/logtable/main.swift" "$W/logtable/" \
+  && swiftc "$W/logtable"/*.swift -o "$W/logtable/t" 2>&1 | grep -E "error" ; "$W/logtable/t" || FAIL=1
+
+step "Mapa „Jak mnie słychać”: stała kolejność i podmiana tylko zmian"
+mkdir -p "$W/heard" && python3 "$HERE/heard/extract.py" "$W/heard" && cp "$HERE/heard/Shims.swift" "$HERE/heard/main.swift" "$W/heard/" \
+  && swiftc "$W/heard"/*.swift -o "$W/heard/t" 2>&1 | grep -E "error" ; "$W/heard/t" || FAIL=1
+
 step "Położenie stacji: lokator, miejscowość, środek kraju"
 mkdir -p "$W/position" && python3 "$HERE/position/extract.py" "$W/position" && cp "$HERE/position/Shims.swift" "$HERE/position/main.swift" "$W/position/" \
   && swiftc "$W/position"/*.swift -o "$W/position/t" 2>&1 | grep -E "error" ; "$W/position/t" || FAIL=1

@@ -1,5 +1,18 @@
 # Historia zmian
 
+## 1.0.5 – 2026-12-28
+
+### Zawieszanie się programu przy dużym dzienniku (zrzuty testera z 28.12, wersja 1.0.4)
+- **Tabela dziennika** – znak wpisany w formularzu, także przez FT8, zawęża dziennik do łączności z tą stacją. Po wyczyszczeniu znaku (np. po automatycznym zapisie QSO) wraca cały dziennik, a tabela dodawała wtedy tysiące wierszy naraz i dla każdego tworzyła widoki, żeby zmierzyć wysokość. Okno stało, a pamięć rosła do 1,5 GB. Teraz przy ponad 50 nowych wierszach tabela jest budowana od nowa i tworzy tylko widoczne wiersze. Dotyczy to też zmiany filtrów i importu. Skutek uboczny: lista wraca wtedy na początek, a szerokości kolumn zmienione myszą – do domyślnych.
+- **Dziennik domyślnie z ostatnich 30 dni** zamiast *Cały okres*, po każdym starcie programu. Szukanie znaku, także wpisanego w formularzu, nadal obejmuje cały dziennik, chyba że okres wybrano ręcznie. Gdy z ostatnich 30 dni nic nie ma, widać wszystko; po imporcie okres zmienia się na *Cały okres*.
+- To inna przyczyna niż zawieszanie mapy naprawione w 1.0.4.
+- Testy: 15 nowych (kiedy budować tabelę od nowa, domyślny okres).
+
+### Mapa „Jak mnie słychać”
+- **Stacje migały** – przy wielu odbiorcach z tego samego cyklu FT8 (ten sam czas raportu) ich kolejność na liście zmieniała się losowo przy każdym odświeżeniu okna. Program uznawał to za nowe dane, usuwał wszystkie stacje z mapy i rysował je od nowa, nawet kilka razy na sekundę. Kolejność jest teraz stała.
+- **Podmiana tylko zmian** – gdy przybywa stacja, znika z wybranego okresu albo ma nowy raport, zmienia się tylko ona. Dotąd przy każdej takiej zmianie znikała na chwilę cała zawartość mapy.
+- Testy: 20 nowych.
+
 ## 1.0.4 – 2026-12-28
 
 ### Zawieszanie się programu w FT8 (raporty testera z 28.12)

@@ -18,6 +18,8 @@ zamiennikami (CoreLocation, Combine, Network).
 | Bandmapa (19) | układ poziomy: kolumny spotów nie nachodzą na siebie, nic nie ginie, zostają najnowsze spoty |
 | Filtr krajów (37) | reguły `CountryFilterRules`, prawdziwy sekwencer FT8 (`call`, `sequence`, `respond`, `prepareTX`) i stacja, do której liczona jest odległość na listach |
 | Położenie stacji (27) | prawdziwy `CallLookup` z podstawionym QRZ i mapami: lokator, miejscowość, środek kraju, zmiana znaku w trakcie szukania |
+| Tabela dziennika (15) | kiedy budować tabelę od nowa zamiast dodawać tysiące wierszy; domyślny okres 30 dni i szukanie |
+| Mapa „Jak mnie słychać” (20) | stała kolejność odbiorców przy równych czasach; na mapie podmieniane są tylko zmienione stacje |
 | Druk QSL (12) | grupowanie łączności na kartach i etykietach |
 
 Nie są tu testowane widoki SwiftUI, rysowanie PDF (AppKit) ani dźwięk klucznika (AVFoundation).
