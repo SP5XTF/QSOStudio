@@ -13,7 +13,7 @@ final class PSKManager: ObservableObject {
     @Published var afc: Bool { didSet { save("afc", afc); decoder.setAFC(afc) } }
     /// Blokada szumu: minimalna zgodność fazy (0…1) - poniżej tekst nie jest wypisywany. Kalibracja: szum ≤ 0,3.
     @Published var squelch: Double { didSet { save("squelch", squelch); decoder.setSquelch(squelch) } }
-    @Published var txLevel: Double { didSet { save("txLevel", txLevel) } }
+    @Published var txLevel: Double { didSet { save("txLevel", txLevel); output.level = txLevel } }
     @Published var macros: [String] { didSet { UserDefaults.standard.set(macros, forKey: "psk.macros") } }
     @Published private(set) var text = ""
     /// Częstotliwość odbioru (ton audio, Hz) - śledzona przez AFC.
@@ -33,11 +33,13 @@ final class PSKManager: ObservableObject {
     private weak var cat: CATClient?
     private weak var audio: AudioManager?
     private weak var logbook: LogbookStore?
-    private var engine: AVAudioEngine?
-    private var player: AVAudioPlayerNode?
+    /// Dźwięk do radia: poziom TX na żywo, wznowienie po zatrzymaniu silnika audio.
+    private let output = TXAudioPlayer(module: "PSK")
     private var txStarted = Date()
     private var txDuration = 1.0
     private var progressTimer: Timer?
+    /// Numer nadawania - spóźniony koniec poprzedniego nie przerywa następnego.
+    private var txSerial = 0
     private static let maxText = 8000
 
     init() {
@@ -135,41 +137,36 @@ final class PSKManager: ObservableObject {
         }
         let rate = 48_000.0
         // nadajemy na częstotliwości odbioru - stacja po drugiej stronie trafi w nas
-        let samples = PSKModulator.modulate(message, sampleRate: rate, carrier: carrier, baud: baud, amplitude: Float(txLevel))
-        guard let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1),
-              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)) else { return }
-        buffer.frameLength = AVAudioFrameCount(samples.count)
-        samples.withUnsafeBufferPointer { buffer.floatChannelData![0].update(from: $0.baseAddress!, count: samples.count) }
-
-        let engine = AVAudioEngine()
-        let player = AVAudioPlayerNode()
+        let samples = PSKModulator.modulate(message, sampleRate: rate, carrier: carrier, baud: baud, amplitude: 1)
         do {
-            try engine.outputNode.auAudioUnit.setDeviceID(audio.radioOut)
-            engine.attach(player)
-            engine.connect(player, to: engine.mainMixerNode, format: format)
-            engine.prepare()
-            try engine.start()
+            output.level = txLevel
+            try output.prepare(samples: samples, rate: rate, device: audio.radioOut)
         } catch {
             txMessage = L("Audio TX: {1}", error.localizedDescription)
             return
         }
-        self.engine = engine
-        self.player = player
         decoder.setPaused(true)                                     // nie dekodujemy własnego nadawania
         text += "\n» " + message.trimmingCharacters(in: .newlines) + "\n"
         transmitting = true
         txProgress = 0
         txDuration = Double(samples.count) / rate
+        txSerial += 1
+        let serial = txSerial
+        output.onFinished = { [weak self] interruptions in
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 150_000_000)
+                guard let self, self.txSerial == serial else { return }
+                self.finishTX(message: interruptions == 0 ? nil
+                    : L("Nadano: {1} - dźwięk do radia przerwał się po drodze ({2}×), mogło zabraknąć znaków.", message, interruptions))
+            }
+        }
+        output.onLost = { [weak self] in
+            self?.finishTX(message: L("Nadawanie przerwane - dźwięk do radia się zatrzymał i nie dało się go wznowić. Sprawdź urządzenie „Do radia (TX)” w zakładce AUDIO."))
+        }
         cat.ptt(true)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
-            guard let self, self.transmitting, let player = self.player else { return }
-            player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
-                Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 150_000_000)
-                    self?.finishTX(message: nil)
-                }
-            }
-            player.play()
+            guard let self, self.transmitting, self.txSerial == serial else { return }
+            self.output.play()
             self.txStarted = Date()
             self.progressTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in
                 Task { @MainActor in self?.tickTX() }
@@ -178,6 +175,8 @@ final class PSKManager: ObservableObject {
     }
 
     private func tickTX() {
+        guard transmitting else { return }
+        output.check()                                // przerwany dźwięk: wznowienie albo koniec nadawania
         guard transmitting else { return }
         let elapsed = Date().timeIntervalSince(txStarted)
         txProgress = min(elapsed / max(txDuration, 0.1), 1)
@@ -195,10 +194,7 @@ final class PSKManager: ObservableObject {
         transmitting = false
         progressTimer?.invalidate()
         progressTimer = nil
-        player?.stop()
-        engine?.stop()
-        player = nil
-        engine = nil
+        output.stop()
         cat?.ptt(false)
         txMessage = message
         txProgress = 0

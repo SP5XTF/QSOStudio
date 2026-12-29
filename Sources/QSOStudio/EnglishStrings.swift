@@ -853,7 +853,7 @@ let baseEnglishStrings: [String: String] = [
     "Tylko potwierdzone": "Confirmed only",
     "Tylko spoty nie starsze niż… (czas ostatniego spotu aktywacji)": "Only spots not older than… (time of the activation’s latest spot)",
     "Typ klucza": "Keyer type",
-    "Typowe częstotliwości wywoławcze SSTV; poniżej 10 MHz DATA-L, powyżej DATA-U (jak fonia)": "Typical SSTV calling frequencies; below 10 MHz DATA-L, above DATA-U (like phone)",
+    "Typowe częstotliwości wywoławcze SSTV; poniżej 10 MHz DATA-L, powyżej DATA-U (jak fonia), na 2 m i 70 cm tryb wybrany poniżej": "Typical SSTV calling frequencies; below 10 MHz DATA-L, above DATA-U (like phone), on 2 m and 70 cm the mode chosen below",
     "Tęcza": "Rainbow",
     "Tło": "Floor",
     "Tło znaku: obserwowany, nowy kraj, kraj niepotwierdzony - jak w FT8; zwykły - bursztyn.": "Label background: watched, new entity, unconfirmed entity – as in FT8; ordinary – amber.",

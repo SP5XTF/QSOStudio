@@ -1,6 +1,36 @@
 # Historia zmian
 
-## Nieopublikowane
+## 1.0.7 – 2026-12-29
+
+### SSTV: nadawanie (zgłoszenie z 29.12, IC-9700, wersja 1.0.6)
+- **Poziom TX działa w trakcie nadawania** – dotąd był zapisywany w dźwięku w chwili kliknięcia *NADAJ*, więc przesuwanie suwaka nic nie zmieniało do następnego obrazu. To samo dotyczyło RTTY i PSK.
+- **Nośna bez obrazu** – gdy macOS zatrzymał dźwięk do radia w trakcie nadawania, program tego nie zauważał: PTT zostawało włączone, a pasek postępu szedł dalej. Teraz dźwięk jest wznawiany od właściwego miejsca, a gdy się nie da, nadawanie się kończy z komunikatem. Dotyczy też RTTY i PSK.
+- **2 m i 70 cm w DATA-FM** – przyciski tych pasm w panelu SSTV ustawiają DATA-FM zamiast DATA-U. Pod przyciskami można wybrać DATA-U. Każdy z tych trybów ma osobną pamięć częstotliwości.
+- **Radio poza trybem DATA** (np. zwykłe FM) – panel ostrzega, że dźwięk z programu może nie trafić do nadajnika, i ma przycisk ustawiający właściwy tryb.
+- **ALC w FM** – bez czerwonego koloru i z dopiskiem, że w FM ALC nie zależy od poziomu TX.
+- Dziennik programu zapisuje przy nadawaniu SSTV tryb, częstotliwość, tryb radia, poziom i wyjście audio, a także każdą przerwę w dźwięku.
+- Testy: 31 nowych.
+
+### Skop FT-710: skala inna niż w radiu (zgłoszenie z 29.12)
+- **FIX i CURSOR** – skala pod wodospadem miała zawsze 50 kHz, niezależnie od spanu w radiu, więc kliknięcie w sygnał stroiło na inną częstotliwość. Radio dopisuje w tych trybach do numeru spanu znacznik trybu, a program go nie rozpoznawał. Teraz span i początek okna są takie jak na ekranie radia.
+- **CURSOR** – okno stoi w miejscu, tak jak w radiu, a czerwona linia VFO przesuwa się po nim. Na pasku skopu widać *CURSOR* zamiast *CENTER*.
+- **Sygnały dalej od środka** (wszystkie tryby, także CENTER) – radio wysyła trochę szerszy wycinek, niż pokazuje, i im bliżej brzegu, tym bardziej skala się rozjeżdżała: do ok. 7 kHz przy spanie 200 kHz. Program odcina teraz ten zapas.
+- **Nadawanie** w FIX i CURSOR nie przestawia skali na CENTER.
+- Po utracie synchronizacji skop wraca także w FIX i CURSOR.
+- Testy: 45 nowych.
+
+### FT8: łączone odpowiedzi „HF5KJP RR73; JH1XYB <7Q5MP> -10” (raport z 29.12, wersja 1.0.4)
+- **RR73 z pierwszej części kończy QSO** – także bez trybu *Hound*: program wysyła Tx5 (73) i zapisuje łączność. Dotąd sekwencer czytał tylko drugą część i powtarzał Tx3.
+- **Właściwy raport w dzienniku** – raport dla drugiej stacji nie zastępuje już raportu, który dostaliśmy (było -20 zamiast -18).
+- **Po CQ** taki komunikat z RR73 dla nas nie jest już liczony jako nowe wołanie.
+- Testy: 8 nowych.
+
+### Program uruchomiony przy wyłączonym radiu (raport z 29.12, IC-706MKIIG przez sieć)
+- **Coraz rzadsze próby** – gdy połączenie od razu się zamykało, program łączył się z aktywnym radiem ponownie bez żadnej przerwy (281 prób w 45 s). Teraz kolejne próby są po 5, 10, 20, 40, 80 i 120 s, tak jak od 1.0.1 dla radia w tle. *Połącz* próbuje od razu i zaczyna odstępy od początku. Port szeregowy, którego nie ma w systemie, jest nadal sprawdzany co 5 s.
+- **„Połączono” dopiero po odpowiedzi radia** – dotąd wystarczyło otwarcie portu albo połączenia z rigctld / CAT2RIG. Do pierwszego odczytu częstotliwości albo trybu program działa ręcznie, a na pasku widać „Radio nie odpowiada - następna próba za … s” albo „Brak odpowiedzi radia”. Dotyczy wszystkich sterowników.
+- **Dziennik bez powtórzeń** – jeden wpis o braku radia i jeden po jego powrocie.
+- Kilka radiostacji: strojenie na pasmo wyłączonego radia ustawia tę częstotliwość ręcznie, a radio dostroi się po włączeniu.
+- Testy: 35 nowych.
 
 ### Porządki w kodzie (bez zmian w działaniu programu)
 - **Pozostałości po FT710Control** – usunięte nieużywane fragmenty: wyświetlacz VFO, suwaki i wykres filtra FT-710, stara mapa propagacji, licznik odświeżeń ekranu (zbierał dane, których nic nie pokazywało) i kod pod panel zdalny, którego w QSO Studio nie ma.

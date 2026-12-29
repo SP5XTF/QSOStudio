@@ -261,7 +261,7 @@ struct RigCommands: Commands {
             Button(L("Połącz / rozłącz radio")) {
                 Task { @MainActor in
                     let rig = AppServices.shared.rig
-                    if rig.isConnected { rig.userDisconnect() } else { rig.connect() }
+                    if rig.isConnected || rig.isConnecting { rig.userDisconnect() } else { rig.connect() }
                 }
             }
             .keyboardShortcut("k", modifiers: [.command, .option])

@@ -33,15 +33,23 @@ enum ModeBandPlan {
         }
     }
 
-    /// Kod trybu FT-710: CW-U „3”, DATA-L „8”, DATA-U „C”. SSTV jak fonia: DATA-L poniżej 10 MHz, DATA-U powyżej.
+    /// Kod trybu FT-710: CW-U „3”, DATA-L „8”, DATA-U „C”, DATA-FM „A”. SSTV jak fonia: DATA-L poniżej 10 MHz,
+    /// DATA-U powyżej, a na 2 m i 70 cm DATA-FM (albo DATA-U - do wyboru w panelu).
     func modeCode(for hz: Int) -> String {
         switch self {
         case .cw: return "3"
         case .rtty: return "8"
-        case .sstv: return hz < 10_000_000 ? "8" : "C"
+        case .sstv: return Self.isVHF(hz) ? Self.sstvVHFCode : hz < 10_000_000 ? "8" : "C"
         case .psk: return "C"
         }
     }
+
+    /// 2 m i 70 cm - SSTV nadaje się tam zwykle w FM.
+    static func isVHF(_ hz: Int) -> Bool { hz >= 144_000_000 && hz < 1_000_000_000 }
+    static let sstvVHFKey = "sstvVHFMode"
+    static var sstvVHFCode: String { UserDefaults.standard.string(forKey: sstvVHFKey) == "C" ? "C" : "A" }
+
+    func modeName(for hz: Int) -> String { RigMode(rawValue: modeCode(for: hz))?.label ?? modeName }
 
     var modeName: String {
         switch self {
@@ -56,7 +64,11 @@ enum ModeBandPlan {
 /// Pamięć pasma osobno dla modułu: ostatnia częstotliwość na każdym paśmie (jak „band stacking” w radiu).
 @MainActor
 enum ModeBandMemory {
-    private static func key(_ plan: ModeBandPlan, _ band: String) -> String { "bandmem.\(plan.key).\(band)" }
+    /// SSTV w FM ma osobną pamięć - częstotliwość z DATA-U (np. FT8 na 144,174) nie nadaje się do FM.
+    private static func key(_ plan: ModeBandPlan, _ band: String) -> String {
+        let fm = plan == .sstv && ["2m", "70cm"].contains(band) && ModeBandPlan.sstvVHFCode == "A"
+        return "bandmem.\(plan.key)\(fm ? ".fm" : "").\(band)"
+    }
 
     static func frequency(_ plan: ModeBandPlan, band: String, fallback: Int) -> Int {
         let saved = UserDefaults.standard.integer(forKey: key(plan, band))
@@ -88,7 +100,7 @@ struct ModeBandButtons: View {
                 Button(band) { tune(band: band, fallback: hz) }
                     .buttonStyle(RigButtonStyle(selected: currentBand == band, height: 20, fontSize: 10))
                     .disabled(!cat.isConnected)
-                    .help(L("{1} MHz, {2} · prawy przycisk: wróć do {3} MHz", mhz(target), plan.modeName, mhz(hz)))
+                    .help(L("{1} MHz, {2} · prawy przycisk: wróć do {3} MHz", mhz(target), plan.modeName(for: target), mhz(hz)))
                     .contextMenu {
                         Button(L("Wróć do domyślnej ({1} MHz)", mhz(hz))) {
                             ModeBandMemory.forget(plan, band: band)
@@ -108,10 +120,13 @@ struct ModeBandButtons: View {
         // zapamiętaj, gdzie byłeś na bieżącym paśmie - jeśli to pasmo modułu i radio w jego trybie
         let current = cat.activeFreq
         if let currentBand, plan.defaults.contains(where: { LogFrequency.band(for: $0) == currentBand }),
-           cat.modeCode == plan.modeCode(for: current) {
+           (cat.modeCode == plan.modeCode(for: current)
+            || (plan.modeCode(for: current) == RigMode.dataFM.rawValue && !cat.selectedHasDataMode && cat.modeCode == RigMode.fm.rawValue)) {
             ModeBandMemory.remember(plan, hz: current)
         }
         let target = ModeBandMemory.frequency(plan, band: band, fallback: fallback)
-        cat.tune(hz: target, mode: plan.modeCode(for: target))
+        var mode = plan.modeCode(for: target)
+        if mode == RigMode.dataFM.rawValue, !cat.selectedHasDataMode { mode = RigMode.fm.rawValue }   // radio bez DATA
+        cat.tune(hz: target, mode: mode)
     }
 }

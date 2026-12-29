@@ -14,10 +14,13 @@ zamiennikami (CoreLocation, Combine, Network).
 | Rotor (14) | `RotctldBackend` z prawdziwym `rotctld -m 1` i `HamlibRotorBackend` z prawdziwą `libhamlib` (wirtualny rotor, błędy portu i modelu) |
 | ON4KST (19) | cała klasa `KSTChat` z podstawionym serwerem (`kst/server.py`): logowanie, pokój, `/set qra`, `/sh us`, wiadomości, wzmianki, błędne hasło |
 | Strażnik zawieszeń (9) | `HangWatchdog`: wykrycie, jeden wpis na zawieszenie, wpis po odwieszeniu; odstępy prób radia w tle |
+| Łączenie z radiem (35) | prawdziwe `RigController` i `RigctldDriver`, sterownik podstawiony i serwer TCP: odstępy prób, jeden wpis w dzienniku, „połączone” dopiero po odczycie, *Połącz* / *Rozłącz*, port szeregowy, kilka radiostacji |
 | Zawody (277) | terminy kalendarza 2026-2027, plik .ics, punktacja i mnożniki nowych zawodów, Cabrillo |
 | Bandmapa (19) | układ poziomy: kolumny spotów nie nachodzą na siebie, nic nie ginie, zostają najnowsze spoty |
-| Filtr krajów (37) | reguły `CountryFilterRules`, prawdziwy sekwencer FT8 (`call`, `sequence`, `respond`, `prepareTX`) i stacja, do której liczona jest odległość na listach |
+| Filtr krajów i sekwencer FT8 (45) | reguły `CountryFilterRules`, prawdziwy sekwencer FT8 (`call`, `sequence`, `respond`, `prepareTX`), komunikaty łączone „… RR73; …” i stacja, do której liczona jest odległość na listach |
 | Położenie stacji (27) | prawdziwy `CallLookup` z podstawionym QRZ i mapami: lokator, miejscowość, środek kraju, zmiana znaku w trakcie szukania |
+| Skop FT-710 (45) | `FT710ScopeFrame`: span i granice okna w CENTER, CURSOR i FIX, szerokość linii, zmiana trybu, nadawanie, błędne ramki |
+| Dźwięk do radia (31) | prawdziwy `TXAudioPlayer` na podstawionym silniku audio: poziom na żywo, wznowienie, brak urządzenia, STOP; tryby i pamięć częstotliwości SSTV |
 | Tabela dziennika (15) | kiedy budować tabelę od nowa zamiast dodawać tysiące wierszy; domyślny okres 30 dni i szukanie |
 | Mapa „Jak mnie słychać” (20) | stała kolejność odbiorców przy równych czasach; na mapie podmieniane są tylko zmienione stacje |
 | Pęk kluczy (80) | prawdziwy `KeychainVault` i podstawiony pęk: przenoszenie, odmowy, przerwanie po każdym kroku, błędy zapisu, wiele wątków |

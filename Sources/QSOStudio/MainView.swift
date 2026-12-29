@@ -1035,7 +1035,7 @@ struct RigBar: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Circle()
-                    .fill(rig.transmitting ? Theme.tx : (rig.isConnected ? (rig.awaitingRadio ? Color.orange : Theme.ok) : Theme.dim))
+                    .fill(rig.transmitting ? Theme.tx : (rig.isConnecting || rig.awaitingRadio ? Color.orange : (rig.isConnected ? Theme.ok : Theme.dim)))
                     .frame(width: 8, height: 8)
                 Picker("", selection: Binding(get: { rig.selectedID }, set: { rig.select($0) })) {
                     Text(L("Bez radia (ręcznie)")).tag(UUID?.none)
@@ -1046,8 +1046,8 @@ struct RigBar: View {
                 .labelsHidden()
                 .frame(width: 170)
                 .help(L("Radio, z którym pracujesz - listę radiostacji ustawisz w oknie Radiostacje (⌥⌘R)"))
-                Button(rig.isConnected ? L("Rozłącz") : L("Połącz")) {
-                    if rig.isConnected { rig.userDisconnect() } else { rig.connect() }
+                Button(rig.isConnected || rig.isConnecting ? L("Rozłącz") : L("Połącz")) {
+                    if rig.isConnected || rig.isConnecting { rig.userDisconnect() } else { rig.connect() }
                 }
                 .disabled(rig.selectedProfile == nil)
                 Button { openWindow(id: "rigs") } label: { Image(systemName: "slider.horizontal.3") }

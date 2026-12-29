@@ -30,6 +30,14 @@ step "Bandmapa pozioma: rozmieszczenie spotów"
 mkdir -p "$W/bandmap" && cp "$SRC/BandmapLayout.swift" "$HERE/bandmap/main.swift" "$W/bandmap/" \
   && swiftc -O "$W/bandmap"/*.swift -o "$W/bandmap/t" 2>&1 | grep -E "error" ; "$W/bandmap/t" || FAIL=1
 
+step "Skop FT-710: skala w CENTER, CURSOR i FIX"
+mkdir -p "$W/scope" && cp "$SRC/FT710ScopeFrame.swift" "$HERE/scope/main.swift" "$W/scope/" \
+  && swiftc "$W/scope"/*.swift -o "$W/scope/t" 2>&1 | grep -E "error" ; "$W/scope/t" || FAIL=1
+
+step "Dźwięk do radia: poziom na żywo, przerwy i wznowienie, tryby SSTV"
+mkdir -p "$W/txaudio" && python3 "$HERE/txaudio/extract.py" "$W/txaudio" && cp "$SRC/AppLog.swift" "$SRC/TXAudioMonitor.swift" "$HERE/txaudio/Shims.swift" "$HERE/txaudio/main.swift" "$W/txaudio/" \
+  && swiftc "$W/txaudio"/*.swift -o "$W/txaudio/t" 2>&1 | grep -E "error" ; timeout 60 "$W/txaudio/t" || FAIL=1
+
 step "Tabela dziennika: kiedy budować od nowa"
 mkdir -p "$W/logtable" && cp "$SRC/LogTableRebuild.swift" "$HERE/logtable/main.swift" "$W/logtable/" \
   && swiftc "$W/logtable"/*.swift -o "$W/logtable/t" 2>&1 | grep -E "error" ; "$W/logtable/t" || FAIL=1
@@ -127,6 +135,12 @@ while True:
 open(sys.argv[2],'w').write("import Foundation\nenum RigController {\n    "+t[m.start():j+1].replace("nonisolated ","")+"\n}\n")
 PY
 swiftc "$W/hang"/*.swift -o "$W/hang/t" 2>&1 | grep -E "error"; "$W/hang/t" || FAIL=1
+
+step "Łączenie z radiem: wyłączone radio, odstępy prób, powrót radia"
+mkdir -p "$W/rigretry" && python3 "$HERE/rigretry/extract.py" "$W/rigretry" && cp "$SRC/AppLog.swift" "$HERE/rigretry/Shims.swift" "$HERE/rigretry/main.swift" "$W/rigretry/" \
+  && { printf 'import Foundation\nimport Glibc\n'; sed -n '/^func L(/,/^}/p;/^\/\/ MARK: Zamiennik Network/,$p' "$HERE/kst/Shims.swift" \
+       | sed 's/case setup, ready, failed/case setup, ready, waiting(NWError), failed/;s/@escaping @Sendable (Data/@escaping (Data/'; } > "$W/rigretry/Common.swift" \
+  && swiftc "$W/rigretry"/*.swift -o "$W/rigretry/t" 2>&1 | grep -E "error:" ; timeout 60 "$W/rigretry/t" || FAIL=1
 
 step "Druk QSL: grupowanie łączności"
 mkdir -p "$W/qsl" && python3 - "$SRC" "$W/qsl" <<'PY'

@@ -821,9 +821,11 @@ struct FT8SequenceOptionsForm: View {
 struct ALCMeterView: View {
     @ObservedObject var meters: RigMeters
     let transmitting: Bool
+    /// FM: moc stała, ALC nie mówi nic o poziomie dźwięku - bez ostrzegawczych kolorów.
+    var fm = false
 
     private var color: Color {
-        guard let alc = meters.alc else { return .secondary }
+        guard let alc = meters.alc, !fm else { return .secondary }
         if alc < 0.3 { return .green }
         if alc < 0.6 { return .yellow }
         return .red

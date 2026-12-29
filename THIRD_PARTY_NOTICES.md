@@ -134,6 +134,18 @@ z tekstem licencji i informacją o źródłach w `Contents/Resources/Hamlib`. Mo
 Kod ładujący bibliotekę i sterownik (`Sources/QSOStudio/Hamlib.swift`, `scripts/build_hamlib.sh`) powstał na podstawie
 CAT2RIG (licencja MIT, opis wyżej).
 
+## wfview i n1mm-scope-bridge – opis okna w ramce skopu FT-710
+
+Znaczenie pól w `Sources/QSOStudio/FT710ScopeFrame.swift` (span w młodszych 4 bitach, początek okna w CURSOR i FIX,
+znacznik nadawania) i zasada potwierdzania okna drugą ramką pochodzą z projektów:
+https://github.com/wf-group/wfview i https://github.com/Reid-n0rc/n1mm-scope-bridge
+
+    wfview is copyright 2017-2026 Elliott H. Liggett (W6EL) and Phil Taylor (M0VSE)
+    n1mm-scope-bridge: Copyright 2026 Reid Crowe, N0RC
+    GNU General Public License v3.0 (treść w pliku LICENSE)
+
+Zmiany względem oryginałów: kod napisany od nowa w Swifcie.
+
 ## RigControl Web – protokół skopu FT-710
 
 Pliki `FT4222ScopeReader.swift` i `FT4222Library.swift` zawierają kod przeniesiony na Swift

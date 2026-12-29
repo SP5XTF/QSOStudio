@@ -137,7 +137,7 @@ extension FT8Manager {
         let toMe = items.filter { $0.toMe && ($0.info.from.map(FTMessageInfo.isCallsign) ?? false) }
         // stacje, które nas wołają (nie zakończenia QSO) - do decyzji „Wyłącz TX po 73” po zapisie QSO
         waitingCallers = toMe.filter {
-            !["73", "RR73", "RRR"].contains($0.info.report ?? "") && QRZClient.baseCall($0.info.from ?? "") != dxBase
+            !["73", "RR73", "RRR"].contains($0.info.report(for: myCallUpper)) && QRZClient.baseCall($0.info.from ?? "") != dxBase
         }.count
         // po QSO z „Wyłącz TX po 73” zostaliśmy tylko dla czekającego wołającego - jeśli nikt już nie woła,
         // kończymy zamiast wracać do CQ
@@ -159,7 +159,7 @@ extension FT8Manager {
         var decode = fromDX
         if decode == nil, callingCQ {
             // wołający: komunikaty z lokatorem albo raportem (nie zakończenia 73 / RR73 / RRR innych QSO)
-            let callers = toMe.filter { !["73", "RR73", "RRR"].contains($0.info.report ?? "") }
+            let callers = toMe.filter { !["73", "RR73", "RRR"].contains($0.info.report(for: myCallUpper)) }
             let candidates = callers.map { (snr: $0.snr, km: distanceKm(to: $0)) }
             decode = callerPreference.choose(candidates).map { callers[$0] }
             if decode != nil { qsoFromCQ = true }
@@ -264,7 +264,7 @@ extension FT8Manager {
             dxGrid = grid
         }
         txFirst = !Self.isEvenSlot(decode.slot, period: decode.mode.period)
-        let report = decode.info.report ?? ""
+        let report = decode.info.report(for: myCallUpper)      // łączone „MY RR73; INNA <DX> -10” → RR73, nie -10
         switch report {
         case "":
             nextTx = 1                                         // przysłała lokator → nasz raport (Tx2)

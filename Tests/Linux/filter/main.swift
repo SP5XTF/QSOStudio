@@ -63,7 +63,7 @@ MainActor.assumeIsolated {
     @MainActor func decode(_ text: String, snr: Int = -5) -> FTDecode {
         let info = FTMessageInfo.parse(text)
         var d = FTDecode(slot: Date(timeIntervalSince1970: 1_800_000_000), mode: .ft8, snr: snr, dt: 0, freq: 1000, text: text,
-                         info: info, country: "", highlights: [], toMe: info.to == "SP5XTF")
+                         info: info, country: "", highlights: [], toMe: info.to == "SP5XTF" || info.rr73To == "SP5XTF")
         d.filtered = FT8Manager.isFiltered(info)
         return d
     }
@@ -101,6 +101,27 @@ MainActor.assumeIsolated {
     CountryFilter.shared.rules = CountryFilterRules()
     m = manager(); m.sequence(after: [decode("SP5XTF UA3ABC KO85")])
     check(m.dxCall == "UA3ABC" && m.nextTx == 1, "bez filtra - jak dotąd")
+
+    // MARK: Komunikaty łączone (raport z 29.12: 7Q5MP, bez trybu Hound)
+    m = manager(); m.call(decode("CQ 7Q5MP KH67", snr: 0))
+    m.sequence(after: [decode("SP5XTF 7Q5MP -18", snr: 3)])
+    check(m.nextTx == 2 && m.reportReceived == "-18", "łączone: raport → Tx3")
+    m.sequence(after: [decode("JH1XYB RR73; HF5A <7Q5MP> -24")])
+    check(m.nextTx == 2 && m.reportReceived == "-18", "łączone: komunikat dla innych nic nie zmienia")
+    m.sequence(after: [decode("SP5XTF RR73; JH1XYB <7Q5MP> -10", snr: 3)])
+    check(m.nextTx == 4, "łączone: RR73 dla nas → Tx5")
+    check(m.reportReceived == "-18", "łączone: raport innej stacji nie zastępuje naszego")
+    m = manager(); m.dxCall = "7Q5MP"; m.nextTx = 0
+    m.sequence(after: [decode("JH1XYB RR73; SP5XTF <7Q5MP> -12")])
+    check(m.nextTx == 2 && m.reportReceived == "-12", "łączone: raport dla nas w drugiej części → Tx3")
+    m = manager(); m.dxCall = "7Q5MP"; m.nextTx = 2; m.reportReceived = "-18"
+    m.call(decode("SP5XTF RR73; SV1EHA <7Q5MP> -20"))
+    check(m.nextTx == 4 && m.reportReceived == "-18", "łączone: dwuklik na RR73 dla nas → Tx5")
+    m = manager()
+    m.sequence(after: [decode("SP5XTF RR73; SV1EHA <7Q5MP> -20")])
+    check(m.dxCall.isEmpty && m.nextTx == 5 && m.waitingCallers == 0, "łączone: po CQ RR73 to nie nowy wołający")
+    m.sequence(after: [decode("SV1EHA RR73; SP5XTF <7Q5MP> -20")])
+    check(m.dxCall == "7Q5MP" && m.nextTx == 2, "łączone: po CQ raport dla nas to wołający")
 
     // odległość na listach: w odebranych do nadawcy, w naszych nadanych do adresata
     @MainActor func sent(_ text: String) -> (call: String, grid: String?)? {

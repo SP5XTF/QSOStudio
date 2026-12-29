@@ -16,7 +16,13 @@ final class RigController: ObservableObject {
         didSet { UserDefaults.standard.set(selectedID?.uuidString, forKey: Self.selectedKey) }
     }
     @Published var autoConnect = UserDefaults.standard.object(forKey: "rigAutoConnect") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(autoConnect, forKey: "rigAutoConnect"); if !autoConnect { stopAutoConnect() } }
+        didSet {
+            UserDefaults.standard.set(autoConnect, forKey: "rigAutoConnect")
+            guard !autoConnect else { return }
+            stopAutoConnect()
+            if linkFailures > 0, !isConnected, !isConnecting { status = L("Bez radia - praca ręczna") }
+            resetRetry()
+        }
     }
     @Published private(set) var ports: [String] = SerialPort.availablePorts()
 
@@ -32,7 +38,14 @@ final class RigController: ObservableObject {
             }
         }
     }
-    @Published private(set) var status = L("Bez radia - praca ręczna") { didSet { if status != oldValue { AppLog.info("Radio", status) } } }
+    /// Port albo połączenie sieciowe jest otwarte, ale radio jeszcze nic nie odpowiedziało (np. jest wyłączone).
+    /// Program działa wtedy ręcznie; `isConnected` dopiero po pierwszym odczycie częstotliwości albo trybu.
+    @Published private(set) var isConnecting = false
+    @Published private(set) var status = L("Bez radia - praca ręczna") {
+        didSet { if status != oldValue, !quietStatus { AppLog.info("Radio", status) } }
+    }
+    /// Kolejne nieudane próby zmieniają tylko napis na pasku - w dzienniku zostaje pierwsza.
+    private var quietStatus = false
     @Published private(set) var rigFreq = 0
     @Published private(set) var rigMode: RigMode? { didSet { refreshModeCode() } }
     /// Częstotliwość i tryb bez połączenia z radiem (zapamiętywane).
@@ -131,6 +144,10 @@ final class RigController: ObservableObject {
     var activeIcomDriver: IcomDriver? { driver as? IcomDriver }
     private var pollTask: Task<Void, Never>?
     private var autoConnectTask: Task<Void, Never>?
+    /// Nieudane próby aktywnego radia z rzędu i najwcześniejsza następna. Kasowane po odczycie z radia,
+    /// po „Połącz” i po zmianie radia.
+    private var linkFailures = 0
+    private var nextAttempt = Date.distantPast
     private var lastRX = Date.distantPast
     private var connectedAt = Date.distantPast
     private var localFreqChange = Date.distantPast
@@ -167,7 +184,7 @@ final class RigController: ObservableObject {
         guard let index = profiles.firstIndex(where: { $0.id == profile.id }) else { return }
         closeStandby(profile.id)                              // połączenie w tle odtworzy się z nowymi ustawieniami
         noDataLearned.remove(profile.id.uuidString)           // po zmianie ustawień wykrywamy tryb DATA od nowa
-        let reconnect = isConnected && selectedID == profile.id
+        let reconnect = selectedID == profile.id && (isConnected || isConnecting || autoConnectTask != nil)
         if reconnect { disconnect() }
         profiles[index] = profile
         if reconnect { connect() }
@@ -183,8 +200,9 @@ final class RigController: ObservableObject {
     /// Zmiana radia: rozłącz poprzednie, połącz nowe (jeśli poprzednie było połączone).
     func select(_ id: UUID?) {
         guard id != selectedID else { return }
-        let wasConnected = isConnected
+        let wasConnected = isConnected || isConnecting
         stopAutoConnect()                                     // ponawianie dotyczyło poprzedniego radia
+        resetRetry()
         if multiRadio, isConnected, let current = driver, let currentID = selectedID {
             park(current, id: currentID)                      // kilka radiostacji: poprzednie zostaje połączone
         } else {
@@ -210,41 +228,90 @@ final class RigController: ObservableObject {
 
     // MARK: Połączenie
 
+    /// „Połącz”: próba od razu, bez czekania na kolejną z ponawiania.
     func connect() {
-        guard !isConnected, let profile = selectedProfile else { return }
+        guard !isConnected, selectedProfile != nil else { return }
+        stopAutoConnect()
+        resetRetry()
+        if isConnecting { closeLink() }
+        standbyRetry.removeAll()                              // Połącz: radia w tle próbujemy od razu
+        openLink()
+    }
+
+    private func resetRetry() {
+        linkFailures = 0
+        nextAttempt = .distantPast
+    }
+
+    /// Otwiera port albo połączenie sieciowe. Radio jest połączone dopiero po pierwszym odczycie (`apply`).
+    private func openLink() {
+        guard !isConnected, !isConnecting, let profile = selectedProfile else { return }
         if profile.proto.usesSerial && profile.port.isEmpty {
             status = L("Wybierz port szeregowy radia ({1})", profile.name)
             return
         }
         multiActive = true
-        standbyRetry.removeAll()                              // Połącz: radia w tle próbujemy od razu
         let driver = Self.makeDriver(profile)
-        driver.onReading = { [weak self] reading in self?.apply(reading) }
-        driver.onLog = { [weak self] line in self?.appendLog(line) }
-        driver.onToken = { [weak self] token in self?.resolveQuery(token) }
-        driver.onFailure = { [weak self] message in
-            guard let self, self.isConnected else { return }
-            self.disconnect()
-            self.status = message
-            self.startAutoConnect()
-        }
+        wireActive(driver)
         do {
             try driver.open()
         } catch {
-            status = error.localizedDescription
+            linkFailed(error.localizedDescription)
             return
         }
         self.driver = driver
-        isConnected = true
         rigFreq = 0
         rigMode = nil
         connectedAt = Date()
         lastRX = .distantPast
-        status = L("Łączenie z {1}…", profile.name)
+        isConnecting = true
+        if linkFailures == 0 {                                // ponawianie: bez wpisu i migania napisu
+            status = L("Łączenie z {1}…", profile.name)
+            appendLog(L("! połączenie: {1} ({2})", profile.name, profile.proto.usesSerial ? "\(profile.port), \(profile.baud)"
+                                                                                           : "\(profile.host):\(profile.tcpPort)"))
+        }
         startStandbyMaintenance()
-        appendLog(L("! połączenie: {1} ({2})", profile.name, profile.proto.usesSerial ? "\(profile.port), \(profile.baud)"
-                                                                                       : "\(profile.host):\(profile.tcpPort)"))
         startPolling()
+    }
+
+    /// Wywołania zwrotne sterownika aktywnego radia. Spóźniony błąd zamkniętego sterownika nie rusza nowego połączenia.
+    private func wireActive(_ d: RigDriver) {
+        d.onReading = { [weak self, weak d] reading in
+            guard let self, let d, self.driver === d else { return }
+            self.apply(reading)
+        }
+        d.onLog = { [weak self] line in self?.appendLog(line) }
+        d.onToken = { [weak self] token in self?.resolveQuery(token) }
+        d.onFailure = { [weak self, weak d] message in
+            guard let self, let d, self.driver === d else { return }
+            self.linkFailed(message)
+        }
+    }
+
+    /// Połączenie zerwane albo nieudane: następna próba po 5, 10, 20, 40, 80, 120 s.
+    private func linkFailed(_ message: String) {
+        if isConnected { disconnect() } else { closeLink() }
+        linkFailures += 1
+        guard autoConnect else {
+            status = message
+            return
+        }
+        let delay = Self.standbyRetryDelay(failures: linkFailures)
+        nextAttempt = Date().addingTimeInterval(delay)
+        quietStatus = linkFailures > 1
+        status = L("Radio nie odpowiada - następna próba za {1} s ({2})", Int(delay), message)
+        quietStatus = false
+        if linkFailures == 1 { appendLog("! " + status) }
+        startAutoConnect()
+    }
+
+    /// Zamyka połączenie, na którym radio jeszcze nic nie odpowiedziało.
+    private func closeLink() {
+        pollTask?.cancel()
+        pollTask = nil
+        driver?.close()
+        driver = nil
+        if isConnecting { isConnecting = false }
     }
 
     static func makeDriver(_ profile: RigProfile) -> RigDriver {
@@ -269,11 +336,12 @@ final class RigController: ObservableObject {
         meters.reset()
         for waiter in queryWaiters { waiter.continuation.resume(returning: nil) }
         queryWaiters.removeAll()
-        pollTask?.cancel()
-        pollTask = nil
-        driver?.close()
-        driver = nil
-        guard isConnected else { return }
+        let wasConnecting = isConnecting
+        closeLink()
+        guard isConnected else {
+            if wasConnecting { status = L("Rozłączony - praca ręczna") }
+            return
+        }
         isConnected = false
         // ostatnia częstotliwość z radia zostaje jako ręczna - formularz dziennika jej nie gubi
         if rigFreq > 0 { manualFreq = rigFreq }
@@ -284,26 +352,33 @@ final class RigController: ObservableObject {
     /// Ręczne rozłączenie - bez ponownych prób łączenia.
     func userDisconnect() {
         stopAutoConnect()
+        resetRetry()
         disconnect()
         multiActive = false                                   // „Rozłącz” rozłącza też radia w tle
         for id in Array(standby.keys) { closeStandby(id) }
     }
 
-    /// Łączenie przy starcie i ponawianie co 5 s, gdy radio jest wyłączone albo port jeszcze nie istnieje.
+    /// Łączenie przy starcie i ponawianie: co 5 s, gdy port szeregowy jeszcze nie istnieje, a po nieudanym
+    /// połączeniu coraz rzadziej (`linkFailed`).
     func startAutoConnect() {
-        guard autoConnect, autoConnectTask == nil, !isConnected, selectedProfile != nil else { return }
+        guard autoConnect, autoConnectTask == nil, !isConnected, !isConnecting, selectedProfile != nil else { return }
         autoConnectTask = Task { [weak self] in
-            while let self, !Task.isCancelled, self.autoConnect, !self.isConnected {
+            while let self, !Task.isCancelled, self.autoConnect, !self.isConnected, !self.isConnecting {
+                let wait = self.nextAttempt.timeIntervalSinceNow
+                if wait > 0 {
+                    try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+                    continue
+                }
                 self.refreshPorts()
                 if let profile = self.selectedProfile, !profile.proto.usesSerial || self.ports.contains(profile.port) {
-                    self.connect()
-                    if self.isConnected { break }
+                    self.openLink()
+                    if self.isConnecting || self.nextAttempt > Date() { continue }
                 } else if let profile = self.selectedProfile {
                     self.status = L("Czekam na radio {1} (port {2})…", profile.name, profile.port)
                 }
                 try? await Task.sleep(nanoseconds: 5_000_000_000)
             }
-            self?.autoConnectTask = nil
+            if !Task.isCancelled { self?.autoConnectTask = nil }   // przerwane - pole należy już do nowego zadania
         }
     }
 
@@ -315,7 +390,7 @@ final class RigController: ObservableObject {
     private func startPolling() {
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
-                guard let self, self.isConnected else { return }
+                guard let self, self.isConnected || self.isConnecting else { return }
                 self.pollCycle += 1
                 self.driver?.poll(meters: self.transmitting, slow: self.pollCycle % 16 == 2)
                 let silence = Date().timeIntervalSince(self.lastRX)
@@ -343,6 +418,15 @@ final class RigController: ObservableObject {
                 // potem na stałe FT8 i przyciski pasm w USB. Radia bez DATA rozpoznaje profil (opcja Tryby DATA).
                 appendLog(L("! {1} nie przeszło w DATA-U - sprawdź odpowiedzi radia w Dzienniku CAT", profile.name))
             }
+        }
+        if isConnecting {
+            // sama odpowiedź serwera rigctld (błąd, stan PTT) to jeszcze nie radio
+            guard (reading.freqHz ?? 0) > 0 || reading.mode != nil else { return }
+            resetRetry()
+            if let hz = reading.freqHz { rigFreq = hz }
+            rigMode = reading.mode
+            isConnecting = false
+            isConnected = true
         }
         guard isConnected else { return }
         if lastRX == .distantPast || Date().timeIntervalSince(lastRX) > 3 {
@@ -704,7 +788,9 @@ final class RigController: ObservableObject {
             select(target.id)
             if !(isConnected && selectedID == target.id) {
                 pendingRepeater = (output, input, tone, mode, listenOnly)   // po połączeniu (pierwszy odczyt)
-                if !isConnected { connect() }
+                manualFreq = output                           // zanim radio odpowie, widać wybraną częstotliwość
+                manualMode = mode
+                if !isConnected, !isConnecting { connect() }
                 return
             }
         }
@@ -788,7 +874,9 @@ final class RigController: ObservableObject {
             tune(hz: hz, mode: mode)
         } else {
             pendingTune = (hz, mode)                          // po połączeniu (pierwszy odczyt)
-            if !isConnected { connect() }
+            manualFreq = hz                                   // zanim radio odpowie, widać wybraną częstotliwość
+            if let mode = mode.flatMap(RigMode.init(rawValue:)) { manualMode = mode }
+            if !isConnected, !isConnecting { connect() }
         }
         return true
     }
@@ -818,23 +906,20 @@ final class RigController: ObservableObject {
     /// Radio z tła staje się aktywne - bez ponownego otwierania portu.
     private func activate(_ parked: RigDriver) {
         guard let id = selectedID else { return }
-        parked.onReading = { [weak self] reading in self?.apply(reading) }
-        parked.onLog = { [weak self] line in self?.appendLog(line) }
-        parked.onToken = { [weak self] token in self?.resolveQuery(token) }
-        parked.onFailure = { [weak self] message in
-            guard let self, self.isConnected else { return }
-            self.disconnect()
-            self.status = message
-            self.startAutoConnect()
-        }
+        wireActive(parked)
         driver = parked
-        isConnected = true
         let state = standbyState.removeValue(forKey: id)
         rigFreq = state?.hz ?? 0
         rigMode = state?.mode
         connectedAt = Date()
         lastRX = .distantPast
-        status = L("Połączono: {1}", selectedProfile?.name ?? "")
+        if rigFreq > 0 {
+            isConnected = true
+            status = L("Połączono: {1}", selectedProfile?.name ?? "")
+        } else {                                              // port otwarty w tle, ale radio jeszcze nie odpowiedziało
+            isConnecting = true
+            status = L("Łączenie z {1}…", selectedProfile?.name ?? "")
+        }
         startPolling()
     }
 

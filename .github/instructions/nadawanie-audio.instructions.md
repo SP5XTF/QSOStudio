@@ -12,6 +12,8 @@ applyTo: "Sources/QSOStudio/FT8*.swift,Sources/QSOStudio/CW*.swift,Sources/QSOSt
 - Każda ścieżka błędu kończy się zwolnieniem PTT. Pomiar SWR ma dodatkowe zabezpieczenia, zostaw je.
 
 ## Dźwięk
+- SSTV, RTTY i PSK nadają przez `TXAudioPlayer`: poziom to głośność odtwarzacza (działa na żywo), a zatrzymany
+  silnik audio jest wznawiany albo nadawanie się kończy. Nie twórz w modułach własnego `AVAudioEngine` do nadawania.
 - Dekodery biorą próbki z `AudioManager.sampleTap.set("nazwa") { … }`, zawsze sprzed filtrów odsłuchu.
   Przy wyłączeniu modułu ustaw `nil`.
 - Wywołanie przychodzi z wątku audio. Nie blokuj go; dekodowanie licz na własnej kolejce.

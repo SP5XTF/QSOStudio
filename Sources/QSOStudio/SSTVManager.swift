@@ -30,7 +30,7 @@ final class SSTVManager: ObservableObject {
     @Published var txVIS: Int { didSet { UserDefaults.standard.set(txVIS, forKey: "sstvTXMode"); rebuildPreview() } }
     @Published var overlayText: String { didSet { UserDefaults.standard.set(overlayText, forKey: "sstvOverlay"); rebuildPreview() } }
     @Published var overlayCall: Bool { didSet { UserDefaults.standard.set(overlayCall, forKey: "sstvOverlayCall"); rebuildPreview() } }
-    @Published var txLevel: Double { didSet { UserDefaults.standard.set(txLevel, forKey: "sstvLevel") } }
+    @Published var txLevel: Double { didSet { UserDefaults.standard.set(txLevel, forKey: "sstvLevel"); output.level = txLevel } }
     @Published private(set) var txPreview: CGImage?
     @Published private(set) var transmitting = false { didSet { if transmitting != oldValue { AppLog.info("SSTV", transmitting ? "nadawanie" : "koniec nadawania") } } }
     @Published private(set) var txProgress = 0.0
@@ -51,11 +51,13 @@ final class SSTVManager: ObservableObject {
     private var callsign: () -> String = { "" }
     private var txSource: CGImage?
     private var txFrame: [UInt8] = []
-    private var engine: AVAudioEngine?
-    private var player: AVAudioPlayerNode?
+    /// Dźwięk do radia: poziom TX na żywo, wznowienie po zatrzymaniu silnika audio.
+    private let output = TXAudioPlayer(module: "SSTV")
     private var txStarted = Date()
     private var txDuration = 0.0
     private var progressTimer: Timer?
+    /// Numer nadawania - spóźniony koniec poprzedniego nie przerywa następnego.
+    private var txSerial = 0
 
     init() {
         let d = UserDefaults.standard
@@ -272,44 +274,40 @@ final class SSTVManager: ObservableObject {
         guard txFrame.count == mode.width * mode.height * 3 else { return }
 
         let rate = 48_000.0
-        let samples = SSTVEncoder.encode(rgb: txFrame, mode: mode, sampleRate: rate, amplitude: Float(txLevel))
-        guard let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1),
-              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)) else { return }
-        buffer.frameLength = AVAudioFrameCount(samples.count)
-        samples.withUnsafeBufferPointer { src in
-            buffer.floatChannelData![0].update(from: src.baseAddress!, count: samples.count)
-        }
-
-        let engine = AVAudioEngine()
-        let player = AVAudioPlayerNode()
+        let samples = SSTVEncoder.encode(rgb: txFrame, mode: mode, sampleRate: rate, amplitude: 1)
         do {
-            try engine.outputNode.auAudioUnit.setDeviceID(audio.radioOut)
-            engine.attach(player)
-            engine.connect(player, to: engine.mainMixerNode, format: format)
-            engine.prepare()
-            try engine.start()
+            output.level = txLevel
+            try output.prepare(samples: samples, rate: rate, device: audio.radioOut)
         } catch {
             txMessage = L("Audio TX: {1}", error.localizedDescription)
             return
         }
-        self.engine = engine
-        self.player = player
         decoder.setPaused(true)                       // nie dekodujemy własnego nadawania
         transmitting = true
         txProgress = 0
         txDuration = Double(samples.count) / rate
+        AppLog.info("SSTV", String(format: "%@, %.1f s, %.3f MHz, radio w trybie %@, poziom TX %.1f dB, wyjście: %@", mode.name, txDuration,
+                                   Double(cat.activeFreq) / 1_000_000, cat.modeName, 20 * log10(max(txLevel, 0.001)), audio.radioOutName))
+        txSerial += 1
+        let serial = txSerial
+        output.onFinished = { [weak self] interruptions in
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 200_000_000)
+                guard let self, self.txSerial == serial else { return }
+                self.finishTX(message: interruptions == 0
+                    ? L("Wysłano obraz {1}", mode.name)
+                    : L("Wysłano obraz {1}, ale dźwięk do radia przerwał się po drodze ({2}×) - obraz może mieć uszkodzone linie.",
+                        mode.name, interruptions), ok: interruptions == 0)
+            }
+        }
+        output.onLost = { [weak self] in
+            self?.finishTX(message: L("Nadawanie przerwane - dźwięk do radia się zatrzymał i nie dało się go wznowić. Sprawdź urządzenie „Do radia (TX)” w zakładce AUDIO."))
+        }
         cat.ptt(true)
         // chwila na przełączenie radia na nadawanie, potem obraz
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-            guard let self, self.transmitting, let player = self.player else { return }
-            // koniec zgłaszany po faktycznym odtworzeniu - PTT nie utnie końcówki obrazu
-            player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
-                Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 200_000_000)
-                    self?.finishTX(message: L("Wysłano obraz {1}", mode.name), ok: true)
-                }
-            }
-            player.play()
+            guard let self, self.transmitting, self.txSerial == serial else { return }
+            self.output.play()
             self.txStarted = Date()
             self.progressTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
                 Task { @MainActor in self?.tickTX() }
@@ -318,6 +316,8 @@ final class SSTVManager: ObservableObject {
     }
 
     private func tickTX() {
+        guard transmitting else { return }
+        output.check()                                // przerwany dźwięk: wznowienie albo koniec nadawania
         guard transmitting else { return }
         let elapsed = Date().timeIntervalSince(txStarted)
         txProgress = min(elapsed / max(txDuration, 1), 1)
@@ -337,10 +337,7 @@ final class SSTVManager: ObservableObject {
         transmitting = false
         progressTimer?.invalidate()
         progressTimer = nil
-        player?.stop()
-        engine?.stop()
-        player = nil
-        engine = nil
+        output.stop()
         cat?.ptt(false)
         txMessage = message
         txProgress = 0

@@ -119,6 +119,8 @@ final class RFScopeController: ObservableObject {
     @Published private(set) var highHz = 0
     @Published private(set) var spanHz = 0
     @Published private(set) var fixedMode = false
+    /// FT-710 w trybie CURSOR: okno stoi, a VFO przesuwa się po nim.
+    @Published private(set) var cursorMode = false
     /// Środek skopu wg radia (w trybie CENTER = częstotliwość VFO, w tej samej chwili co linia widma).
     @Published private(set) var centerHz = 0
     @Published private(set) var outOfRange = false
@@ -398,6 +400,7 @@ final class RFScopeController: ObservableObject {
         if highHz != high { highHz = high }
         if spanHz != span { spanHz = span }
         if fixedMode != fixed { fixedMode = fixed }
+        if cursorMode { cursorMode = false }
         if !receiving { receiving = true }
         icomModel.receive(line: line)
         lastFrameAt = Date()
@@ -417,13 +420,16 @@ final class RFScopeController: ObservableObject {
             }
         case .frame(let frame):
             // dokładnie jak w FT710Control: wiersz waterfalla na każdą ramkę z FT4222 (ok. 28 na sekundę)
-            if frame.spanHz != spanHz { ft710Model.clear() }   // stare wiersze nie pasowałyby do nowej osi
+            let fixed = frame.mode == .fixed, cursor = frame.mode == .cursor
+            // inny span albo tryb - stare wiersze nie pasowałyby do nowej osi
+            if frame.spanHz != spanHz || fixed != fixedMode || cursor != cursorMode { ft710Model.clear() }
             if lowHz != frame.lowHz, lowHz != 0 { ft710Model.rangeShifted() }  // strojenie - peak hold od nowa
             if outOfRange { outOfRange = false }
             if lowHz != frame.lowHz { lowHz = frame.lowHz }
             if highHz != frame.highHz { highHz = frame.highHz }
             if spanHz != frame.spanHz { spanHz = frame.spanHz }
-            if fixedMode != frame.fixedMode { fixedMode = frame.fixedMode }
+            if fixedMode != fixed { fixedMode = fixed }
+            if cursorMode != cursor { cursorMode = cursor }
             if centerHz != frame.centerHz { centerHz = frame.centerHz }
             if !receiving { receiving = true }
             // 0…255 -> ok. -130…-20 dB (ta sama skala co w RigControl Web; względna, nie kalibrowana)
@@ -580,7 +586,7 @@ struct RFScopeView: View {
             Toggle(L("Włączony"), isOn: $scope.enabled).fixedSize()
             ScopeStatusText(scope: scope).frame(minWidth: 140, maxWidth: 300)
             if scope.spanHz > 0 {
-                Text(verbatim: "span \(spanText(scope.spanHz)) · \(scope.fixedMode ? "FIX" : "CENTER")"
+                Text(verbatim: "span \(spanText(scope.spanHz)) · \(scope.fixedMode ? "FIX" : scope.cursorMode ? "CURSOR" : "CENTER")"
                      + (scope.outOfRange ? " · " + L("poza zakresem") : ""))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(scope.outOfRange ? .orange : .primary)

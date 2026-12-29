@@ -7,6 +7,8 @@ struct SSTVView: View {
     @ObservedObject var audio: AudioManager
     @ObservedObject var cat: CATClient
     let txArmed: Bool
+    /// Tryb SSTV na 2 m i 70 cm: „A” DATA-FM, „C” DATA-U.
+    @AppStorage(ModeBandPlan.sstvVHFKey) private var vhfMode = "A"
 
     var body: some View {
         // panele boczne przewijane, gdy nie mieszczą się w pionie; zakładka nie wychodzi pod pasek stanu okna
@@ -92,8 +94,24 @@ struct SSTVView: View {
     private var tuningPanel: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(L("PASMA SSTV")).font(.caption.bold()).foregroundStyle(Theme.header)
-                .help(L("Typowe częstotliwości wywoławcze SSTV; poniżej 10 MHz DATA-L, powyżej DATA-U (jak fonia)"))
+                .help(L("Typowe częstotliwości wywoławcze SSTV; poniżej 10 MHz DATA-L, powyżej DATA-U (jak fonia), na 2 m i 70 cm tryb wybrany poniżej"))
             ModeBandButtons(plan: .sstv, cat: cat, beforeTune: { if sstv.transmitting { sstv.stopTX() } })
+            HStack(spacing: 6) {
+                Text(L("2 m i 70 cm:")).font(.caption).fixedSize()
+                Picker("", selection: $vhfMode) {
+                    Text(verbatim: "DATA-FM").tag("A")
+                    Text(verbatim: "DATA-U").tag("C")
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .frame(width: 150)
+                .onChange(of: vhfMode) { _ in
+                    // radio stoi już na 2 m / 70 cm - od razu w wybranym trybie (nie w trakcie nadawania)
+                    if cat.isConnected, !cat.transmitting, ModeBandPlan.isVHF(cat.activeFreq) { cat.setMode(radioModeCode) }
+                }
+            }
+            .controlSize(.small)
+            .help(L("Tryb radia dla SSTV na 2 m i 70 cm. Łączności lokalne i ISS: DATA-FM; praca wstęgowa: DATA-U."))
             Text(L("STROJENIE")).font(.caption.bold()).foregroundStyle(Theme.header)
             if !audio.listening {
                 VStack(alignment: .leading, spacing: 6) {
@@ -161,6 +179,19 @@ struct SSTVView: View {
 
     // MARK: - Nadawanie
 
+    /// Tryb radia dla SSTV na bieżącej częstotliwości; radio bez trybu DATA - zwykłe FM / USB / LSB.
+    private var radioModeCode: String {
+        let code = ModeBandPlan.sstv.modeCode(for: cat.activeFreq)
+        guard !cat.selectedHasDataMode else { return code }
+        return code == "A" ? RigMode.fm.rawValue : code
+    }
+
+    /// Radio poza trybem DATA: dźwięk z USB zwykle nie moduluje nadajnika (wychodzi sama nośna albo mikrofon).
+    private var needsDataMode: Bool {
+        guard cat.isConnected, cat.selectedHasDataMode, let mode = cat.activeMode else { return false }
+        return ![.dataU, .dataL, .dataFM].contains(mode)
+    }
+
     private var transmitPanel: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(L("NADAWANIE")).font(.caption.bold()).foregroundStyle(Theme.header)
@@ -192,6 +223,13 @@ struct SSTVView: View {
                     TextField(L("Tekst na obrazie, np. UR 595 TNX"), text: $sstv.overlayText)
                         .frame(width: 230)
                     TXLevelControl(level: $sstv.txLevel, cat: cat, vertical: true)
+                    if needsDataMode, !sstv.transmitting {
+                        Text(L("Radio w trybie {1} - dźwięk z programu może nie trafić do nadajnika.", cat.modeName))
+                            .font(.caption).foregroundStyle(.orange)
+                            .frame(width: 230, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button(L("Ustaw radio: {1}", RigMode(rawValue: radioModeCode)?.label ?? "")) { cat.setMode(radioModeCode) }
+                    }
                     if sstv.transmitting {
                         HStack {
                             Button(role: .destructive) { sstv.stopTX() } label: {

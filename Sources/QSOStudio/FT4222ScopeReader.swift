@@ -12,19 +12,17 @@ import Foundation
 ///   (bajty 4080-4095; sprawdzone na zrzutach z FT-710 użytkownika). Początek ramki to bajt
 ///   po OSTATNIM powtórzeniu - przy pierwszym ramka byłaby przesunięta o 12 bajtów, a pojedynczy
 ///   test wzorca na końcu i tak by przeszedł.
-/// - Bajty 0..849: linia widma (wartości zanegowane bitowo; po negacji większa = silniejszy sygnał).
-/// - Od bajtu 2900: metadane - span (indeks 0-9), tryb (2 = FIXED), częstotliwość środka i początku.
+/// - Bajty 0..849: linia widma, od bajtu 2900: opis okna (span, tryb, częstotliwości) - patrz `FT710ScopeFrame`.
 ///
 /// Czytnik działa na własnym wątku, bo odczyty z biblioteki FTDI są blokujące.
 final class FT4222ScopeReader: @unchecked Sendable {
     struct Frame: Sendable {
-        let amplitudes: [UInt8]   // 850 punktów, od lowHz do highHz
+        let amplitudes: [UInt8]   // od lowHz do highHz
         let spanHz: Int
         let centerHz: Int
         let lowHz: Int
         let highHz: Int
-        let fixedMode: Bool
-        let raw: [UInt8]          // cała ramka 4096 bajtów (do analizy układu danych)
+        let mode: FT710ScopeFrame.Mode
     }
 
     enum Event: Sendable {
@@ -42,11 +40,8 @@ final class FT4222ScopeReader: @unchecked Sendable {
 
     // MARK: - Stałe protokołu
 
-    private static let frameSize = 4096
-    private static let spectrumLength = 850
-    private static let dataOffset = 2900     // po wf1(850) + wf2(850) + audio FFT/scope (200+400+200+400)
+    private static let frameSize = FT710ScopeFrame.size
     private static let syncOffset = 4092
-    private static let spanTable = [1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000, 200_000, 500_000, 1_000_000]
 
     private static let openByDescription: UInt32 = 2
     private static let spiIOSingle: Int32 = 1
@@ -61,6 +56,7 @@ final class FT4222ScopeReader: @unchecked Sendable {
     private var lib: FT4222Library?
     private var device: FT4222Library.Handle?
     private var frame = [UInt8](repeating: 0, count: 4096)
+    private var windowTracker = FT710ScopeWindowTracker()
 
     private let lock = NSLock()
     private var running = false
@@ -124,6 +120,7 @@ final class FT4222ScopeReader: @unchecked Sendable {
         }
         emit(.opened(libraryPath: lib?.path ?? "?"))
 
+        windowTracker = FT710ScopeWindowTracker()
         var syncFails = 0
         var frameReady = false   // true: `frame` zawiera już zweryfikowaną ramkę z resync()
 
@@ -310,7 +307,7 @@ final class FT4222ScopeReader: @unchecked Sendable {
                     guard readFully(into: have, count: need) else { return .readError }
                     scanned += need
                 }
-                if frameIsAligned(), metadataLooksValid() {
+                if frameIsAligned(), FT710ScopeFrame(frame) != nil {
                     emit(.log(L("Synchronizacja ramek odzyskana po {1} bajtach", scanned)))
                     return .found
                 }
@@ -335,35 +332,12 @@ final class FT4222ScopeReader: @unchecked Sendable {
 
     // MARK: - Ramka
 
-    private func uint32(at offset: Int) -> Int {
-        Int(frame[offset]) << 24 | Int(frame[offset + 1]) << 16 | Int(frame[offset + 2]) << 8 | Int(frame[offset + 3])
-    }
-
-    private func metadataLooksValid() -> Bool {
-        let spanIndex = Int(frame[Self.dataOffset + 32])
-        let center = uint32(at: Self.dataOffset + 132)
-        return spanIndex <= 9 && center >= 1_000_000 && center <= 60_000_000
-    }
-
+    /// nil - opis ramki bez sensu albo okno jeszcze niepotwierdzone drugą ramką: lepiej pominąć 1/28 s obrazu,
+    /// niż pokazać widmo ze złą skalą.
     private func parseFrame() -> Frame? {
-        var spanIndex = Int(frame[Self.dataOffset + 32])
-        if spanIndex > 9 { spanIndex = 5 }
-        let fixedMode = frame[Self.dataOffset + 52] == 2
-        let center = uint32(at: Self.dataOffset + 132)
-        let fixedStart = uint32(at: Self.dataOffset + 144)
-        let span = Self.spanTable[spanIndex]
-
-        let low = fixedMode ? fixedStart : max(center - span / 2, 0)
-        let high = fixedMode ? fixedStart + span : center + span / 2
-
-        // Bajty są zanegowane przez sprzęt radia. Punkt 0 to składowa stała
-        // (przeciek LO) - radio go nie pokazuje, więc zastępujemy go sąsiednim.
-        var amplitudes = [UInt8](repeating: 0, count: Self.spectrumLength)
-        for i in 0..<Self.spectrumLength {
-            amplitudes[i] = ~frame[i == 0 ? 1 : i]
-        }
-        return Frame(amplitudes: amplitudes, spanHz: span, centerHz: center,
-                     lowHz: low, highHz: high, fixedMode: fixedMode, raw: frame)
+        guard let parsed = FT710ScopeFrame(frame), let shown = windowTracker.update(parsed) else { return nil }
+        return Frame(amplitudes: FT710ScopeFrame.amplitudes(frame), spanHz: shown.window.spanHz, centerHz: parsed.vfoHz,
+                     lowHz: shown.lowHz, highHz: shown.highHz, mode: shown.window.mode)
     }
 
     private func emit(_ event: Event) {

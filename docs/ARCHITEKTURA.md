@@ -23,7 +23,7 @@ Mapa kodu dla osób i asystentów AI, które zaczynają pracę z projektem. Nazw
 | Inne emisje | `CW…`, `RTTY…`, `PSK…`, `SSTV…`, `VoiceKeyer`, `VoiceKeyerView`, `ModeLogPanel` |
 | Zawody | `Contest` (reguły), `ContestManager`, `ContestView`, `ContestCalendar` (terminy), `ContestCalendarView` |
 | Spoty i alerty | `DXCluster`, `DXClusterView`, `POTA` (także SOTA i WWFF), `POTAView`, `Bandmap`, `BandmapLayout` (rozmieszczenie spotów w układzie poziomym), `Alerts`, `KSTChat` |
-| Skop i widmo | `RFScope`, `FT4222ScopeReader`, `FT4222Library`, `ScopeRenderer`, `SpectrumModel`, `SpectrumView` |
+| Skop i widmo | `RFScope`, `FT4222ScopeReader`, `FT710ScopeFrame`, `FT4222Library`, `ScopeRenderer`, `SpectrumModel`, `SpectrumView` |
 | Satelity i QO-100 | `Satellites`, `SatelliteOrbit` (SGP4), `SatelliteDoppler`, `SatelliteWorldMap`, `QO100`, `QO100WB` i widoki |
 | Propagacja | `Propagation`, `PathPrediction`, `HeardMe`, `PSKReporter` |
 | Pozostałe | `Repeaters`, `Rotator`, `SWRSweep`, `StationProfiles`, `CTY`, `Geo`, `Keychain`, `KeychainVault`, `Localization`, `UpdateChecker` |
@@ -60,6 +60,7 @@ Mapa kodu dla osób i asystentów AI, które zaczynają pracę z projektem. Nazw
 | Satelita lub przemiennik ustawiony w złym radiu | Komendy zawsze do aktywnego radia | Wybór radia według pasma |
 | Setki odmów w Dzienniku CAT | Pytanie o funkcję, której radio nie ma | Po odmowie nie pytać ponownie |
 | Czat ON4KST nie logował się | „\r\n” to w Swifcie jeden znak | Obsługa końców linii jawnie |
+| Skala skopu FT-710 zawsze 50 kHz w FIX i CURSOR | Wartość spoza tabeli po cichu zastąpiona domyślną | Nieznaną wartość z radia pominąć, a nie zgadywać |
 | Tabliczki na skopie nie reagowały | Niewidoczny uchwyt nad nimi | Sprawdzać nakładki przy nowych gestach |
 | Błąd „extra argument in call” w tabeli | 11 kolumn w `Table` | Najwyżej 10 kolumn |
 

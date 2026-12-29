@@ -36,6 +36,7 @@ let qsoStudioEnglishStrings: [String: String] = [
     "← CI-V: NG (radio odrzuciło komendę)": "← CI-V: NG (the radio rejected the command)",
     "nieprawidłowy port TCP": "invalid TCP port",
     "rigctld: {1}": "rigctld: {1}",
+    "Radio nie odpowiada - następna próba za {1} s ({2})": "Radio not responding – next attempt in {1} s ({2})",
     "rigctld zamknął połączenie": "rigctld closed the connection",
     "Bez radia - praca ręczna": "No radio – manual operation",
     "Wybierz port szeregowy radia ({1})": "Choose the radio's serial port ({1})",
@@ -1170,4 +1171,13 @@ let qsoStudioEnglishStrings: [String: String] = [
     "Pionowy": "Vertical",
     "Automatyczny: w szerokim, niskim panelu skala biegnie poziomo, w wysokim oknie - pionowo": "Automatic: horizontal scale in a wide, low panel, vertical in a tall window",
     "Tyle starszych spotów się nie zmieściło - zmniejsz zakres, wybierz część pasma albo powiększ panel": "This many older spots did not fit – reduce the range, choose a band segment or enlarge the panel",
+    // SSTV, RTTY, PSK: dźwięk do radia, DATA-FM na 2 m i 70 cm
+    "Wysłano obraz {1}, ale dźwięk do radia przerwał się po drodze ({2}×) - obraz może mieć uszkodzone linie.": "Picture {1} sent, but the audio to the radio dropped out on the way ({2}×) – the picture may have damaged lines.",
+    "Nadano: {1} - dźwięk do radia przerwał się po drodze ({2}×), mogło zabraknąć znaków.": "Sent: {1} – the audio to the radio dropped out on the way ({2}×), some characters may be missing.",
+    "Nadawanie przerwane - dźwięk do radia się zatrzymał i nie dało się go wznowić. Sprawdź urządzenie „Do radia (TX)” w zakładce AUDIO.": "Transmission stopped – the audio to the radio stopped and could not be resumed. Check the “To radio (TX)” device in the AUDIO tab.",
+    "FM: ALC nie zależy od poziomu TX": "FM: ALC does not depend on TX level",
+    "W FM moc jest stała, a poziom dźwięku zmienia dewiację. ALC pokazuje wtedy tylko regulację mocy, więc nie nadaje się do ustawiania poziomu. Ustaw go tak, żeby odbiorca nie słyszał zniekształceń.": "In FM the power is constant and the audio level changes the deviation. ALC then only shows power control, so it cannot be used to set the level. Set it so that the receiving station hears no distortion.",
+    "2 m i 70 cm:": "2 m and 70 cm:",
+    "Tryb radia dla SSTV na 2 m i 70 cm. Łączności lokalne i ISS: DATA-FM; praca wstęgowa: DATA-U.": "Radio mode for SSTV on 2 m and 70 cm. Local contacts and the ISS: DATA-FM; sideband work: DATA-U.",
+    "Radio w trybie {1} - dźwięk z programu może nie trafić do nadajnika.": "Radio in {1} mode – audio from the program may not reach the transmitter.",
 ]

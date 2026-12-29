@@ -27,7 +27,7 @@ final class SpectrumFrames: ObservableObject {
 /// Waterfall to bufor pierścieniowy pikseli; najnowszy wiersz jest zawsze na górze obrazu.
 @MainActor
 final class SpectrumModel: ObservableObject {
-    /// Skop RF: natywne 850 punktów radia i dłuższa historia; widmo audio: 640 × 240.
+    /// Skop RF: 850 kolumn i dłuższa historia; widmo audio: 640 × 240.
     let columns: Int
     let rows: Int
 
@@ -222,7 +222,7 @@ final class SpectrumModel: ObservableObject {
     }
 
     /// Linia widma już w dB na równej siatce częstotliwości (np. skop RF radia: IC-7300 - 475 punktów,
-    /// FT-710 - 850). Więcej punktów niż kolumn: kolumna bierze maksimum (wąskie sygnały nie giną);
+    /// FT-710 - 790). Więcej punktów niż kolumn: kolumna bierze maksimum (wąskie sygnały nie giną);
     /// mniej: interpolacja liniowa (gładka linia zamiast schodków).
     func ingest(line source: [Float]) {
         guard !paused, !source.isEmpty else { return }

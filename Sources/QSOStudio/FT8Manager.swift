@@ -15,6 +15,13 @@ struct FTMessageInfo: Equatable {
     /// Komunikat DXpedycji „K1ABC RR73; W9XYZ <FOX> -12”: stacja, która dostaje RR73 (to = W9XYZ z raportem).
     var rr73To: String?
 
+    /// Raport przeznaczony dla podanej stacji. W komunikacie łączonym („K1ABC RR73; W9XYZ <FOX> -12”) K1ABC dostaje
+    /// RR73, a -12 jest dla W9XYZ; samo `report` to zawsze druga część.
+    func report(for call: String) -> String {
+        if let rr73To, QRZClient.baseCall(rr73To) == QRZClient.baseCall(call) { return "RR73" }
+        return report ?? ""
+    }
+
     static func parse(_ text: String) -> FTMessageInfo {
         var info = FTMessageInfo()
         func clean(_ w: String) -> String { w.trimmingCharacters(in: CharacterSet(charactersIn: "<>")) }
