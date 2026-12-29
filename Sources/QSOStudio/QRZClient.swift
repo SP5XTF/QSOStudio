@@ -179,7 +179,7 @@ final class QRZClient: ObservableObject {
     private var hamqthSessionTime = Date.distantPast
     private var hamqthPassword: String?
 
-    /// Wyszukiwanie możliwe (QRZ albo HamQTH) - przyciski „Uzupełnij…”, karta stacji, panel zdalny.
+    /// Wyszukiwanie możliwe (QRZ albo HamQTH) - przyciski „Uzupełnij…”, karta stacji.
     var canLookup: Bool { isConfigured || hasHamQTH }
 
     func setHamQTH(user: String, password: String) {
@@ -205,7 +205,11 @@ final class QRZClient: ObservableObject {
 
     /// HamQTH: sesja (ważna godzinę, odnawiana po 55 min albo po błędzie), potem wyszukanie znaku.
     private func lookupHamQTH(_ call: String) async -> Outcome {
-        if hamqthPassword == nil { hamqthPassword = Keychain.get(service: Self.hamqthService, account: hamqthUser) }
+        if hamqthPassword == nil {
+            let user = hamqthUser
+            let saved = await Keychain.get(service: Self.hamqthService, account: user)
+            if user == hamqthUser, hamqthPassword == nil { hamqthPassword = saved }     // konto mogło się zmienić w czasie odczytu
+        }
         guard let password = hamqthPassword else { return .failed(L("Brak konta HamQTH")) }
         for _ in 0..<2 {
             if hamqthSession == nil || Date().timeIntervalSince(hamqthSessionTime) > 3300 {
@@ -348,7 +352,9 @@ final class QRZClient: ObservableObject {
     /// Logowanie; zwraca opis błędu albo nil.
     private func login() async -> String? {
         if cachedPassword == nil {
-            cachedPassword = Keychain.get(service: Self.keychainService, account: username)
+            let user = username
+            let saved = await Keychain.get(service: Self.keychainService, account: user)
+            if user == username, cachedPassword == nil { cachedPassword = saved }       // konto mogło się zmienić w czasie odczytu
         }
         guard let password = cachedPassword else {
             logOnce("QRZ", "brak dostępu do hasła w pęku kluczy")

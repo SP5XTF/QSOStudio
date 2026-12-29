@@ -170,7 +170,7 @@ struct VerticalSlider: View {
 }
 
 /// Korektor nadawania (zakładka AUDIO): 12 pasm 60…3300 Hz, gotowe ustawienia, wykres. Mikrofon Maca
-/// i mikrofon panelu zdalnego → radio (USB). Kolor TX (czerwony), żeby nie mylić z korektorem odsłuchu.
+/// → radio (USB). Kolor TX (czerwony), żeby nie mylić z korektorem odsłuchu.
 struct TXEqualizerView: View {
     @ObservedObject var audio: AudioManager
 
@@ -188,7 +188,7 @@ struct TXEqualizerView: View {
                 .frame(width: 190)
                 responseCurve
                     .frame(width: 190, height: 70)
-                Text(L("Mikrofon Maca i mikrofon panelu zdalnego → radio (USB). Zmienia barwę, nie głośność - poziom ustaw MIC GAIN w radiu; w radiu zacznij od płaskiego korektora mikrofonu."))
+                Text(L("Mikrofon Maca → radio (USB). Zmienia barwę, nie głośność - poziom ustaw MIC GAIN w radiu; w radiu zacznij od płaskiego korektora mikrofonu."))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .frame(width: 190, alignment: .leading)

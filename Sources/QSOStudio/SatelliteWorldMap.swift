@@ -26,8 +26,6 @@ final class WorldBaseMap: ObservableObject {
     private var pending = 0
     private static let columns = 4, rows = 2
 
-    var isLoaded: Bool { tiles.count == Self.columns * Self.rows }
-
     func load() {
         guard tiles.isEmpty, !loading else { return }
         loading = true

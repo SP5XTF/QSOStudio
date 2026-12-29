@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         WindowLayouts.shared.saveLast()                     // układ okien - do przywrócenia przy starcie
         DockOnCloseWatcher.terminating = true               // okna Dziennika / Karty nie wracają do okna głównego
         LogbookStore.active?.flushSave()
+        Keychain.flush()                                    // hasło wpisane tuż przed zamknięciem
         // PTT zwalnia port szeregowy (komenda przy zamykaniu); rigctld - tutaj
         let services = AppServices.shared
         if services.rig.transmitting { services.rig.ptt(false) }
@@ -228,7 +229,7 @@ struct QSOStudioApp: App {
     }
 
     /// Pierwsze uruchomienie: ustawienia z MacLoggera (radiostacje, układ, serwisy), a brakujące - z FT710Control.
-    /// Hasła są w pęku kluczy - Keychain przenosi je przy pierwszym odczycie.
+    /// Hasła są w pęku kluczy - KeychainVault przenosi je przy pierwszym odczycie.
     private static func migrateLegacySettings() {
         let defaults = UserDefaults.standard
         let marker = "migratedLegacySettings"

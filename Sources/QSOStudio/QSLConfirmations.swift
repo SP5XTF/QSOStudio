@@ -248,7 +248,7 @@ final class QSLDownloader: ObservableObject {
     /// LoTW: lotwreport.adi, tylko potwierdzenia (qso_qsl=yes) od ostatniego APP_LoTW_LASTQSL, ze szczegółami
     /// stacji potwierdzającej (kraj, strefy, lokator). Błąd = strona HTML bez znacznika <eoh>.
     private func fetchLoTW(_ cfg: LogServiceSettings, full: Bool) async -> Result<[QSO], QSLError> {
-        guard !cfg.account.isEmpty, let password = cfg.secondSecret() else {
+        guard !cfg.account.isEmpty, let password = await cfg.secondSecret() else {
             return .failure(QSLError(message: L("podaj login i hasło do strony LoTW w „Usługach online”")))
         }
         let key = "qsl.lotw.lastQSL"
@@ -273,7 +273,7 @@ final class QSLDownloader: ObservableObject {
     /// eQSL: DownloadInBox.cfm buduje plik ADIF ze skrzynki odbiorczej (potwierdzenia od innych) i zwraca stronę
     /// z odnośnikiem do niego; drugi krok pobiera plik. RcvdSince = ostatnie pobranie (RRRRMMDDGGMM, UTC).
     private func fetchEQSL(_ cfg: LogServiceSettings, full: Bool) async -> Result<[QSO], QSLError> {
-        guard !cfg.account.isEmpty, let password = cfg.secret() else {
+        guard !cfg.account.isEmpty, let password = await cfg.secret() else {
             return .failure(QSLError(message: L("podaj użytkownika i hasło eQSL w „Usługach online”")))
         }
         let key = "qsl.eqsl.rcvdSince"
@@ -312,7 +312,7 @@ final class QSLDownloader: ObservableObject {
     /// QRZ Logbook: FETCH ze STATUS:CONFIRMED, stronami po 250 (MAX:250,AFTERLOGID:n - zalecenie QRZ);
     /// kolejne pobrania tylko rekordy zmienione od ostatniego (MODSINCE). Wymaga subskrypcji QRZ.
     private func fetchQRZ(_ cfg: LogServiceSettings, full: Bool) async -> Result<[QSO], QSLError> {
-        guard let key = cfg.secret() else {
+        guard let key = await cfg.secret() else {
             return .failure(QSLError(message: L("podaj klucz API dziennika QRZ w „Usługach online”")))
         }
         let sinceKey = "qsl.qrz.modSince"
@@ -355,7 +355,7 @@ final class QSLDownloader: ObservableObject {
     /// JSON: [[znak, DXCC, "RRRR-MM-DD GG:MM:SS", pasmo, tryb], …]. Tylko nowe od ostatniego pobrania, z dniem
     /// zapasu (zalecenie Club Log). Wymaga klucza API programu i hasła aplikacji (jak wysyłka).
     private func fetchClubLog(_ cfg: LogServiceSettings, full: Bool) async -> Result<[QSO], QSLError> {
-        guard !cfg.account.isEmpty, !cfg.callsign.isEmpty, let password = cfg.secret(), let apiKey = cfg.secondSecret() else {
+        guard !cfg.account.isEmpty, !cfg.callsign.isEmpty, let password = await cfg.secret(), let apiKey = await cfg.secondSecret() else {
             return .failure(QSLError(message: L("uzupełnij Club Log w „Usługach online” (e-mail, znak, hasło aplikacji, klucz API)")))
         }
         if let halted = uploader?.clubLogHalted {

@@ -26,8 +26,8 @@ Mapa kodu dla osób i asystentów AI, które zaczynają pracę z projektem. Nazw
 | Skop i widmo | `RFScope`, `FT4222ScopeReader`, `FT4222Library`, `ScopeRenderer`, `SpectrumModel`, `SpectrumView` |
 | Satelity i QO-100 | `Satellites`, `SatelliteOrbit` (SGP4), `SatelliteDoppler`, `SatelliteWorldMap`, `QO100`, `QO100WB` i widoki |
 | Propagacja | `Propagation`, `PathPrediction`, `HeardMe`, `PSKReporter` |
-| Pozostałe | `Repeaters`, `Rotator`, `SWRSweep`, `StationProfiles`, `CTY`, `Geo`, `Keychain`, `Localization`, `UpdateChecker` |
-| Diagnostyka | `AppLog`, `HangWatchdog`, `RenderStats`, `TesterReport` |
+| Pozostałe | `Repeaters`, `Rotator`, `SWRSweep`, `StationProfiles`, `CTY`, `Geo`, `Keychain`, `KeychainVault`, `Localization`, `UpdateChecker` |
+| Diagnostyka | `AppLog`, `HangWatchdog`, `TesterReport` |
 
 ## Przepływ danych
 
@@ -42,7 +42,7 @@ Mapa kodu dla osób i asystentów AI, które zaczynają pracę z projektem. Nazw
 ## Dane
 
 - `~/Library/Application Support/QSO Studio`: dziennik (`logbook.json`), zawody, osobne logi, bazy i nagrania.
-- Ustawienia są w `UserDefaults`, a hasła w pęku kluczy.
+- Ustawienia są w `UserDefaults`, a hasła w pęku kluczy, w jednym wspólnym wpisie (`KeychainVault`).
 - Przy pierwszym uruchomieniu program przenosi dane z wcześniejszych nazw: MacLogger i FT710Control. Dlatego
   niektóre pola ADIF mają przedrostek `APP_FT710CONTROL_`. Nie zmieniaj go, bo zapisany stan wysyłki przestanie działać.
 
@@ -50,7 +50,8 @@ Mapa kodu dla osób i asystentów AI, które zaczynają pracę z projektem. Nazw
 
 | Objaw | Przyczyna | Zasada |
 |---|---|---|
-| Program stał 10–20 s po starcie i po zapisie QSO | Odczyt pęku kluczy na głównym wątku | Hasła z pamięci podręcznej `Keychain`, wczytanie w tle |
+| Program stał 10–20 s po starcie i po zapisie QSO | Odczyt pęku kluczy na głównym wątku | Hasła z pamięci `Keychain`, wczytanie w tle, `get` tylko asynchronicznie |
+| Kilkanaście pytań o hasło po każdej aktualizacji | Osobny wpis w pęku kluczy na każde hasło i podpis bez certyfikatu | Jeden wspólny wpis; po odmowie lub błędzie odczytu nigdy go nie zapisywać |
 | Stałe obciążenie procesora | Tabela dziennika liczona przy każdym odczycie CAT | `EmbeddedLogbook` z `.equatable()` i lista liczona raz na zmianę |
 | Pamięć rosła do kilkudziesięciu GB | Osobne zadanie na głównym wątku dla każdej ramki skopu | Skrzynka z najnowszą ramką |
 | Awaria dekodera FT8 | Sygnał zaczynający się przed początkiem nagrania | Sprawdzanie zakresów w `ftxw.c` |

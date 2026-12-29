@@ -347,9 +347,3 @@ final class SSTVManager: ObservableObject {
         decoder.setPaused(!rxEnabled)
     }
 }
-
-/// Trzyma moduł SSTV bez publikowania zmian - okno nie przerysowuje się przy każdej linii obrazu.
-@MainActor
-final class SSTVHolder: ObservableObject {
-    let manager = SSTVManager()
-}

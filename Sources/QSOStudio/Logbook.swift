@@ -937,7 +937,7 @@ extension LogbookStore {
 
 
 extension LogbookStore {
-    /// Łączność z formularza - wspólna dla okna (zakładka DZIENNIK) i panelu zdalnego: pola stacji i profilu,
+    /// Łączność z formularza - z okna głównego (zakładka DZIENNIK): pola stacji i profilu,
     /// kraj i strefy (z QRZ dla stacji w domu; dla pracującej spoza kraju, np. P4/WE9V - z prefiksu, cty.dat),
     /// odległość (DISTANCE) z lokatora albo położenia z QRZ.
     func makeQSO(call: String, start: Date, end: Date, freqHz: Int, preset: LogModePreset, rstSent: String,

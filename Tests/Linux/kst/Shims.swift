@@ -16,7 +16,7 @@ enum QRZClient {
 enum Keychain {
     nonisolated(unsafe) static var store: [String: String] = [:]
     @discardableResult static func set(_ v: String, service: String, account: String) -> Bool { store[service + account] = v; return true }
-    static func get(service: String, account: String) -> String? { store[service + account] }
+    static func get(service: String, account: String) async -> String? { store[service + account] }
     static func exists(service: String, account: String) -> Bool { store[service + account] != nil }
 }
 @MainActor final class AlertCenter {

@@ -268,12 +268,6 @@ final class ContestManager: ObservableObject {
         }
     }
 
-    /// Stacja zrobiona już w tych zawodach - ta sama reguła co ostrzeżenie o dublu (CQ WW: znak + pasmo;
-    /// zawody liczone na emisje: także emisja).
-    func isWorked(call: String, band: String, mode: String) -> Bool {
-        workedKeys.contains(ContestEngine.dupeKey(kind: session.kind, call: call, band: band, mode: Self.group(mode), time: Date()))
-    }
-
     /// Ostatnio zapisana łączność zawodów (do przycisku „Spot”).
     var lastLogged: QSO? { qsos.max { $0.start < $1.start } }
 
@@ -527,17 +521,6 @@ final class ContestManager: ObservableObject {
             message = L("Zapis Cabrillo nie powiódł się: {1}", error.localizedDescription)
         }
     }
-}
-
-@MainActor
-final class ContestHolder: ObservableObject {
-    let manager = ContestManager()
-}
-
-
-extension ContestManager {
-    /// Gdy skop nie dostał zawodów (nieużywane przez okno główne, które zawsze je przekazuje).
-    static let placeholder = ContestManager()
 }
 
 /// Wyświetlanie na skopie stacji zrobionych w zawodach (zakładka ZAWODY).

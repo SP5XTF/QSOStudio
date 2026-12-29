@@ -151,7 +151,7 @@ struct AudioEqualizer {
     }
 }
 
-/// Korektor nadawania (12 pasm, zakres mowy SSB) - mikrofon Maca i mikrofon panelu zdalnego → radio (USB).
+/// Korektor nadawania (12 pasm, zakres mowy SSB) - mikrofon Maca → radio (USB).
 /// Jak korektor odsłuchu: całość ściszana o największe podbicie - zmienia barwę, nie przesterowuje toru.
 struct TXEqualizer {
     static let bands: [(hz: Double, kind: BiquadCoefficients.Kind)] = [
@@ -193,7 +193,7 @@ struct TXEqualizer {
     }
 }
 
-/// Ustawienia korektora nadawania - wspólne dla toru mikrofonu Maca i panelu zdalnego (czytane z wątków audio).
+/// Ustawienia korektora nadawania - dla toru mikrofonu Maca (czytane z wątków audio).
 final class TXEqualizerConfig: @unchecked Sendable {
     static let shared = TXEqualizerConfig()
     private let lock = NSLock()

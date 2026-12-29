@@ -1,0 +1,61 @@
+# Budowanie DMG na GitHubie: przy wypchnięciu znacznika v* (np. v1.0.6) albo ręcznie (Actions → Run workflow).
+# Wynik: QSO-Studio-<wersja>.dmg jako artefakt, a przy znaczniku - także w wydaniu (Releases).
+# Podpis ad-hoc; podpis Developer ID i notaryzacja - lokalnie: SIGN_ID=… NOTARY_PROFILE=… ./build_app.sh --dmg
+name: DMG
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  dmg:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_15.4.app || true
+          swift --version
+
+      - name: Cache Hamlib
+        uses: actions/cache@v4
+        with:
+          path: vendor/hamlib
+          key: hamlib-arm64-${{ hashFiles('scripts/build_hamlib.sh') }}
+
+      - name: Build app + DMG (Apple Silicon, arm64)
+        run: ./build_app.sh --dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QSO-Studio-dmg
+          path: |
+            build/QSO-Studio-*.dmg
+            build/QSO-Studio-*.dmg.sha256
+
+      - name: Release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          NOTES="docs/release-$VERSION.md"
+          [ -f "$NOTES" ] || NOTES="CHANGELOG.md"
+          echo "NOTES=$NOTES" >> "$GITHUB_ENV"
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: QSO Studio ${{ env.VERSION }}
+          body_path: ${{ env.NOTES }}
+          prerelease: false
+          make_latest: true
+          files: |
+            build/QSO-Studio-*.dmg
+            build/QSO-Studio-*.dmg.sha256
+          draft: true

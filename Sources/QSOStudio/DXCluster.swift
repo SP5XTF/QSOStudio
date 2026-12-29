@@ -167,9 +167,6 @@ final class DXClusterClient: ObservableObject {
         }
     }
 
-    /// Ile węzłów jest połączonych (główny + dodatkowe).
-    var connectedCount: Int { ([self] + extras).filter { $0.state == .connected }.count }
-
     // MARK: - Połączenie
 
     /// `fallbackCall`: znak z dziennika, gdy pole logowania jest puste.
@@ -373,12 +370,19 @@ final class DXClusterClient: ObservableObject {
 
     private func sendPassword() {
         passwordSent = true
-        if let password = Keychain.get(service: Self.keychainService, account: passwordAccount), !password.isEmpty {
-            send(password, echo: false)
-            appendConsole(L("> (hasło wysłane)"))
-        } else {
-            status = L("Węzeł pyta o hasło - wpisz je w polu „Hasło” i połącz ponownie, albo wybierz inny węzeł.")
-            appendConsole(L("— węzeł wymaga hasła —"))
+        let asking = connection
+        Task { [weak self] in
+            guard let account = self?.passwordAccount else { return }
+            let password = await Keychain.get(service: Self.keychainService, account: account)
+            // w czasie odczytu węzeł mógł się rozłączyć - hasło tylko do połączenia, które o nie pytało
+            guard let self, let asking, self.connection === asking else { return }
+            if let password, !password.isEmpty {
+                self.send(password, echo: false)
+                self.appendConsole(L("> (hasło wysłane)"))
+            } else {
+                self.status = L("Węzeł pyta o hasło - wpisz je w polu „Hasło” i połącz ponownie, albo wybierz inny węzeł.")
+                self.appendConsole(L("— węzeł wymaga hasła —"))
+            }
         }
     }
 
@@ -468,11 +472,4 @@ final class DXClusterClient: ObservableObject {
         console.append(line)
         if console.count > 300 { console.removeFirst(console.count - 300) }
     }
-}
-
-/// Trzyma klienta klastra bez publikowania zmian - okno nie przerysowuje się przy każdym spocie
-/// (spoty obserwują tylko zakładka klastra i znaczniki na skopie).
-@MainActor
-final class DXClusterHolder: ObservableObject {
-    let client = DXClusterClient()
 }

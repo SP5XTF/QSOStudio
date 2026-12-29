@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Wersja" src="https://img.shields.io/badge/wersja-1.0.5_beta-orange">
+  <img alt="Wersja" src="https://img.shields.io/badge/wersja-1.0.6_beta-orange">
   <img alt="macOS" src="https://img.shields.io/badge/macOS-13%2B-blue">
   <img alt="Swift" src="https://img.shields.io/badge/Swift-5.9-F05138">
   <img alt="Licencja" src="https://img.shields.io/badge/licencja-GPL--3.0-green">
@@ -154,7 +154,7 @@ Szczegóły: [Wiki → Pierwsze uruchomienie](../../wiki/Pierwsze-uruchomienie).
 ## Dane i prywatność
 
 - Dziennik i ustawienia są lokalnie w `~/Library/Application Support/QSO Studio/`.
-- Hasła do serwisów są w pęku kluczy macOS.
+- Hasła do serwisów są w pęku kluczy macOS, w jednym wspólnym wpisie.
 - Program łączy się tylko z serwisami, które sam skonfigurujesz (QRZ, LoTW, klaster itd.), oraz pobiera publiczne
   dane: bazę krajów `cty.dat`, spoty POTA, indeksy propagacji i dane PSKReporter/RBN.
 

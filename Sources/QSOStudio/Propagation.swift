@@ -345,7 +345,7 @@ enum Greyline {
                        sunset: midnight.addingTimeInterval((noon + half) * 3600))
     }
 
-    /// Wielokąt nocy (z `nightPolygon`) podzielony na trzy części po 120° długości - do rysowania w MapKit.
+    /// Wielokąt nocy podzielony na trzy części po 120° długości - do rysowania w MapKit.
     static func split(_ polygon: [CLLocationCoordinate2D]) -> [[CLLocationCoordinate2D]] {
         guard polygon.count > 2 else { return [] }
         let line = Array(polygon.dropLast(2))                             // bez dwóch punktów przy biegunie
@@ -357,19 +357,4 @@ enum Greyline {
         }
     }
 
-    /// Wielokąt strefy nocnej (szerokość, długość) od −180° do +180°, domknięty przy biegunie po stronie nocy.
-    static func nightPolygon(at date: Date = Date()) -> [CLLocationCoordinate2D] {
-        let sun = subsolarPoint(at: date)
-        let dec = abs(sun.declination) < 0.01 ? 0.01 : sun.declination
-        var points: [CLLocationCoordinate2D] = []
-        for step in 0...180 {
-            let lon = -180.0 + Double(step) * 2
-            let lat = atan(-cos((lon - sun.longitude) * .pi / 180) / tan(dec * .pi / 180)) * 180 / .pi
-            points.append(CLLocationCoordinate2D(latitude: lat, longitude: lon))
-        }
-        let pole = dec > 0 ? -89.9 : 89.9                                  // noc przy biegunie w cieniu
-        points.append(CLLocationCoordinate2D(latitude: pole, longitude: 180))
-        points.append(CLLocationCoordinate2D(latitude: pole, longitude: -180))
-        return points
-    }
 }

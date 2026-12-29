@@ -38,21 +38,6 @@ enum AlertKind: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Kolor jako „#RRGGBB” (panel zdalny w przeglądarce).
-    var hex: String {
-        switch self {
-        case .callingMe: return FTHighlight.myCall.hex
-        case .watched: return FTHighlight.newCall.hex
-        case .newDXCC: return FTHighlight.newDXCC.hex
-        case .unconfirmedDXCC: return FTHighlight.unconfirmedDXCC.hex
-        case .newDXCCBand: return FTHighlight.newDXCCBand.hex
-        case .unconfirmedDXCCBand: return FTHighlight.unconfirmedDXCCBand.hex
-        case .newPark: return FTHighlight.newGrid.hex
-        case .confirmations: return "#3FB950"
-        case .satellitePass: return "#FFD640"
-        }
-    }
-
     /// Domyślnie: wszystko oprócz „niepotwierdzony na paśmie” (na zatłoczonym paśmie bywa go dużo).
     static let defaultEnabled: Set<AlertKind> = [.callingMe, .watched, .newDXCC, .unconfirmedDXCC, .newDXCCBand, .newPark,
                                                  .confirmations, .satellitePass]

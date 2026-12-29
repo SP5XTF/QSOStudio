@@ -73,6 +73,8 @@ final class KSTChat: ObservableObject {
     private var usersTimer: Timer?
     private var myGrid = ""
     private var password = ""
+    /// Numer próby połączenia - rośnie przy każdym rozłączeniu.
+    private var attempt = 0
 
     /// Monity serwera przy logowaniu i błędy logowania.
     enum Prompt: Equatable { case login, password, choice, unknownUser, wrongPassword }
@@ -90,11 +92,22 @@ final class KSTChat: ObservableObject {
 
     func connect(myGrid: String) {
         disconnect()
-        guard !username.isEmpty, let password = Keychain.get(service: Self.keychainService, account: username.uppercased()),
-              !password.isEmpty else {
-            status = L("Podaj znak i hasło ON4KST (konto zakłada się na www.on4kst.org).")
-            return
+        state = .connecting
+        let attempt = self.attempt
+        let account = username.uppercased()
+        Task { [weak self] in
+            let password = account.isEmpty ? nil : await Keychain.get(service: Self.keychainService, account: account)
+            guard let self, self.attempt == attempt else { return }          // w czasie odczytu rozłączono albo połączono ponownie
+            guard let password, !password.isEmpty else {
+                self.state = .disconnected
+                self.status = L("Podaj znak i hasło ON4KST (konto zakłada się na www.on4kst.org).")
+                return
+            }
+            self.open(password: password, myGrid: myGrid)
         }
+    }
+
+    private func open(password: String, myGrid: String) {
         self.myGrid = myGrid.uppercased()
         self.password = password
         let connection = NWConnection(host: NWEndpoint.Host(Self.host), port: NWEndpoint.Port(rawValue: Self.port)!, using: .tcp)
@@ -119,6 +132,7 @@ final class KSTChat: ObservableObject {
     }
 
     func disconnect(keepStatus: Bool = false) {
+        attempt += 1
         usersTimer?.invalidate()
         usersTimer = nil
         if let connection, state == .connected { send(raw: "/quit", on: connection) }

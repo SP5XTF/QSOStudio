@@ -939,18 +939,6 @@ final class RigController: ObservableObject {
         return []
     }()
 
-    /// Radia z pewnym trybem DATA - nigdy nie oznaczane jako „bez DATA”.
-    static func surelyHasDataMode(_ profile: RigProfile) -> Bool {
-        guard profile.hasDataMode else { return false }
-        switch profile.proto {
-        case .icom:
-            return ["7300", "705", "9700", "7610", "905", "7851", "7100", "9100", "7600", "7700", "7800"]
-                .contains { profile.model.contains($0) }
-        default:
-            return false
-        }
-    }
-
     /// Wybór trybu w oknie głównym: świadomy wybór DATA-U / DATA-L kasuje zapamiętane „radio bez DATA”.
     func setModeByUser(_ mode: RigMode) {
         if mode == .dataU || mode == .dataL || mode == .dataFM, let profile = selectedProfile,

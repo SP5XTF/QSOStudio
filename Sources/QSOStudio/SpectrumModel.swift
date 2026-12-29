@@ -71,9 +71,6 @@ final class SpectrumModel: ObservableObject {
     private var smoothed: [Float] = []
     /// Ostatni wiersz zapisany w waterfallu (dB) - punkt startowy płynnego przejścia do nowej ramki.
     private var lastRow: [Float] = []
-    /// Skop RF: maksimum surowych ramek od ostatniego wiersza waterfalla - waterfall bez wygładzania i bez
-    /// przejść między ramkami (ostry jak na ekranie radia); „Wygładzanie” działa tylko na linię widma.
-    private var rawPeak: [Float] = []
     /// Waterfall między ramkami: przejście od poprzedniej surowej ramki do najnowszej (bez uśredniania w czasie).
     /// Same powtórzenia ostatniej ramki dawały przy wolnym CI-V (kilka ramek na sekundę) wysokie prostokątne bloki.
     private var rawFrom: [Float] = []
@@ -132,7 +129,6 @@ final class SpectrumModel: ObservableObject {
         for i in pixels.indices { pixels[i] = black }
         smoothed = []
         lastRow = []
-        rawPeak = []
         rawFrom = []
         rawTo = []
         tweenFrom = []
@@ -189,7 +185,6 @@ final class SpectrumModel: ObservableObject {
         for i in levels.indices { pixels[i] = lookup[Int(levels[i])] }
         smoothed = []
         lastRow = []
-        rawPeak = []
         rawFrom = []
         rawTo = []
         tweenFrom = []
@@ -230,7 +225,6 @@ final class SpectrumModel: ObservableObject {
     /// FT-710 - 850). Więcej punktów niż kolumn: kolumna bierze maksimum (wąskie sygnały nie giną);
     /// mniej: interpolacja liniowa (gładka linia zamiast schodków).
     func ingest(line source: [Float]) {
-        RenderStats.tick("ramki")
         guard !paused, !source.isEmpty else { return }
         commit(resample(source))
     }
@@ -297,7 +291,6 @@ final class SpectrumModel: ObservableObject {
 
     /// Nowa ramka z radia (dB, dowolna liczba punktów) - cel, do którego płynie obraz.
     func receive(line source: [Float]) {
-        RenderStats.tick("ramki")
         guard !paused, !source.isEmpty else { return }
         let line = resample(source)
         if autoFloor { trackNoiseFloor(line) }

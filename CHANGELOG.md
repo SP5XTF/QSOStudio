@@ -1,5 +1,22 @@
 # Historia zmian
 
+## Nieopublikowane
+
+### Porządki w kodzie (bez zmian w działaniu programu)
+- **Pozostałości po FT710Control** – usunięte nieużywane fragmenty: wyświetlacz VFO, suwaki i wykres filtra FT-710, stara mapa propagacji, licznik odświeżeń ekranu (zbierał dane, których nic nie pokazywało) i kod pod panel zdalny, którego w QSO Studio nie ma.
+- **Słownik angielski** – usunięte 383 tłumaczenia tekstów, których program już nie wyświetla, i 11 powtórzonych.
+- **Opis korektora nadawania** nie wspomina już o mikrofonie panelu zdalnego.
+
+## 1.0.6 – 2026-12-29
+
+### Hasła w pęku kluczy
+- **Jeden wpis zamiast kilkunastu** – program nie ma certyfikatu Apple, więc po każdej aktualizacji macOS pytał o zgodę osobno dla każdego hasła. Teraz wszystkie hasła są w jednym wpisie *QSO Studio - hasła* i pytanie dotyczy tylko jego. Pierwsze uruchomienie tej wersji zapyta jeszcze raz o wszystkie stare wpisy, żeby je przenieść; wybierz *Zawsze pozwalaj*.
+- **Hasła nie giną** – stary wpis znika dopiero po sprawdzeniu, że jego hasło jest w nowym. Po odmowie, błędzie odczytu albo przerwaniu wszystko zostaje na miejscu, a program dokończy przenoszenie przy następnym uruchomieniu.
+- **Pytanie nie zatrzymuje programu** – także wysyłka QSO, klaster, ON4KST, QRZ i HamQTH czekają na hasło w tle. Dotąd odczyt w tle był tylko przy starcie.
+- **Usunięte hasło nie wraca** ze starego wpisu MacLoggera albo FT710Control.
+- Starsza wersja programu nie zna wspólnego wpisu: po powrocie do niej hasła trzeba wpisać ponownie.
+- Testy: 80 nowych (przenoszenie, odmowy, przerwanie po każdym kroku, błędy zapisu, wiele wątków).
+
 ## 1.0.5 – 2026-12-28
 
 ### Zawieszanie się programu przy dużym dzienniku (zrzuty testera z 28.12, wersja 1.0.4)

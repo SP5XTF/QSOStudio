@@ -1,0 +1,73 @@
+# Sprawdzenie każdej zmiany: build na macOS (Apple Silicon) i testy logiki na Linuksie.
+# Wynik: zielony / czerwony znaczek przy commicie, log buildu jako artefakt i lista błędów / ostrzeżeń w podsumowaniu.
+name: Build
+
+on:
+  push:
+    branches: ["**"]
+    tags-ignore: ["v*"]          # znaczniki wydań buduje workflow DMG
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: Build macOS
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Xcode
+        run: |
+          # najnowszy Xcode dostępny na maszynie GitHuba
+          XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$XCODE" ] && sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          swift --version
+
+      - name: swift build
+        run: |
+          set -o pipefail
+          swift build -c debug 2>&1 | tee build.log
+
+      - name: Podsumowanie
+        if: always()
+        run: |
+          {
+            echo "## Build macOS"
+            echo
+            ERR=$(grep -c ": error:" build.log || true)
+            WARN=$(grep ": warning:" build.log | sort -u | wc -l | tr -d ' ')
+            echo "Błędy: **$ERR**, ostrzeżenia: **$WARN**"
+            echo
+            if [ "$ERR" != "0" ]; then
+              echo '### Błędy'; echo '```'; grep ": error:" build.log | sort -u | head -50; echo '```'
+            fi
+            if [ "$WARN" != "0" ]; then
+              echo '### Ostrzeżenia (do 80)'; echo '```'; grep ": warning:" build.log | sort -u | head -80; echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log-macos
+          path: build.log
+
+  linux-tests:
+    name: Testy logiki (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Swift i Hamlib
+        run: |
+          swift --version
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libhamlib-utils libhamlib4
+
+      - name: Testy
+        run: Tests/Linux/run_tests.sh

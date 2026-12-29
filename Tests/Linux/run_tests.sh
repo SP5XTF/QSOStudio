@@ -109,6 +109,10 @@ mkdir -p "$W/kst" && sed -e '/^import Network/d' -e '/^import CoreLocation/d' -e
 step "Dziennik programu: maskowanie haseł, rotacja, wiele wątków"
 mkdir -p "$W/log" && cp "$SRC/AppLog.swift" "$HERE/applog/main.swift" "$W/log/" && swiftc "$W/log"/*.swift -o "$W/log/t" 2>&1 | grep -E "error"; "$W/log/t" || FAIL=1
 
+step "Pęk kluczy: wspólny wpis, przenoszenie, odmowy i przerwania"
+mkdir -p "$W/keychain" && cp "$SRC/AppLog.swift" "$SRC/KeychainVault.swift" "$HERE/keychain/main.swift" "$W/keychain/" \
+  && swiftc "$W/keychain"/*.swift -o "$W/keychain/t" 2>&1 | grep -E "error" ; "$W/keychain/t" || FAIL=1
+
 step "Strażnik zawieszeń i ponawianie radia w tle"
 mkdir -p "$W/hang" && cp "$SRC/AppLog.swift" "$SRC/HangWatchdog.swift" "$HERE/hang/main.swift" "$W/hang/" && python3 - "$SRC/RigController.swift" "$W/hang/Rig.swift" <<'PY'
 import re,sys

@@ -1,0 +1,22 @@
+# Przygotowanie maszyny dla agenta GitHub Copilot (Linux): Hamlib do testów z Tests/Linux.
+# Agent nie działa na macOS - kompilację całego programu sprawdza workflow Build.
+name: "Copilot Setup Steps"
+
+on:
+  workflow_dispatch:
+
+jobs:
+  # nazwa zadania jest wymagana przez Copilota
+  copilot-setup-steps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Swift i Hamlib
+        run: |
+          swift --version
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libhamlib-utils libhamlib4

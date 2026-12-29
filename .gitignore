@@ -1,0 +1,21 @@
+# Budowanie
+# Hamlib budowany przez scripts/build_hamlib.sh
+vendor/
+.build/
+build/
+dist/
+DerivedData/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+.swiftpm/
+*.xcuserstate
+
+# macOS
+.DS_Store
+._*
+
+# Lokalne pliki - nigdy do repozytorium
+*.p12
+*.cer
+*.mobileprovision
+.env

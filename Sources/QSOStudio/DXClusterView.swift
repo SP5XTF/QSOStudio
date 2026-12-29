@@ -34,14 +34,6 @@ struct DXClusterView: View {
     @State private var extrasConnected = 0
     private let extrasTimer = Timer.publish(every: 3, on: .main, in: .common).autoconnect()
 
-    private static let timeFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = TimeZone(identifier: "UTC")
-        f.dateFormat = "HH:mm"
-        return f
-    }()
-
     /// Najwęższa lista spotów z paskami połączenia i filtrów (przy węższym oknie - suwak poziomy zamiast ściskania
     /// przycisków pasm i przełączników do kolumn z literami w pionie).
     private static let listMinWidth: CGFloat = 860
@@ -447,25 +439,6 @@ struct DXClusterView: View {
         guard !text.isEmpty else { return }
         cluster.send(text)
         cluster.draftCommand = ""
-    }
-}
-
-/// Kolor znaku stacji na skopie - wspólny dla skopu w programie i w panelu zdalnym (przeglądarka):
-/// obserwowany znak (turkus), potem stan kraju (nowy, nowy na paśmie, niepotwierdzony…); stacja już zrobiona
-/// na tym paśmie - bez fioletu „niepotwierdzony” (jak w FT8). nil = zwykły znak (bursztyn).
-@MainActor
-enum ScopeMarkStyle {
-    static func highlight(call: String, band: String) -> FTHighlight? {
-        let base = QRZClient.baseCall(call.uppercased())
-        let watched = AlertCenter.shared.watchList.uppercased()
-            .split(whereSeparator: { $0 == " " || $0 == "," || $0 == ";" || $0 == "\n" })
-            .contains { QRZClient.baseCall(String($0)) == base }
-        if watched { return .newCall }                     // ten sam turkus co alert „Obserwowany znak”
-        let index = WorkedIndexStore.shared.index
-        guard let match = CTYDatabase.shared.table?.lookup(call),
-              let highlight = index.dxccStatus(match: match, band: band).highlight else { return nil }
-        if FTWorkedIndex.unconfirmedKinds.contains(highlight), index.workedOnBand(call, band: band) { return nil }
-        return highlight
     }
 }
 

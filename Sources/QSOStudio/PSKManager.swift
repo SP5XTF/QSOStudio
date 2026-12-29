@@ -206,8 +206,3 @@ final class PSKManager: ObservableObject {
         decoder.setCarrier(carrier)
     }
 }
-
-@MainActor
-final class PSKHolder: ObservableObject {
-    let manager = PSKManager()
-}

@@ -61,7 +61,7 @@ final class AudioManager: ObservableObject {
     @Published var apfBandwidth = 100.0 { didSet { applyNR() } }
     /// Korektor (EQ) odsłuchu: gotowe ustawienie albo „Własne” po ruszeniu suwaka.
     @Published var eqEnabled = false { didSet { applyNR() } }
-    /// Korektor nadawania (12 pasm): mikrofon Maca i mikrofon panelu zdalnego → radio.
+    /// Korektor nadawania (12 pasm): mikrofon Maca → radio.
     @Published var txEQEnabled = UserDefaults.standard.bool(forKey: "txEQ.enabled") {
         didSet { UserDefaults.standard.set(txEQEnabled, forKey: "txEQ.enabled"); applyTXEQ() }
     }

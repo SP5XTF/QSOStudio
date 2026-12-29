@@ -530,9 +530,3 @@ final class CWManager: ObservableObject {
         }
     }
 }
-
-/// Trzyma moduł CW bez publikowania zmian - okno nie przerysowuje się przy każdym znaku.
-@MainActor
-final class CWHolder: ObservableObject {
-    let manager = CWManager()
-}

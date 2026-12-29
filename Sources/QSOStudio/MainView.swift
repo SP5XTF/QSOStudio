@@ -474,10 +474,6 @@ struct MainView: View {
         return min(CGFloat(liveCardWidth ?? cardWidth), room)
     }
     private static let contentMinHeight: CGFloat = 640
-    /// Najmniejsza wysokość tabeli dziennika (pasek filtrów + kilka wierszy).
-    /// Najmniejsza wysokość dziennika przy przeciąganiu panelu: pasek filtrów i nagłówek tabeli. Wcześniej 190 pt -
-    /// w niższym oknie panel był wtedy „zablokowany” na najmniejszej wysokości i uchwyt nic nie robił.
-    private static let logMinHeight: CGFloat = 80
     /// Dziennik w oknie głównym zawsze co najmniej tej wysokości (pasek filtrów, nagłówek i kilka wierszy).
     private static let logKeepHeight: CGFloat = 200
     /// Najmniejsza wysokość dolnego panelu, gdy jest pokazany.

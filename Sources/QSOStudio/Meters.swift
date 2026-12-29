@@ -20,8 +20,6 @@ enum MeterCalibration {
         Point(raw: 255, value: 60)
     ]
 
-    /// Odczyt, przy którym S-metr pokazuje S9 (znacznik na pasku).
-
     /// Moc wyjściowa (PO): odczyt -> waty (radio 100 W).
     static let powerWatts: [Point] = [
         Point(raw: 0, value: 0), Point(raw: 10, value: 0.8), Point(raw: 50, value: 8),
@@ -51,27 +49,4 @@ enum MeterCalibration {
         }
         return last.value
     }
-
-    static func sMeterText(raw: Int) -> String {
-        let db = interpolate(raw, sMeterDB)
-        if db >= 0 {
-            let over = Int((db / 10).rounded()) * 10
-            return over == 0 ? "S9" : "S9+\(over)"
-        }
-        return "S\(max(0, 9 + Int((db / 6).rounded())))"
-    }
-
-    static func powerText(raw: Int) -> String {
-        String(format: "%.0f W", interpolate(raw, powerWatts))
-    }
-
-    static func swrText(raw: Int) -> String {
-        let value = interpolate(raw, swr)
-        return value >= 10 ? "10+" : String(format: "%.1f", value)
-    }
-
-    static func percentText(raw: Int) -> String {
-        "\(Int((Double(raw) / 255 * 100).rounded()))%"
-    }
 }
-

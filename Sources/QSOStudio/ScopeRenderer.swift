@@ -239,7 +239,6 @@ final class ScopeRenderNSView: NSView {
     }
 
     private func showWaterfall(_ image: CGImage?) {
-        RenderStats.tick("wf")
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         waterfall.contents = image
@@ -408,7 +407,6 @@ final class ScopeRenderNSView: NSView {
             trace.contents = nil
             return
         }
-        RenderStats.tick("linia")
         // peak hold: tylko przy nowej ramce (nie przy przeliczeniu po zmianie rozmiaru)
         if peakHoldEnabled, record, let frames {
             if frames.generation != peakGeneration || peaks.count != values.count {
@@ -528,7 +526,6 @@ final class ScopeRenderNSView: NSView {
                                        palette: palette, heightFraction: heightFrac, tilt: tilt)
             DispatchQueue.main.async {
                 guard let self else { return }
-                RenderStats.tick("wf")
                 CATransaction.begin()
                 CATransaction.setDisableActions(true)
                 self.threeD.contents = image

@@ -222,8 +222,3 @@ final class RTTYManager: ObservableObject {
         decoder.setPaused(!decoderEnabled)
     }
 }
-
-@MainActor
-final class RTTYHolder: ObservableObject {
-    let manager = RTTYManager()
-}

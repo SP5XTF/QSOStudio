@@ -7,7 +7,6 @@ import SwiftUI
 struct QO100WBView: View {
     @ObservedObject var station: QO100Station
     @ObservedObject private var monitor = QO100WBMonitor.shared
-    @State private var signalSelection: Int?
 
     static let symbolRates = [33, 66, 125, 250, 333, 500, 1000, 1500]
 

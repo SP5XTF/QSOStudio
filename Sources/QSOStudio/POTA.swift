@@ -526,13 +526,3 @@ extension Notification.Name {
     /// Prośba o pokazanie zakładki DZIENNIK (dwuklik spotu POTA).
     static let showLogTab = Notification.Name("qsostudio.showLogTab")
 }
-
-extension POTAManager {
-    /// Pusty menedżer (bez odświeżania) - gdy skop nie dostał POTA.
-    static let idle = POTAManager()
-}
-
-@MainActor
-final class POTAHolder: ObservableObject {
-    let manager = POTAManager()
-}

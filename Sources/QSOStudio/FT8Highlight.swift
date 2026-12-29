@@ -11,7 +11,7 @@ enum FTHighlight: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// Kolory domyślne WSJT-X (tło; tekst czarny) jako 0xRRGGBB - także dla panelu zdalnego.
+    /// Kolory domyślne WSJT-X (tło; tekst czarny) jako 0xRRGGBB.
     var rgb: UInt32 {
         switch self {
         case .myCall: return 0xFF6666
@@ -38,9 +38,6 @@ enum FTHighlight: String, CaseIterable, Identifiable {
         Color(red: Double((rgb >> 16) & 0xFF) / 255, green: Double((rgb >> 8) & 0xFF) / 255,
                      blue: Double(rgb & 0xFF) / 255)
     }
-
-    /// „#RRGGBB” dla przeglądarki.
-    var hex: String { String(format: "#%06X", rgb) }
 
     var name: String {
         switch self {

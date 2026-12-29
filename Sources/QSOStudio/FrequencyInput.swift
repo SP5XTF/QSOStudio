@@ -246,56 +246,6 @@ struct ScrollWheelCatcher: NSViewRepresentable {
     }
 }
 
-/// Strzałki dla zaznaczonej cyfry (lokalny monitor klawiatury; nie działa, gdy aktywne jest pole tekstowe).
-struct ArrowKeyMonitor: NSViewRepresentable {
-    var active: Bool
-    /// Kod klawisza; zwraca true, jeśli obsłużony.
-    let onKey: (UInt16) -> Bool
-
-    func makeNSView(context: Context) -> MonitorView {
-        let view = MonitorView()
-        view.active = active
-        view.onKey = onKey
-        return view
-    }
-
-    func updateNSView(_ view: MonitorView, context: Context) {
-        view.active = active
-        view.onKey = onKey
-    }
-
-    static func dismantleNSView(_ view: MonitorView, coordinator: ()) {
-        view.removeMonitor()
-    }
-
-    final class MonitorView: NSView {
-        var active = false
-        var onKey: ((UInt16) -> Bool)?
-        private var monitor: Any?
-
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            removeMonitor()
-            guard window != nil else { return }
-            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-                guard let self, self.active, let window = self.window, event.window === window,
-                      !(window.firstResponder is NSText),                 // pisanie w polu tekstowym
-                      event.modifierFlags.intersection([.command, .option, .control]).isEmpty,
-                      self.onKey?(event.keyCode) == true else { return event }
-                return nil
-            }
-        }
-
-        func removeMonitor() {
-            if let monitor { NSEvent.removeMonitor(monitor) }
-            monitor = nil
-        }
-
-    }
-}
-
 // MARK: - Suwak z kółkiem myszy
 
 extension View {

@@ -104,8 +104,6 @@ final class LogServiceSettings: ObservableObject {
     @Published private(set) var busy = false
 
     private let defaults = UserDefaults.standard
-    private var secretCache: String?
-    private var secondSecretCache: String?
 
     private var keychainService: String { "QSOStudio.\(service.rawValue)" }
     private func key(_ name: String) -> String { "svc.\(service.rawValue).\(name)" }
@@ -127,37 +125,27 @@ final class LogServiceSettings: ObservableObject {
         lastUpload = d.object(forKey: prefix + "lastUpload") as? Date
     }
 
-    // MARK: - Sekrety (pęk kluczy; odczyt najwyżej raz na sesję)
+    // MARK: - Sekrety (pęk kluczy; w pamięci trzyma je `Keychain`)
 
     func setSecret(_ value: String) {
         guard !value.isEmpty else { return }
         Keychain.set(value, service: keychainService, account: "secret")
-        secretCache = value
         hasSecret = true
     }
 
     func setSecondSecret(_ value: String) {
         guard !value.isEmpty else { return }
         Keychain.set(value, service: keychainService, account: "secret2")
-        secondSecretCache = value
         hasSecondSecret = true
     }
 
-    func secret() -> String? {
-        if secretCache == nil { secretCache = Keychain.get(service: keychainService, account: "secret") }
-        return secretCache
-    }
+    func secret() async -> String? { await Keychain.get(service: keychainService, account: "secret") }
 
-    func secondSecret() -> String? {
-        if secondSecretCache == nil { secondSecretCache = Keychain.get(service: keychainService, account: "secret2") }
-        return secondSecretCache
-    }
+    func secondSecret() async -> String? { await Keychain.get(service: keychainService, account: "secret2") }
 
     func forgetCredentials() {
         Keychain.delete(service: keychainService, account: "secret")
         Keychain.delete(service: keychainService, account: "secret2")
-        secretCache = nil
-        secondSecretCache = nil
         hasSecret = false
         hasSecondSecret = false
         autoUpload = false
@@ -490,7 +478,7 @@ final class LogUploader: ObservableObject {
     /// Club Log delete.php (dokumentacja Club Log): email, password, callsign (dziennik), dxcall, datetime
     /// „RRRR-MM-DD GG:MM:SS” - dokładnie czas wysłany (TIME_ON z sekundami), bandid (20, 70 = 70 cm…), api.
     private func deleteClubLog(_ qso: QSO, _ cfg: LogServiceSettings) async -> UploadResult {
-        guard !cfg.account.isEmpty, !cfg.callsign.isEmpty, let password = cfg.secret(), let apiKey = cfg.secondSecret() else {
+        guard !cfg.account.isEmpty, !cfg.callsign.isEmpty, let password = await cfg.secret(), let apiKey = await cfg.secondSecret() else {
             return .failed(L("uzupełnij Club Log w „Usługach online”"))
         }
         if let halted = clubLogHalted { return .failed(L("Club Log wstrzymany po błędzie ({1})", halted)) }
@@ -522,7 +510,7 @@ final class LogUploader: ObservableObject {
     /// QRZ Logbook: ACTION=DELETE&LOGIDS=… Numer łączności zapamiętany przy wysyłce, a dla starszych - wyszukany
     /// w QRZ (FETCH po znaku) po paśmie i czasie (±2 min), żeby nie usunąć innej łączności z tą stacją.
     private func deleteQRZ(_ qso: QSO, _ cfg: LogServiceSettings) async -> UploadResult {
-        guard let key = cfg.secret() else { return .failed(L("Brak klucza API")) }
+        guard let key = await cfg.secret() else { return .failed(L("Brak klucza API")) }
         var logID = qso.extra[Self.qrzIDField]
         if logID == nil || logID?.isEmpty == true { logID = await findQRZLogID(qso, key: key) }
         guard let logID, !logID.isEmpty else { return .failed(L("nie znaleziono tej łączności w QRZ Logbook")) }
@@ -550,7 +538,7 @@ final class LogUploader: ObservableObject {
 
     /// QRZ Logbook: POST KEY, ACTION=INSERT, ADIF; odpowiedź „RESULT=OK&LOGID=…” albo „RESULT=FAIL&REASON=…”.
     private func uploadQRZ(_ qso: QSO, _ cfg: LogServiceSettings) async -> UploadResult {
-        guard let key = cfg.secret() else { return .failed(L("Brak klucza API")) }
+        guard let key = await cfg.secret() else { return .failed(L("Brak klucza API")) }
         let response = await Self.post("https://logbook.qrz.com/api",
                                        ["KEY": key, "ACTION": "INSERT", "ADIF": ADIF.record(qso, forUpload: true)])
         guard let body = response.body else { return .failed(response.error ?? L("Brak odpowiedzi")) }
@@ -565,7 +553,7 @@ final class LogUploader: ObservableObject {
     }
 
     private func testQRZ(_ cfg: LogServiceSettings) async -> UploadResult {
-        guard let key = cfg.secret() else { return .failed(L("Brak klucza API")) }
+        guard let key = await cfg.secret() else { return .failed(L("Brak klucza API")) }
         let response = await Self.post("https://logbook.qrz.com/api", ["KEY": key, "ACTION": "STATUS"])
         guard let body = response.body else { return .failed(response.error ?? L("Brak odpowiedzi")) }
         let fields = Self.queryFields(body)
@@ -575,7 +563,7 @@ final class LogUploader: ObservableObject {
 
     /// eQSL: POST EQSL_USER, EQSL_PSWD, ADIFData; odpowiedź HTML z „Result: N out of M records added”.
     private func uploadEQSL(_ qso: QSO, _ cfg: LogServiceSettings) async -> UploadResult {
-        guard let password = cfg.secret() else { return .failed(L("Brak hasła")) }
+        guard let password = await cfg.secret() else { return .failed(L("Brak hasła")) }
         var extra: [String: String] = [:]
         if !cfg.location.isEmpty { extra["APP_EQSL_QTH_NICKNAME"] = cfg.location }
         let adif = ADIF.header() + ADIF.record(qso, forUpload: true, extra: extra)
@@ -592,7 +580,7 @@ final class LogUploader: ObservableObject {
     }
 
     private func testEQSL(_ cfg: LogServiceSettings) async -> UploadResult {
-        guard let password = cfg.secret() else { return .failed(L("Brak hasła")) }
+        guard let password = await cfg.secret() else { return .failed(L("Brak hasła")) }
         let response = await Self.get("https://www.eqsl.cc/qslcard/DisplayLastUploadDate.cfm",
                                       ["UserName": cfg.account, "Password": password])
         guard let body = response.body else { return .failed(response.error ?? L("Brak odpowiedzi")) }
@@ -603,7 +591,7 @@ final class LogUploader: ObservableObject {
 
     /// Club Log (czas rzeczywisty): POST email, password, callsign, adif, api; „OK” albo „Dupe”.
     private func uploadClubLog(_ qso: QSO, _ cfg: LogServiceSettings) async -> UploadResult {
-        guard let password = cfg.secret(), let apiKey = cfg.secondSecret() else { return .failed(L("Brak hasła lub klucza API")) }
+        guard let password = await cfg.secret(), let apiKey = await cfg.secondSecret() else { return .failed(L("Brak hasła lub klucza API")) }
         let response = await Self.post("https://clublog.org/realtime.php",
                                        ["email": cfg.account, "password": password, "callsign": cfg.callsign,
                                         "adif": ADIF.record(qso, forUpload: true), "api": apiKey])
@@ -619,7 +607,7 @@ final class LogUploader: ObservableObject {
     /// Club Log, paczka (zaległe): plik ADIF przez putlogs.php (multipart: file, email, password, callsign, api).
     /// Kod 200 = plik przyjęty (Club Log przetwarza go w tle); inny kod = błąd z treścią odpowiedzi.
     private func uploadClubLogFile(_ qsos: [QSO], _ cfg: LogServiceSettings) async -> UploadResult {
-        guard let password = cfg.secret(), let apiKey = cfg.secondSecret() else { return .failed(L("Brak hasła lub klucza API")) }
+        guard let password = await cfg.secret(), let apiKey = await cfg.secondSecret() else { return .failed(L("Brak hasła lub klucza API")) }
         let adif = ADIF.header() + "\n" + qsos.sorted { $0.start < $1.start }
             .map { ADIF.record($0, forUpload: true) }.joined(separator: "\n") + "\n"
         let response = await Self.postMultipart("https://clublog.org/putlogs.php",
@@ -636,7 +624,7 @@ final class LogUploader: ObservableObject {
 
     /// HRDLog.net: POST Callsign (znak podstawowy), Code (kod wysyłania), App, ADIFData; „<insert>1</insert>”.
     private func uploadHRDLog(_ qso: QSO, _ cfg: LogServiceSettings) async -> UploadResult {
-        guard let code = cfg.secret() else { return .failed(L("Brak kodu wysyłania")) }
+        guard let code = await cfg.secret() else { return .failed(L("Brak kodu wysyłania")) }
         let response = await Self.post("https://robot.hrdlog.net/NewEntry.aspx",
                                        ["Callsign": QRZClient.baseCall(cfg.callsign), "Code": code, "App": "QSOStudio",
                                         "ADIFData": ADIF.record(qso, forUpload: true)])
@@ -653,7 +641,7 @@ final class LogUploader: ObservableObject {
 
     /// Cloudlog / Wavelog: POST {serwer}/index.php/api/qso (JSON: key, station_profile_id, type=adif, string).
     private func uploadCloudlog(_ qso: QSO, _ cfg: LogServiceSettings) async -> UploadResult {
-        guard let key = cfg.secret() else { return .failed(L("Brak klucza API")) }
+        guard let key = await cfg.secret() else { return .failed(L("Brak klucza API")) }
         let base = cfg.location.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
         let payload: [String: Any] = ["key": key, "station_profile_id": cfg.path, "type": "adif",
                                       "string": ADIF.record(qso, forUpload: true)]
@@ -670,7 +658,7 @@ final class LogUploader: ObservableObject {
     }
 
     private func testCloudlog(_ cfg: LogServiceSettings) async -> UploadResult {
-        guard let key = cfg.secret() else { return .failed(L("Brak klucza API")) }
+        guard let key = await cfg.secret() else { return .failed(L("Brak klucza API")) }
         let base = cfg.location.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
         let response = await Self.get(base + "/index.php/api/auth/" + key, [:])
         guard let body = response.body else { return .failed(response.error ?? L("Brak odpowiedzi")) }
@@ -728,7 +716,7 @@ final class LogUploader: ObservableObject {
     }
 
     private func uploadWRL(_ qso: QSO, _ cfg: LogServiceSettings) async -> UploadResult {
-        guard let key = cfg.secret() else { return .failed(L("Brak klucza API")) }
+        guard let key = await cfg.secret() else { return .failed(L("Brak klucza API")) }
         guard qso.freqHz > 0 else { return .failed(L("World Radio League wymaga częstotliwości - uzupełnij ją w edycji łączności")) }
         var body = Self.wrlFields(qso)
         body["programId"] = "QSOStudio"
@@ -747,14 +735,14 @@ final class LogUploader: ObservableObject {
     }
 
     private func patchWRL(_ qso: QSO, id: String, _ cfg: LogServiceSettings) async -> UploadResult {
-        guard let key = cfg.secret() else { return .failed(L("Brak klucza API")) }
+        guard let key = await cfg.secret() else { return .failed(L("Brak klucza API")) }
         let response = await Self.sendJSON("PATCH", Self.wrlBase + "/contacts/" + id, Self.wrlFields(qso), bearer: key)
         guard response.status == 200 else { return .failed(Self.wrlError(response)) }
         return .sent(L("Poprawka {1} wysłana do World Radio League", qso.call))
     }
 
     private func testWRL(_ cfg: LogServiceSettings) async -> UploadResult {
-        guard let key = cfg.secret() else { return .failed(L("Brak klucza API")) }
+        guard let key = await cfg.secret() else { return .failed(L("Brak klucza API")) }
         let response = await Self.sendJSON("GET", Self.wrlBase + "/me", nil, bearer: key)
         guard response.status == 200, let text = response.body,
               let json = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any],
@@ -803,7 +791,7 @@ final class LogUploader: ObservableObject {
         var arguments = ["-x", "-d", "-u", "-a", "compliant", "-l", location]
         // hasło w linii poleceń tylko na wyraźne życzenie (widoczne dla innych procesów); bez niego TQSL,
         // jeśli certyfikat ma hasło, pyta o nie sam w swoim okienku
-        if cfg.passPasswordToTQSL, let password = cfg.secret(), !password.isEmpty { arguments += ["-p", password] }
+        if cfg.passPasswordToTQSL, let password = await cfg.secret(), !password.isEmpty { arguments += ["-p", password] }
         arguments.append(file.path)
         let result = await Self.run(TQSLPaths.executable(cfg.path), arguments)
         return Self.interpretTQSL(result.output, exitCode: result.exitCode, count: qsos.count)

@@ -153,7 +153,6 @@ struct SideLogsView: View {
     @State private var selectedLog: UUID?
     @State private var selection = Set<QSO.ID>()
     @State private var editing: QSO?
-    @State private var renaming = ""
     @State private var confirmDeleteLog = false
     @State private var confirmDeleteQSOs = false
     @State private var info: String?

@@ -20,6 +20,7 @@ zamiennikami (CoreLocation, Combine, Network).
 | Położenie stacji (27) | prawdziwy `CallLookup` z podstawionym QRZ i mapami: lokator, miejscowość, środek kraju, zmiana znaku w trakcie szukania |
 | Tabela dziennika (15) | kiedy budować tabelę od nowa zamiast dodawać tysiące wierszy; domyślny okres 30 dni i szukanie |
 | Mapa „Jak mnie słychać” (20) | stała kolejność odbiorców przy równych czasach; na mapie podmieniane są tylko zmienione stacje |
+| Pęk kluczy (80) | prawdziwy `KeychainVault` i podstawiony pęk: przenoszenie, odmowy, przerwanie po każdym kroku, błędy zapisu, wiele wątków |
 | Druk QSL (12) | grupowanie łączności na kartach i etykietach |
 
 Nie są tu testowane widoki SwiftUI, rysowanie PDF (AppKit) ani dźwięk klucznika (AVFoundation).

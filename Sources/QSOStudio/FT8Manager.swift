@@ -400,22 +400,19 @@ final class FT8Manager: ObservableObject {
 
     private func pushLevels() { receiver.setWaterfallLevels(brightness: brightness, contrast: contrast) }
 
-    /// Wodospad liczony, gdy ogląda go okno FT8 na Macu albo panel zdalny (niezależnie - wyłączenie w jednym
-    /// miejscu nie wyłącza w drugim).
+    /// Wodospad liczony tylko wtedy, gdy ogląda go okno FT8.
     /// Ile widoków wodospadu jest na ekranie (środek okna i panel FT8 mogą się na chwilę nakładać przy przełączaniu -
     /// zwykła flaga kończyła się „wyłączonym” wodospadem, gdy nowy widok pojawił się przed zniknięciem starego).
     private var macWaterfallViewers = 0
     private var macWaterfallVisible: Bool { macWaterfallViewers > 0 }
-    private var remoteWaterfallWanted = false
     func setWaterfallVisible(_ visible: Bool) {
         macWaterfallViewers = max(0, macWaterfallViewers + (visible ? 1 : -1))
         applyWaterfallWanted()
     }
     /// Po włączeniu/wyłączeniu dekodowania - ponowne ustalenie, czy odbiornik liczy wodospad.
     func refreshWaterfall() { applyWaterfallWanted() }
-    func setRemoteWaterfall(_ wanted: Bool) { remoteWaterfallWanted = wanted; applyWaterfallWanted() }
     private func applyWaterfallWanted() {
-        receiver.setWaterfallWanted((macWaterfallVisible || remoteWaterfallWanted) && enabled)
+        receiver.setWaterfallWanted(macWaterfallVisible && enabled)
     }
 
     func clearActivity() {
@@ -654,11 +651,6 @@ final class FT8Manager: ObservableObject {
 @MainActor
 final class FT8WaterfallModel: ObservableObject {
     @Published var frame: FTWaterfallFrame?
-}
-
-@MainActor
-final class FT8Holder: ObservableObject {
-    let manager = FT8Manager()
 }
 
 /// Jednorazowe zapytanie SNTP (RFC 4330): różnica między zegarem Maca a serwerem czasu.
