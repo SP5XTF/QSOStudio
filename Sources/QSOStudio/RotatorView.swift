@@ -64,9 +64,10 @@ struct RotorCompass: View {
             .gesture(SpatialTapGesture().onEnded { value in
                 let dx = value.location.x - center.x, dy = value.location.y - center.y
                 guard (dx * dx + dy * dy).squareRoot() > 10 else { return }
-                var bearing = atan2(dx, -dy) * 180 / .pi
+                var bearing: Double = atan2(Double(dx), Double(-dy)) * 180.0 / Double.pi
                 if bearing < 0 { bearing += 360 }
-                rotator.rotate(to: (bearing / 5).rounded() * 5)            // co 5°
+                let rounded: Double = (bearing / 5.0).rounded() * 5.0      // co 5°
+                rotator.rotate(to: rounded)
             })
             .help(L("Kliknij, aby obrócić antenę na ten kierunek (co 5°)"))
         }

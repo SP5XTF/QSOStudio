@@ -1053,9 +1053,13 @@ final class IcomDriver: SerialRigDriver, RigDriver {
         if on {
             enqueue([0x1C, 0x00, 0x01])
         } else {
-            // odbiór ma pierwszeństwo przed wszystkim w kolejce, a ramka idzie od razu (nie czeka na odpowiedź)
-            commands.removeAll { $0.first == 0x17 || $0 == [0x1C, 0x00, 0x01] }
-            port.write(bytes: frame([0x1C, 0x00, 0x00]))
+            // odbiór ma pierwszeństwo przed wszystkim w kolejce. Gdy radio jest w trakcie odpowiedzi na poprzednią
+            // ramkę, RX idzie od razu i jeszcze raz po tej odpowiedzi - wysłane w jej trakcie potrafi zginąć (radio
+            // zostawało wtedy na nadawaniu)
+            commands.removeAll { $0.first == 0x17 || $0 == [0x1C, 0x00, 0x01] || $0 == [0x1C, 0x00, 0x00] }
+            if awaiting != nil { port.write(bytes: frame([0x1C, 0x00, 0x00])) }
+            commands.insert([0x1C, 0x00, 0x00], at: 0)
+            pump()
         }
         onLog?(on ? "→ CI-V: TX" : "→ CI-V: RX")
     }

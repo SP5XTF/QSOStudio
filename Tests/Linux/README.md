@@ -14,7 +14,7 @@ zamiennikami (CoreLocation, Combine, Network).
 | Rotor (14) | `RotctldBackend` z prawdziwym `rotctld -m 1` i `HamlibRotorBackend` z prawdziwą `libhamlib` (wirtualny rotor, błędy portu i modelu) |
 | ON4KST (19) | cała klasa `KSTChat` z podstawionym serwerem (`kst/server.py`): logowanie, pokój, `/set qra`, `/sh us`, wiadomości, wzmianki, błędne hasło |
 | Strażnik zawieszeń (9) | `HangWatchdog`: wykrycie, jeden wpis na zawieszenie, wpis po odwieszeniu; odstępy prób radia w tle |
-| Łączenie z radiem (35) | prawdziwe `RigController` i `RigctldDriver`, sterownik podstawiony i serwer TCP: odstępy prób, jeden wpis w dzienniku, „połączone” dopiero po odczycie, *Połącz* / *Rozłącz*, port szeregowy, kilka radiostacji |
+| Łączenie z radiem (42) | prawdziwe `RigController` i `RigctldDriver`, sterownik podstawiony i serwer TCP: odstępy prób, jeden wpis w dzienniku, „połączone” dopiero po odczycie, *Połącz* / *Rozłącz*, port szeregowy, kilka radiostacji |
 | Zawody (277) | terminy kalendarza 2026-2027, plik .ics, punktacja i mnożniki nowych zawodów, Cabrillo |
 | Bandmapa (19) | układ poziomy: kolumny spotów nie nachodzą na siebie, nic nie ginie, zostają najnowsze spoty |
 | Filtr krajów i sekwencer FT8 (45) | reguły `CountryFilterRules`, prawdziwy sekwencer FT8 (`call`, `sequence`, `respond`, `prepareTX`), komunikaty łączone „… RR73; …” i stacja, do której liczona jest odległość na listach |

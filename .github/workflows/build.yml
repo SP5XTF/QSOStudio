@@ -39,7 +39,7 @@ jobs:
           {
             echo "## Build macOS"
             echo
-            ERR=$(grep -c ": error:" build.log || true)
+            ERR=$(grep ": error:" build.log | sort -u | wc -l | tr -d ' ')
             WARN=$(grep ": warning:" build.log | sort -u | wc -l | tr -d ' ')
             echo "Błędy: **$ERR**, ostrzeżenia: **$WARN**"
             echo

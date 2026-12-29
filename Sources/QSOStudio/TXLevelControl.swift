@@ -32,9 +32,11 @@ struct TXLevelControl: View {
                 .font(.caption.monospacedDigit()).frame(width: 52, alignment: .trailing)
         }
         .help(L("Poziom dźwięku nadawania: tłumienie 0 … -20 dB. Ustaw tak, żeby ALC prawie nie wychylało przy pełnej mocy. Kółko myszy nad suwakiem: krok 0,5 dB."))
-        ALCMeterView(meters: cat.meters, transmitting: cat.transmitting, fm: isFM)
-        if isFM {
-            Text(L("FM: ALC nie zależy od poziomu TX"))
+        if !isFM {
+            ALCMeterView(meters: cat.meters, transmitting: cat.transmitting)
+        } else {
+            // w FM ALC stoi w miejscu niezależnie od suwaka - miernik obok niego wyglądał na zepsuty (IC-9700)
+            Text(L("FM: poziom TX zmienia dewiację, nie ALC"))
                 .font(.caption2).foregroundStyle(.secondary).fixedSize()
                 .help(L("W FM moc jest stała, a poziom dźwięku zmienia dewiację. ALC pokazuje wtedy tylko regulację mocy, więc nie nadaje się do ustawiania poziomu. Ustaw go tak, żeby odbiorca nie słyszał zniekształceń."))
         }

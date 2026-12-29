@@ -192,6 +192,11 @@ struct SSTVView: View {
         return ![.dataU, .dataL, .dataFM].contains(mode)
     }
 
+    private var isFM: Bool {
+        guard let mode = cat.activeMode else { return false }
+        return mode == .fm || mode == .fmN || mode == .dataFM
+    }
+
     private var transmitPanel: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(L("NADAWANIE")).font(.caption.bold()).foregroundStyle(Theme.header)
@@ -253,7 +258,9 @@ struct SSTVView: View {
                     .foregroundStyle(sstv.txOK ? Theme.ok : .orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text(L("SSTV to ciągła nośna przez 1–3 minuty - zmniejsz moc (np. 25–50 W) i obserwuj ALC: poziom audio ustaw tak, żeby ALC ledwie się ruszało."))
+            Text(isFM
+                 ? L("SSTV to ciągła nośna przez 1–3 minuty - zmniejsz moc (np. 25–50 W). W FM poziom TX ustaw według odbiorcy: obraz ma być czysty, a dźwięk nieprzesterowany. ALC nie jest tu wskazówką.")
+                 : L("SSTV to ciągła nośna przez 1–3 minuty - zmniejsz moc (np. 25–50 W) i obserwuj ALC: poziom audio ustaw tak, żeby ALC ledwie się ruszało."))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

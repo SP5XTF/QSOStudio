@@ -116,6 +116,10 @@ final class RigController: ObservableObject {
     private var peakAt = Date.distantPast
     private var pollCycle = 0
     private var localTXChange = Date.distantPast
+    /// Zwolnienie PTT niepotwierdzone jeszcze przez radio: chwila wysłania RX i czy radio po niej nadal zgłasza nadawanie.
+    private var releaseSentAt: Date?
+    private var releaseStillTX = false
+    private var releaseTask: Task<Void, Never>?
     /// Odpowiedzi na `query` (komendy tekstowe Yaesu/Kenwood/Elecraft).
     private struct QueryWaiter {
         let id: UUID
@@ -326,6 +330,7 @@ final class RigController: ObservableObject {
     }
 
     func disconnect() {
+        endReleaseCheck()
         if isConnected, let driver { sendPTT(false, driver) } // zawsze zwolnij nadawanie przed zamknięciem portu
         PTTLinePort.shared.releaseAll()
         txWatchdog?.cancel()
@@ -463,6 +468,9 @@ final class RigController: ObservableObject {
         }
         if let power = reading.powerSetting, power != powerSetting { powerSetting = power }
         if let tuner = reading.tunerOn, tuner != tunerOn { tunerOn = tuner }
+        if let tx = reading.transmitting, let sent = releaseSentAt {
+            if tx { releaseStillTX = true } else if Date().timeIntervalSince(sent) > 0.25 { endReleaseCheck() }
+        }
         // stan nadawania z radia - nie zaraz po własnym PTT (radio przełącza się z opóźnieniem)
         if let tx = reading.transmitting, Date().timeIntervalSince(localTXChange) > 1.0, tx != transmitting {
             transmitting = tx
@@ -482,7 +490,11 @@ final class RigController: ObservableObject {
         localTXChange = Date()
         txWatchdog?.cancel()
         txWatchdog = nil
-        guard on else { return }
+        guard on else {
+            confirmRelease()
+            return
+        }
+        endReleaseCheck()
         if peakHold < 0 { meters.peakDB = nil }               // przytrzymanie „do PTT” - nowa runda
         meters.swr = 0
         meters.watts = 0
@@ -494,10 +506,49 @@ final class RigController: ObservableObject {
             if let driver = self.driver { self.sendPTT(false, driver) }
             self.driver?.stopMorse()
             self.transmitting = false
+            self.confirmRelease()
             self.status = L("Limit czasu nadawania ({1} s) - nadawanie zakończone", Int(limit))
             self.appendLog(L("! limit czasu nadawania, PTT zwolnione"))
             self.txTimeoutCount += 1
         }
+    }
+
+    /// Radio może zgubić komendę RX (kolizja z odpytywaniem, zakłócenia na USB) i nadawać dalej, choć program uważa
+    /// nadawanie za zakończone. Dopóki radio samo zgłasza nadawanie po naszym zwolnieniu PTT, RX jest powtarzane:
+    /// co 0,5 s, a po 10 próbach co 2 s. Pierwszy odczyt „odbiór” kończy sprawdzanie, więc PTT z mikrofonu radia
+    /// naciśnięte później nie jest ruszane. Radio, które nie podaje stanu nadawania, nie dostaje powtórek.
+    private func confirmRelease() {
+        endReleaseCheck()
+        releaseSentAt = Date()
+        releaseTask = Task { @MainActor [weak self] in
+            var attempts = 0
+            while attempts < 60 {
+                try? await Task.sleep(nanoseconds: attempts < 10 ? 500_000_000 : 2_000_000_000)
+                guard !Task.isCancelled, let self, self.releaseSentAt != nil, let driver = self.driver else { return }
+                guard self.releaseStillTX else {
+                    if attempts == 0 { attempts = 1 }          // brak odczytu stanu - czekamy na niego
+                    if Date().timeIntervalSince(self.releaseSentAt ?? Date()) > 5 { self.endReleaseCheck(); return }
+                    continue
+                }
+                attempts += 1
+                self.releaseStillTX = false                    // następna próba tylko po nowym odczycie „nadaje”
+                self.releaseSentAt = Date()
+                if attempts <= 2 { AppLog.warn("PTT", "radio nadal nadaje po zwolnieniu PTT - powtarzam RX") }
+                if attempts == 10 {
+                    AppLog.error("PTT", "radio nadal nadaje mimo 10 prób zwolnienia PTT")
+                    self.status = L("Radio nadal nadaje mimo zwolnienia PTT - przełącz je na odbiór ręcznie")
+                }
+                self.sendPTT(false, driver)
+            }
+            self?.endReleaseCheck()
+        }
+    }
+
+    private func endReleaseCheck() {
+        releaseTask?.cancel()
+        releaseTask = nil
+        releaseSentAt = nil
+        releaseStillTX = false
     }
 
     /// PTT komendą CAT albo linią DTR/RTS (profil radia: PTT przez linię). Linia na porcie CAT - przez otwarty
@@ -623,7 +674,10 @@ final class RigController: ObservableObject {
     }
 
     /// Klucz CW radia: kawałek tekstu, prędkość, natychmiastowe zatrzymanie.
-    func sendMorse(_ text: String) { driver?.sendMorse(text) }
+    func sendMorse(_ text: String) {
+        endReleaseCheck()                                      // klucz radia zaczyna nowe nadawanie
+        driver?.sendMorse(text)
+    }
     func setKeyerSpeed(_ wpm: Int) { driver?.setKeyerSpeed(wpm) }
     func stopMorse() { driver?.stopMorse() }
 
@@ -883,6 +937,7 @@ final class RigController: ObservableObject {
 
     /// Aktywne radio do tła: zostaje połączone, odpytywane rzadziej.
     private func park(_ current: RigDriver, id: UUID) {
+        endReleaseCheck()
         if transmitting { sendPTT(false, current) }
         txWatchdog?.cancel()
         txWatchdog = nil

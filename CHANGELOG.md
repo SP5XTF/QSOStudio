@@ -1,5 +1,10 @@
 # Historia zmian
 
+## 1.0.8 – 2026-12-29
+
+- **Radio zostawało na nadawaniu** (raport z 29.12, IC-9700, wersja 1.0.7) – po wysłaniu obrazu SSTV program wysłał RX tylko raz, a radio dalej zgłaszało nadawanie. Teraz, dopóki radio po zwolnieniu PTT nadal nadaje, program powtarza RX, a gdy 10 prób nie pomoże, pokazuje ostrzeżenie. Dotyczy każdego nadawania z programu i wszystkich radiostacji, które podają stan nadawania. W Icomach RX wysłane w trakcie odpowiedzi radia jest od razu powtarzane po niej.
+- **SSTV, RTTY i PSK w FM** – wskaźnik ALC przy suwaku *Poziom TX* jest ukryty, bo w FM stoi w miejscu niezależnie od poziomu i wyglądał na zepsuty (nagranie z 29.12, IC-9700). Opis pod panelem SSTV nie każe już w FM ustawiać poziomu według ALC, tylko według odbiorcy.
+
 ## 1.0.7 – 2026-12-29
 
 ### SSTV: nadawanie (zgłoszenie z 29.12, IC-9700, wersja 1.0.6)
@@ -36,6 +41,10 @@
 - **Pozostałości po FT710Control** – usunięte nieużywane fragmenty: wyświetlacz VFO, suwaki i wykres filtra FT-710, stara mapa propagacji, licznik odświeżeń ekranu (zbierał dane, których nic nie pokazywało) i kod pod panel zdalny, którego w QSO Studio nie ma.
 - **Słownik angielski** – usunięte 383 tłumaczenia tekstów, których program już nie wyświetla, i 11 powtórzonych.
 - **Opis korektora nadawania** nie wspomina już o mikrofonie panelu zdalnego.
+
+### Budowanie na GitHubie
+- **Róża rotora** – najnowszy Xcode odrzucał obliczenie kierunku po kliknięciu w różę („ambiguous use of operator '*'”). Typy są teraz podane wprost, a działanie jest bez zmian.
+- **Podsumowanie buildu** liczy każdy błąd raz. Dotąd powtórzenia tego samego błędu zawyżały liczbę (24 zamiast 1).
 
 ## 1.0.6 – 2026-12-29
 

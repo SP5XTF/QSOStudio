@@ -127,6 +127,28 @@ final class Server: @unchecked Sendable {
     check(last.sent.contains("T 0") && !rig.transmitting, "zerwanie przy nadawaniu zwalnia PTT")
     rig.userDisconnect()
 
+    print(" zwolnienie PTT")
+    rig.select(s.id); rig.connect(); let r = made.last!
+    r.onReading?(RigReading(freqHz: 14_010_000))
+    func rx() -> Int { r.sent.filter { $0 == "T 0" }.count }
+    rig.ptt(true); await wait(0.1); rig.ptt(false)
+    r.onReading?(RigReading(transmitting: true)); await wait(0.7)
+    check(rx() == 2, "radio dalej nadaje: RX powtórzone", "\(rx())")
+    await wait(0.7); check(rx() == 2, "bez nowego odczytu nie powtarza", "\(rx())")
+    r.onReading?(RigReading(transmitting: true)); await wait(0.6)
+    check(rx() == 3, "nadal nadaje: kolejne RX", "\(rx())")
+    r.onReading?(RigReading(transmitting: false)); await wait(0.1)
+    r.onReading?(RigReading(transmitting: true)); await wait(1.2)
+    check(rx() == 3 && rig.transmitting, "mikrofon radia po potwierdzonym odbiorze nietknięty", "\(rx())")
+    rig.ptt(true); rig.ptt(false); r.onReading?(RigReading(transmitting: true)); rig.ptt(true)
+    let before = rx(); await wait(1.2)
+    check(rx() == before && rig.transmitting, "nowe nadawanie kasuje powtarzanie")
+    rig.ptt(false)
+    for _ in 0..<56 { r.onReading?(RigReading(transmitting: true)); await wait(0.1) }
+    check(rig.status.contains("nadal nadaje"), "ostrzeżenie po 10 próbach", rig.status)
+    rig.userDisconnect(); let closed = rx(); await wait(0.8)
+    check(rx() == closed, "po rozłączeniu bez powtórek")
+
     print(" kilka radiostacji")
     rig.profiles[0].bands = ["2m"]; rig.profiles[1].bands = ["20m"]
     rig.multiRadio = true; rig.connect(); let ft = made.last!; ft.onReading?(RigReading(freqHz: 14_010_000))
