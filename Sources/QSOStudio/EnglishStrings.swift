@@ -520,7 +520,7 @@ let baseEnglishStrings: [String: String] = [
     "Odebrane obrazy pojawią się tutaj": "Received images will appear here",
     "Odebrano część obrazu: {1} (sygnał zanikł)": "Received part of the image: {1} (signal lost)",
     "Odebrano: {1}": "Received: {1}",
-    "Odeślij": "Reply",
+    "Odeślij": "Send back",
     "Odległość": "Distance",
     "Odsłuch: ponowne uruchamianie ({1}) - {2}": "Monitoring: restarting ({1}) – {2}",
     "Odsłuch: {1}": "Monitoring: {1}",

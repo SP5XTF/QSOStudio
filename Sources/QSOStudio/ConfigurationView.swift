@@ -56,7 +56,7 @@ struct ConfigurationView: View {
             case .services: return L("Wysyłanie łączności i pobieranie potwierdzeń: LoTW, eQSL, QRZ Logbook, Club Log, HRDLog, WRL.")
             case .alerts: return L("Powiadomienia o stacjach i krajach: rodzaje alertów, źródła (DX Cluster, POTA, QSL), dźwięk, obserwowane znaki.")
             case .catShare: return L("Serwer zgodny z Hamlib rigctld (127.0.0.1:4532): WSJT-X, JTDX i inne programy sterują aktywnym radiem przez QSO Studio.")
-            case .program: return L("Język programu i skróty klawiszowe (m.in. klawisz PTT).")
+            case .program: return L("Język programu, motyw (jasny, ciemny albo jak w systemie) i skróty klawiszowe (m.in. klawisz PTT).")
             }
         }
     }
@@ -141,9 +141,10 @@ struct ConfigurationView: View {
     }
 }
 
-/// Dział „Program”: język.
+/// Dział „Program”: język, motyw, skróty.
 struct ProgramSettings: View {
     @AppStorage(AppLanguage.storageKey) private var languageCode = AppLanguage.current.rawValue
+    @AppStorage(AppTheme.storageKey) private var themeRaw = AppTheme.dark.rawValue
     @AppStorage("ptt.key") private var pttKey = PTTKey.none.rawValue
     @AppStorage("ptt.toggle") private var pttToggle = false
     @AppStorage("freq.weight") private var freqWeight = "light"
@@ -156,6 +157,14 @@ struct ProgramSettings: View {
             }
             Text(L("Język interfejsu i komunikatów (polski albo angielski). Menu systemowe (File, Edit, Window…) zmienia język po ponownym uruchomieniu programu."))
                 .font(.caption).foregroundStyle(.secondary)
+            Picker(L("Motyw"), selection: $themeRaw) {
+                ForEach(AppTheme.allCases) { Text($0.name).tag($0.rawValue) }
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: themeRaw) { AppTheme.saved($0).apply() }
+            Text(L("Zmienia się od razu we wszystkich oknach. Skopy, wodospady i mapy zostają ciemne, bo na ciemnym tle lepiej widać słabe sygnały."))
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             Picker(L("Cyfry częstotliwości"), selection: $freqWeight) {
                 Text(L("lekkie")).tag("light")
                 Text(L("zwykłe")).tag("regular")

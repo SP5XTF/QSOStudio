@@ -320,7 +320,7 @@ struct SWRSweepView: View {
                     Text(live).font(.callout.monospacedDigit()).foregroundStyle(Theme.accent)
                 }
                 if let message = sweep.message.map(Lr) {
-                    Text(message).font(.callout).foregroundStyle(sweep.running ? Color.primary : .orange)
+                    Text(message).font(.callout).foregroundStyle(sweep.running ? Color.primary : Theme.warn)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -403,8 +403,8 @@ struct SWRSweepView: View {
         let highMHz = Double(measurement?.points.last?.hz ?? bandRange?.high ?? 1) / 1_000_000
         let padding = max((highMHz - lowMHz) * 0.02, 0.0005)
         return Chart {
-            RuleMark(y: .value("SWR", 1.5)).foregroundStyle(.green.opacity(0.5)).lineStyle(StrokeStyle(dash: [4, 3]))
-            RuleMark(y: .value("SWR", 2.0)).foregroundStyle(.orange.opacity(0.6)).lineStyle(StrokeStyle(dash: [4, 3]))
+            RuleMark(y: .value("SWR", 1.5)).foregroundStyle(Theme.green.opacity(0.5)).lineStyle(StrokeStyle(dash: [4, 3]))
+            RuleMark(y: .value("SWR", 2.0)).foregroundStyle(Theme.warn.opacity(0.6)).lineStyle(StrokeStyle(dash: [4, 3]))
             if let compare {
                 ForEach(compare.points, id: \.hz) { point in
                     LineMark(x: .value("MHz", Double(point.hz) / 1_000_000), y: .value("SWR", point.swr),
@@ -420,27 +420,28 @@ struct SWRSweepView: View {
                         .foregroundStyle(Theme.accent)
                         .interpolationMethod(.monotone)
                     PointMark(x: .value("MHz", Double(point.hz) / 1_000_000), y: .value("SWR", point.swr))
-                        .foregroundStyle(point.swr >= 2 ? Color.orange : Theme.accent)
+                        .foregroundStyle(point.swr >= 2 ? Theme.warn : Theme.accent)
                         .symbolSize(18)
                 }
                 if let hovered {
                     RuleMark(x: .value("MHz", Double(hovered.hz) / 1_000_000))
-                        .foregroundStyle(.white.opacity(0.35))
+                        .foregroundStyle(Theme.ink.opacity(0.35))
                     PointMark(x: .value("MHz", Double(hovered.hz) / 1_000_000), y: .value("SWR", hovered.swr))
-                        .foregroundStyle(.white).symbolSize(70)
+                        .foregroundStyle(Theme.ink).symbolSize(70)
                         .annotation(position: .top, alignment: .center) {
                             Text(String(format: "%.3f MHz · SWR %.2f", Double(hovered.hz) / 1_000_000, hovered.swr))
                                 .font(.caption.bold().monospacedDigit())
                                 .padding(.horizontal, 6).padding(.vertical, 3)
                                 .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 4))
+                                .darkSurface()
                         }
                 }
                 if let best = measurement.best {
                     PointMark(x: .value("MHz", Double(best.hz) / 1_000_000), y: .value("SWR", best.swr))
-                        .foregroundStyle(.green).symbolSize(90)
+                        .foregroundStyle(Theme.green).symbolSize(90)
                         .annotation(position: .top) {
                             Text(String(format: "%.1f · %.3f", best.swr, Double(best.hz) / 1_000_000))
-                                .font(.caption.bold()).foregroundStyle(.green)
+                                .font(.caption.bold()).foregroundStyle(Theme.green)
                         }
                 }
             }

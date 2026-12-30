@@ -230,7 +230,6 @@ struct MainView: View {
         .toolbar { toolbarContent }
         .id(languageCode)
         .onChange(of: languageCode) { _ in AppLanguage.applySystemLanguage() }
-        .preferredColorScheme(.dark)
         .frame(minWidth: 900, minHeight: 600)
         .onAppear {
             installPTTKeyMonitor()
@@ -564,8 +563,7 @@ struct MainView: View {
 
     /// Tło pod szklanymi panelami: delikatny gradient, żeby rozmycie miało co rozmywać.
     private var backdrop: some View {
-        LinearGradient(colors: [Theme.background, Color(red: 0.06, green: 0.08, blue: 0.12),
-                                Color(red: 0.04, green: 0.05, blue: 0.07)],
+        LinearGradient(colors: [Theme.background, Theme.backdropMiddle, Theme.backdropEnd],
                        startPoint: .topLeading, endPoint: .bottomTrailing)
             .ignoresSafeArea()
     }
@@ -673,7 +671,7 @@ struct MainView: View {
             Image(systemName: "macwindow.on.rectangle")
                 .font(.system(size: 11))
                 .frame(width: 22, height: 20)
-                .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 4))
+                .background(Theme.well.opacity(0.35), in: RoundedRectangle(cornerRadius: 4))
         }
         .buttonStyle(.plain)
         .padding(6)
@@ -697,7 +695,7 @@ struct MainView: View {
     /// Uchwyt po lewej stronie karty stacji: przeciąganie zmienia szerokość (większa mapa), dwuklik - domyślna.
     private var cardResizeHandle: some View {
         Capsule()
-            .fill(Color.white.opacity(0.25))
+            .fill(Theme.ink.opacity(0.25))
             .frame(width: 5, height: 44)
             .frame(width: 12)
             .frame(maxHeight: .infinity)
@@ -728,7 +726,7 @@ struct MainView: View {
     /// Uchwyt nad panelem: przeciąganie zmienia wysokość, dwuklik chowa panel.
     private var resizeHandle: some View {
         Capsule()
-            .fill(Color.white.opacity(0.25))
+            .fill(Theme.ink.opacity(0.25))
             .frame(width: 44, height: 5)
             .frame(maxWidth: .infinity, minHeight: 12)
             .contentShape(Rectangle())
@@ -946,13 +944,13 @@ extension View {
                 .overlay(shape.stroke(tint ?? Color.clear, lineWidth: 1.5))
         } else {
             self.background(material, in: shape)
-                .overlay(shape.stroke(tint ?? Color.white.opacity(0.09), lineWidth: tint == nil ? 1 : 1.5))
-                .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+                .overlay(shape.stroke(tint ?? Theme.ink.opacity(0.09), lineWidth: tint == nil ? 1 : 1.5))
+                .shadow(color: Theme.shadow, radius: 10, y: 4)
         }
         #else
         self.background(material, in: shape)
-            .overlay(shape.stroke(tint ?? Color.white.opacity(0.09), lineWidth: tint == nil ? 1 : 1.5))
-            .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+            .overlay(shape.stroke(tint ?? Theme.ink.opacity(0.09), lineWidth: tint == nil ? 1 : 1.5))
+            .shadow(color: Theme.shadow, radius: 10, y: 4)
         #endif
     }
 }
@@ -1079,7 +1077,7 @@ struct RigBar: View {
             HStack(spacing: 10) {
                 Text(band ?? "–")
                     .font(.system(size: 20, weight: .bold, design: .monospaced))
-                    .foregroundStyle(band.map(BandColors.color) ?? Theme.dim)
+                    .foregroundStyle(band.map(BandColors.text) ?? Theme.dim)
                     .frame(width: 64, alignment: .leading)
                 Picker("", selection: Binding(get: { rig.activeMode ?? .usb }, set: { rig.setModeByUser($0) })) {
                     ForEach(RigMode.selectable) { Text($0.label).tag($0) }
@@ -1137,7 +1135,7 @@ struct BandButtons: View {
                     rig.tune(hz: target.hz, mode: target.mode.rawValue)
                 } label: {
                     HStack(spacing: 4) {
-                        Circle().fill(BandColors.color(name)).frame(width: 6, height: 6)
+                        Circle().fill(BandColors.text(name)).frame(width: 6, height: 6)
                         Text(name)
                     }
                     .padding(.horizontal, 4)
@@ -1239,12 +1237,12 @@ struct TXPanel: View {
                     .font(.system(size: 13, weight: .bold, design: .monospaced))
                     .foregroundStyle(rig.transmitting ? Color.white : Theme.ok)
                     .frame(width: 40, height: 30)
-                    .background(rig.transmitting ? Theme.tx : Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+                    .background(rig.transmitting ? Theme.tx : Theme.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
                 Text("PTT")
                     .font(.system(size: 15, weight: .bold))
                     .frame(maxWidth: .infinity, minHeight: 30)
-                    .background(pttPressed ? Theme.tx : Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(pttPressed ? Theme.tx : Color.white.opacity(0.15)))
+                    .background(pttPressed ? Theme.tx : Theme.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(pttPressed ? Theme.tx : Theme.ink.opacity(0.15)))
                     .foregroundStyle(pttPressed ? .white : Theme.text)
                     .opacity(txArmed && rig.isConnected ? 1 : 0.35)
                     .help(L("Przytrzymaj, aby nadawać (także klawiszem PTT z Konfiguracji → Program). Fonia z mikrofonu radia albo z Maca (Audio → „Nadawaj audio z Maca przez USB”)."))
@@ -1299,7 +1297,7 @@ struct TXInfo: View {
                 Text("SWR").foregroundStyle(.secondary)
                 Text(meters.swr >= 1 ? String(format: "%.1f", meters.swr)
                      : (rig.transmitting && rig.hasPowerMeter && meters.watts < 0.5 ? L("– brak mocy") : "–"))
-                    .foregroundStyle(meters.swr >= 3 ? Theme.tx : (meters.swr >= 2 ? Color.orange : Theme.text))
+                    .foregroundStyle(meters.swr >= 3 ? Theme.tx : (meters.swr >= 2 ? Theme.warn : Theme.text))
                     .help(rig.transmitting ? L("SWR teraz. Radio mierzy SWR tylko przy mocy wyjściowej - w SSB bez modulacji (sam PTT) moc i SWR są zerowe; użyj tonu (Pomiar SWR) albo trybu CW/FM.") : L("SWR z ostatniego nadawania"))
             }
         }

@@ -6,15 +6,17 @@ func formatFrequency(_ hz: Int) -> String {
     String(format: "%ld.%03ld.%03ld", hz / 1_000_000, (hz / 1_000) % 1_000, hz % 1_000)
 }
 
-/// Kolory pasm (mapa łączności, przyciski pasm).
+/// Kolory pasm: `color` na mapach (zawsze ciemnych), `text` na napisy i znaczniki w oknach.
 enum BandColors {
-    static func color(_ band: String) -> Color {
-        let colors: [String: Color] = ["160m": .brown, "80m": .purple, "60m": .indigo, "40m": .blue, "30m": .cyan,
-                                       "20m": .green, "17m": .mint, "15m": .yellow, "12m": .orange, "10m": .red,
-                                       "6m": .pink, "4m": .teal, "2m": .white, "70cm": .gray,
-                                       "23cm": Color(red: 0.75, green: 0.55, blue: 1.0)]
-        return colors[band] ?? .gray
-    }
+    private static let colors: [String: Color] = [
+        "160m": .brown, "80m": .purple, "60m": .indigo, "40m": .blue, "30m": .cyan, "20m": .green, "17m": .mint,
+        "15m": .yellow, "12m": .orange, "10m": .red, "6m": .pink, "4m": .teal, "2m": .white, "70cm": .gray,
+        "23cm": Color(red: 0.75, green: 0.55, blue: 1.0)]
+    private static let texts = colors.mapValues(Theme.readable)
+    private static let otherText = Theme.readable(.gray)
+
+    static func color(_ band: String) -> Color { colors[band] ?? .gray }
+    static func text(_ band: String) -> Color { texts[band] ?? otherText }
 }
 
 /// Wynik automatycznej wysyłki ostatniej łączności (np. „SP5XX: LoTW ✓ · QRZ Logbook ✓”).
@@ -26,7 +28,7 @@ struct UploadSummaryLine: View {
         if !uploader.lastSummary.isEmpty {
             Text(L("Wysyłka: {1}", uploader.lastSummary))
                 .font(.caption)
-                .foregroundStyle(uploader.lastSummary.contains("✗") ? Color.orange : Theme.ok)
+                .foregroundStyle(uploader.lastSummary.contains("✗") ? Theme.warn : Theme.ok)
         }
     }
 }
@@ -50,7 +52,7 @@ struct CATLogView: View {
             }
             .frame(maxHeight: .infinity)
             .padding(6)
-            .background(.black.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+            .background(Theme.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 6))
             .onAppear {
                 guard !log.lines.isEmpty else { return }
                 DispatchQueue.main.async { proxy.scrollTo(log.lines.count - 1, anchor: .bottom) }

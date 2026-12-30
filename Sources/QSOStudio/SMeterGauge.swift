@@ -111,7 +111,7 @@ struct SMeterFace: View {
                     .transition(.opacity)
             }
             MeterNeedle(position: position)
-                .stroke(transmitting ? Theme.tx : Color.white.opacity(0.92),
+                .stroke(transmitting ? Theme.tx : Theme.ink.opacity(0.92),
                         style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 .shadow(color: accent.opacity(0.6), radius: 3)
                 .animation(.interpolatingSpring(stiffness: 180, damping: 17), value: position)
@@ -124,7 +124,7 @@ struct SMeterFace: View {
                     if transmitting, meters.swr >= 1 {
                         Text(String(format: "SWR %.1f", meters.swr))
                             .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(meters.swr >= 3 ? Theme.tx : (meters.swr >= 2 ? Color.orange : Theme.ok))
+                            .foregroundStyle(meters.swr >= 3 ? Theme.tx : (meters.swr >= 2 ? Theme.warn : Theme.ok))
                     } else if let peak = meters.peakDB, peakPosition != nil {
                         Text(L("max {1}", Self.sLabel(peak)))
                             .font(.system(size: 11, design: .monospaced))
@@ -140,9 +140,9 @@ struct SMeterFace: View {
             .padding(.bottom, 5)
         }
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))     // wskazówka nie wychodzi poza tarczę
-        .background(Color.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Theme.well.opacity(0.28), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .stroke(transmitting ? Theme.tx.opacity(0.7) : Color.white.opacity(0.08)))
+            .stroke(transmitting ? Theme.tx.opacity(0.7) : Theme.ink.opacity(0.08)))
         .opacity(connected ? 1 : 0.45)
         .animation(.easeInOut(duration: 0.25), value: transmitting)
         .help(transmitting
@@ -154,7 +154,7 @@ struct SMeterFace: View {
         // łuk skali; przy odbiorze część powyżej S9 na czerwono
         var arc = Path()
         arc.addArc(center: geo.center, radius: geo.radius, startAngle: geo.angle(0), endAngle: geo.angle(1), clockwise: false)
-        context.stroke(arc, with: .color(.white.opacity(0.35)), lineWidth: 1.5)
+        context.stroke(arc, with: .color(Theme.ink.opacity(0.35)), lineWidth: 1.5)
         if !transmitting {
             var red = Path()
             red.addArc(center: geo.center, radius: geo.radius, startAngle: geo.angle(0.6), endAngle: geo.angle(1), clockwise: false)
@@ -167,10 +167,10 @@ struct SMeterFace: View {
             line.move(to: inner)
             line.addLine(to: outer)
             let red = !transmitting && tick.position > 0.6
-            context.stroke(line, with: .color(red ? Theme.tx : .white.opacity(0.7)), lineWidth: 1)
+            context.stroke(line, with: .color(red ? Theme.tx : Theme.ink.opacity(0.7)), lineWidth: 1)
             if !tick.label.isEmpty {
                 let text = Text(tick.label).font(.system(size: 10, weight: .semibold, design: .rounded))
-                    .foregroundColor(red ? Theme.tx : .white.opacity(0.8))
+                    .foregroundColor(red ? Theme.tx : Theme.ink.opacity(0.8))
                 context.draw(text, at: geo.point(tick.position, radius: geo.radius + 10))
             }
         }

@@ -97,7 +97,7 @@ struct FrequencyDigits: View {
         return Text(String(character))
             .font(font(size))
             .foregroundStyle(isSelected ? Theme.accent : color)
-            .background(hovered == weight && enabled ? Color.white.opacity(0.08) : Color.clear)
+            .background(hovered == weight && enabled ? Theme.ink.opacity(0.08) : Color.clear)
             .overlay(alignment: .bottom) {
                 if isSelected {
                     Rectangle().fill(Theme.accent).frame(height: 2)

@@ -8,7 +8,7 @@ argument-hint: numer wersji, np. 1.0.3
 Przygotuj wydanie QSO Studio ${input:wersja:numer wersji, np. 1.0.3}.
 
 1. Znajdź poprzedni numer w repozytorium. Zmień go w `Sources/QSOStudio/ADIF.swift` (`programVersion`, z niego korzysta
-   `build_app.sh`), w plakietce w `README.md` oraz w przykładach w `.github/workflows/release.yml`
+   `build_app.sh`), w plakietce w `README.md` (sam numer, bez „beta”) oraz w przykładach w `.github/workflows/release.yml`
    i `scripts/make_dmg.sh`. Nie zmieniaj starych sekcji CHANGELOG ani starych opisów wydań.
 2. W `CHANGELOG.md` zamień nagłówek „Następna wersja” na „numer – data”. Gdy go nie ma, zbierz zmiany od ostatniego
    znacznika.

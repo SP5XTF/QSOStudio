@@ -54,7 +54,7 @@ struct AwardsView: View {
             }
             if cty.table == nil, kind == .dxcc || kind == .waz {
                 Text(L("Brak bazy krajów - zakładka ZAWODY → „Aktualizuj bazę krajów”."))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.warn)
             }
             summary(r)
             controls
@@ -231,7 +231,7 @@ struct AwardsView: View {
                 }
             }
         }
-        .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 4))
+        .background(Theme.well.opacity(0.25), in: RoundedRectangle(cornerRadius: 4))
     }
 
     private func headerRow(_ r: AwardResult) -> some View {
@@ -273,7 +273,7 @@ struct AwardsView: View {
         return HStack(spacing: 0) {
             Text(row.id).font(.system(size: 12, weight: .semibold, design: .monospaced)).frame(width: 80, alignment: .leading)
             Text(secondColumn).lineLimit(1).frame(width: 200, alignment: .leading)
-                .foregroundStyle(highlight ? Color.orange : Theme.text)
+                .foregroundStyle(highlight ? Theme.warn : Theme.text)
             Text(row.detail).lineLimit(1).frame(width: 70, alignment: .leading).foregroundStyle(.secondary)
             Text("\(row.qsoCount)").monospacedDigit().frame(width: 50, alignment: .trailing).foregroundStyle(.secondary)
             Text("").frame(width: 12)
@@ -292,7 +292,7 @@ struct AwardsView: View {
             .font(.system(size: 11, weight: .bold))
             .foregroundStyle(confirmed ? Color.black : Color.white)
             .frame(width: Self.cell - 4, height: 16)
-            .background(confirmed ? Theme.ok : worked ? Color.orange.opacity(0.7) : Color.clear,
+            .background(confirmed ? Theme.okFill : worked ? Color.orange.opacity(0.7) : Color.clear,
                         in: RoundedRectangle(cornerRadius: 3))
             .frame(width: Self.cell)
     }

@@ -17,6 +17,9 @@ zamiennikami (CoreLocation, Combine, Network).
 | Łączenie z radiem (42) | prawdziwe `RigController` i `RigctldDriver`, sterownik podstawiony i serwer TCP: odstępy prób, jeden wpis w dzienniku, „połączone” dopiero po odczycie, *Połącz* / *Rozłącz*, port szeregowy, kilka radiostacji |
 | Zawody (277) | terminy kalendarza 2026-2027, plik .ics, punktacja i mnożniki nowych zawodów, Cabrillo |
 | Bandmapa (19) | układ poziomy: kolumny spotów nie nachodzą na siebie, nic nie ginie, zostają najnowsze spoty |
+| Motyw (82) | `ThemePalette`: zapisany wybór motywu, kontrast napisów na tłach w obu motywach, przyciemnianie kolorów pasm |
+| Galeria SSTV (8) | podpis miniaturki z nazwy pliku, pliki o innych nazwach, kolejność od najnowszego |
+| Napisy na obrazie SSTV (49) | prawdziwy `SSTVManager` z podstawionym rysowaniem: położenie, kolor i wielkość napisów, zapis układu, odpowiedź z miniaturką, znak z dziennika |
 | Filtr krajów i sekwencer FT8 (45) | reguły `CountryFilterRules`, prawdziwy sekwencer FT8 (`call`, `sequence`, `respond`, `prepareTX`), komunikaty łączone „… RR73; …” i stacja, do której liczona jest odległość na listach |
 | Położenie stacji (27) | prawdziwy `CallLookup` z podstawionym QRZ i mapami: lokator, miejscowość, środek kraju, zmiana znaku w trakcie szukania |
 | Skop FT-710 (45) | `FT710ScopeFrame`: span i granice okna w CENTER, CURSOR i FIX, szerokość linii, zmiana trybu, nadawanie, błędne ramki |

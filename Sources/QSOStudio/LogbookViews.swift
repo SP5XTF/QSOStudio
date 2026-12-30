@@ -54,7 +54,7 @@ struct QuickLogView: View {
                                     .font(.system(size: 13, weight: .medium, design: .monospaced))
                                 Text(currentBand)
                                     .font(.system(size: 13, weight: .bold))
-                                    .foregroundStyle(BandColors.color(currentBand))
+                                    .foregroundStyle(BandColors.text(currentBand))
                             }
                             .entryBox(height: 26)
                             .frame(width: 170)
@@ -1446,10 +1446,10 @@ struct WorkedBeforeView: View {
     private var onBandAndMode: [QSO] { onBand.filter { LogbookStore.modeFamily($0) == modeFamily } }
 
     private var badge: (text: String, color: Color) {
-        if previous.isEmpty { return (L("NOWA STACJA"), Theme.ok) }
-        guard let band else { return (L("JUŻ W DZIENNIKU"), Theme.header) }
-        if onBand.isEmpty { return (L("NOWE PASMO: {1}", band), Theme.header) }
-        if onBandAndMode.isEmpty { return (L("NOWY TRYB NA {1}: {2}", band, modeFamily), Theme.header) }
+        if previous.isEmpty { return (L("NOWA STACJA"), Theme.okFill) }
+        guard let band else { return (L("JUŻ W DZIENNIKU"), Theme.headerFill) }
+        if onBand.isEmpty { return (L("NOWE PASMO: {1}", band), Theme.headerFill) }
+        if onBandAndMode.isEmpty { return (L("NOWY TRYB NA {1}: {2}", band, modeFamily), Theme.headerFill) }
         return (L("ZROBIONE: {1} {2} ({3}×)", band, modeFamily, onBandAndMode.count), .orange)
     }
 
@@ -1481,7 +1481,7 @@ struct WorkedBeforeView: View {
                         .foregroundStyle(.secondary)
                 }
                 .font(.system(size: 11))
-                .foregroundStyle(qso.band == band && LogbookStore.modeFamily(qso) == modeFamily ? Color.orange : Theme.text)
+                .foregroundStyle(qso.band == band && LogbookStore.modeFamily(qso) == modeFamily ? Theme.warn : Theme.text)
             }
             if previous.count > 3 {
                 Text(L("… i jeszcze {1} - pełna lista w oknie dziennika", previous.count - 3))

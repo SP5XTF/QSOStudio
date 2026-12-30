@@ -124,7 +124,7 @@ struct RepeatersPanel: View {
                 Text(L("{1} przemienników", list.count)).font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 if home == nil {
-                    Text(L("Ustaw lokator w Profilu stacji")).font(.caption2).foregroundStyle(.orange)
+                    Text(L("Ustaw lokator w Profilu stacji")).font(.caption2).foregroundStyle(Theme.warn)
                 }
             }
             .padding(.bottom, 4)
@@ -158,7 +158,7 @@ struct RepeatersPanel: View {
         let r = row.repeater
         return HStack(spacing: 6) {
             Image(systemName: store.favorites.contains(r.id) ? "star.fill" : "star")
-                .foregroundStyle(store.favorites.contains(r.id) ? .yellow : .secondary)
+                .foregroundStyle(store.favorites.contains(r.id) ? Theme.yellow : .secondary)
                 .onTapGesture { toggleFavorite(r) }
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 4) {
@@ -172,7 +172,7 @@ struct RepeatersPanel: View {
                 Text(String(format: "%.4f", Double(r.outputHz) / 1e6)).font(.callout.monospacedDigit())
                 HStack(spacing: 4) {
                     Text(Self.offsetText(r)).font(.caption2.monospacedDigit())
-                    if let tone = r.toneHz { Text(String(format: "%.1f", tone)).font(.caption2.monospacedDigit()).foregroundStyle(.orange) }
+                    if let tone = r.toneHz { Text(String(format: "%.1f", tone)).font(.caption2.monospacedDigit()).foregroundStyle(Theme.warn) }
                     if let d = row.distance {
                         Text(String(format: "%.0f km", d)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
                     }
@@ -259,7 +259,7 @@ struct RepeatersPanel: View {
                         Spacer()
                         Button { toggleFavorite(r) } label: {
                             Image(systemName: store.favorites.contains(r.id) ? "star.fill" : "star")
-                                .foregroundStyle(store.favorites.contains(r.id) ? .yellow : .secondary)
+                                .foregroundStyle(store.favorites.contains(r.id) ? Theme.yellow : .secondary)
                         }
                         .buttonStyle(.plain)
                     }

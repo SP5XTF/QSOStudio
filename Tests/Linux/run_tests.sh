@@ -30,6 +30,18 @@ step "Bandmapa pozioma: rozmieszczenie spotów"
 mkdir -p "$W/bandmap" && cp "$SRC/BandmapLayout.swift" "$HERE/bandmap/main.swift" "$W/bandmap/" \
   && swiftc -O "$W/bandmap"/*.swift -o "$W/bandmap/t" 2>&1 | grep -E "error" ; "$W/bandmap/t" || FAIL=1
 
+step "Motyw jasny i ciemny: wybór i czytelność kolorów"
+mkdir -p "$W/theme" && cp "$SRC/ThemePalette.swift" "$HERE/theme/main.swift" "$W/theme/" \
+  && swiftc "$W/theme"/*.swift -o "$W/theme/t" 2>&1 | grep -E "error" ; "$W/theme/t" || FAIL=1
+
+step "Galeria SSTV: podpisy i kolejność obrazów"
+mkdir -p "$W/gallery" && cp "$SRC/SSTVGallery.swift" "$HERE/gallery/main.swift" "$W/gallery/" \
+  && swiftc "$W/gallery"/*.swift -o "$W/gallery/t" 2>&1 | grep -E "error" ; "$W/gallery/t" || FAIL=1
+
+step "Napisy na obrazie SSTV i odpowiedź z miniaturką"
+mkdir -p "$W/sstvoverlay" && python3 "$HERE/sstvoverlay/extract.py" "$W/sstvoverlay" && cp "$SRC/SSTVOverlay.swift" "$SRC/SSTVModes.swift" "$SRC/SSTVGallery.swift" "$HERE/sstvoverlay/Shims.swift" "$HERE/sstvoverlay/main.swift" "$W/sstvoverlay/" \
+  && swiftc "$W/sstvoverlay"/*.swift -o "$W/sstvoverlay/t" 2>&1 | grep -E "error" ; "$W/sstvoverlay/t" || FAIL=1
+
 step "Skop FT-710: skala w CENTER, CURSOR i FIX"
 mkdir -p "$W/scope" && cp "$SRC/FT710ScopeFrame.swift" "$HERE/scope/main.swift" "$W/scope/" \
   && swiftc "$W/scope"/*.swift -o "$W/scope/t" 2>&1 | grep -E "error" ; "$W/scope/t" || FAIL=1

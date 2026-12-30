@@ -1,5 +1,16 @@
 # Historia zmian
 
+## 1.0.9 – 2026-12-30
+
+- **SSTV: galeria miniaturek** – wolne miejsce pod odebranym obrazem wypełniają miniaturki zapisanych obrazów, od najnowszego, z datą i godziną UTC. Im większe okno, tym więcej ich widać, a starsze są po przewinięciu. Kliknięcie otwiera obraz, a prawy przycisk myszy ma też *Pokaż w Finderze*. Licznik *Galeria* pokazuje teraz wszystkie zapisane obrazy, a nie najwyżej 30; w samym menu jest 30 najnowszych.
+- **SSTV: edycja napisów** – znak i tekst na nadawanym obrazie można przeciągać myszą na podglądzie, a pod podglądem ustawić ich kolor i wielkość. Napis nie wychodzi poza obraz, a za długi jest zmniejszany. Program pamięta układ; *Przywróć układ* wraca do domyślnego.
+- **SSTV: odpowiedź z miniaturką** – *Odpowiedz* pod odebranym obrazem (albo *Odpowiedz z tą miniaturką* pod prawym przyciskiem w galerii) dodaje do nadawanego obrazu miniaturkę odebranego, znak korespondenta i raport. Znak i raport przechodzą z dziennika obok. Miniaturkę też można przesuwać i zmieniać jej wielkość. Odpowiedź ma osobny, pamiętany układ, a *Zakończ* przywraca zwykły.
+- Angielska nazwa przycisku *Odeślij* to teraz *Send back*, bo *Reply* oznacza odpowiedź z miniaturką.
+- **Motyw jasny, ciemny albo jak w systemie** (prośba użytkownika) – Konfiguracja → *Program* → *Motyw*. Zmienia się od razu we wszystkich oknach. Domyślnie zostaje ciemny, więc po aktualizacji główne okno wygląda jak dotąd. Skopy, wodospady i mapy są ciemne w każdym motywie, bo na ciemnym tle lepiej widać słabe sygnały.
+- **Jednakowy wygląd okien** – część okien (m.in. Konfiguracja, Radiostacje, osobne okno dziennika, Pomiar SWR) brała motyw z macOS, a reszta była zawsze ciemna. Teraz wszystkie mają motyw wybrany w programie.
+- Raport dla testerów podaje wybrany motyw.
+- Testy: 139 nowych (57 SSTV, 82 motyw).
+
 ## 1.0.8 – 2026-12-29
 
 - **Radio zostawało na nadawaniu** (raport z 29.12, IC-9700, wersja 1.0.7) – po wysłaniu obrazu SSTV program wysłał RX tylko raz, a radio dalej zgłaszało nadawanie. Teraz, dopóki radio po zwolnieniu PTT nadal nadaje, program powtarza RX, a gdy 10 prób nie pomoże, pokazuje ostrzeżenie. Dotyczy każdego nadawania z programu i wszystkich radiostacji, które podają stan nadawania. W Icomach RX wysłane w trakcie odpowiedzi radia jest od razu powtarzane po niej.

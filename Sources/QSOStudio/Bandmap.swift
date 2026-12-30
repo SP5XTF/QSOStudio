@@ -20,6 +20,11 @@ struct BandSegment: Identifiable {
             case .mixed: return Color(white: 0.45)
             }
         }
+
+        /// Kolor na napisy: w motywie jasnym przyciemniony.
+        var textColor: Color { Self.textColors[self] ?? Theme.text }
+        private static let textColors: [Kind: Color] = Dictionary(uniqueKeysWithValues:
+            [Kind.cw, .digi, .phone, .fm, .beacon, .satellite, .atv, .mixed].map { ($0, Theme.readable($0.color)) })
     }
 
     let low: Int
@@ -276,7 +281,7 @@ struct BandmapView: View {
             if horizontal { horizontalMap(size: size) } else { verticalMap(size: size) }
         }
         .frame(width: size.width, height: size.height)
-        .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 8))
+        .background(Theme.well.opacity(0.25), in: RoundedRectangle(cornerRadius: 8))
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .overlay(
             ScrollWheelCatcher(enabled: true, horizontal: horizontal) { steps in
@@ -308,7 +313,7 @@ struct BandmapView: View {
                     context.fill(Path(rect), with: .color(segment.kind.color.opacity(0.85)))
                     if bottom - top > 26 {
                         var text = context.resolve(Text(segment.label).font(.system(size: 8, weight: .bold)))
-                        text.shading = .color(segment.kind.color)
+                        text.shading = .color(segment.kind.textColor)
                         context.draw(text, at: CGPoint(x: scaleX - 26, y: (top + bottom) / 2))
                     }
                 }
@@ -321,7 +326,7 @@ struct BandmapView: View {
                     var line = Path()
                     line.move(to: CGPoint(x: scaleX - 3, y: ty))
                     line.addLine(to: CGPoint(x: scaleX + 6, y: ty))
-                    context.stroke(line, with: .color(.white.opacity(0.5)), lineWidth: 1)
+                    context.stroke(line, with: .color(Theme.ink.opacity(0.5)), lineWidth: 1)
                     let label = tickLabel(tick, step)
                     let text = context.resolve(Text(label).font(.system(size: 10, design: .monospaced)).foregroundColor(.secondary))
                     context.draw(text, at: CGPoint(x: scaleX - 32, y: ty), anchor: .trailing)
@@ -330,7 +335,7 @@ struct BandmapView: View {
                 var axis = Path()
                 axis.move(to: CGPoint(x: scaleX, y: 0))
                 axis.addLine(to: CGPoint(x: scaleX, y: canvasSize.height))
-                context.stroke(axis, with: .color(.white.opacity(0.35)), lineWidth: 1)
+                context.stroke(axis, with: .color(Theme.ink.opacity(0.35)), lineWidth: 1)
                 // linie od skali do etykiet spotów
                 for item in placed {
                     var leader = Path()
@@ -403,7 +408,7 @@ struct BandmapView: View {
                     var line = Path()
                     line.move(to: CGPoint(x: tx, y: axisY - 4))
                     line.addLine(to: CGPoint(x: tx, y: axisY + 3))
-                    context.stroke(line, with: .color(.white.opacity(0.5)), lineWidth: 1)
+                    context.stroke(line, with: .color(Theme.ink.opacity(0.5)), lineWidth: 1)
                     let text = context.resolve(Text(tickLabel(tick, step)).font(.system(size: 10, design: .monospaced))
                         .foregroundColor(.secondary))
                     context.draw(text, at: CGPoint(x: min(max(tx, 26), width - 26), y: 8))
@@ -412,7 +417,7 @@ struct BandmapView: View {
                 var axis = Path()
                 axis.move(to: CGPoint(x: 0, y: axisY))
                 axis.addLine(to: CGPoint(x: canvasSize.width, y: axisY))
-                context.stroke(axis, with: .color(.white.opacity(0.35)), lineWidth: 1)
+                context.stroke(axis, with: .color(Theme.ink.opacity(0.35)), lineWidth: 1)
                 // linie od skali do etykiet: najpierw do dolnych, żeby górne nie były zasłonięte
                 for item in placed.reversed() {
                     var leader = Path()
@@ -485,6 +490,7 @@ struct BandmapView: View {
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
                 .background(Color.black.opacity(0.7), in: Capsule())
+                .darkSurface()
                 .help(L("Tyle starszych spotów się nie zmieściło - zmniejsz zakres, wybierz część pasma albo powiększ panel"))
                 .position(x: size.width - 24, y: size.height - 11)
         }
@@ -556,9 +562,9 @@ struct BandmapView: View {
     private static func color(for spot: BandmapSpot) -> Color {
         guard case .cluster(let dx) = spot.source else { return Theme.ok }
         switch dx.mode {
-        case .cw: return BandSegment.Kind.cw.color
-        case .digi: return BandSegment.Kind.digi.color
-        case .ssb: return BandSegment.Kind.phone.color
+        case .cw: return BandSegment.Kind.cw.textColor
+        case .digi: return BandSegment.Kind.digi.textColor
+        case .ssb: return BandSegment.Kind.phone.textColor
         }
     }
 }

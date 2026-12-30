@@ -1,4 +1,4 @@
-# Budowanie DMG na GitHubie: przy wypchnięciu znacznika v* (np. v1.0.8) albo ręcznie (Actions → Run workflow).
+# Budowanie DMG na GitHubie: przy wypchnięciu znacznika v* (np. v1.0.9) albo ręcznie (Actions → Run workflow).
 # Wynik: QSO-Studio-<wersja>.dmg jako artefakt, a przy znaczniku - także w wydaniu (Releases).
 # Podpis ad-hoc; podpis Developer ID i notaryzacja - lokalnie: SIGN_ID=… NOTARY_PROFILE=… ./build_app.sh --dmg
 name: DMG

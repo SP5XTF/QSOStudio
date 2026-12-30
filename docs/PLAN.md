@@ -1,11 +1,18 @@
 # Plan i otwarte sprawy
 
-Stan na 29 grudnia 2026, wersja 1.0.7. Usuń punkt, gdy jest załatwiony, a zmianę opisz w `CHANGELOG.md`.
+Stan na 30 grudnia 2026, wersja 1.0.9. Usuń punkt, gdy jest załatwiony, a zmianę opisz w `CHANGELOG.md`.
 
 ## Do sprawdzenia na Macu i z radiem
 
 Kod jest gotowy, brakuje potwierdzenia.
 
+- **Motyw jasny / ciemny / jak w systemie** (1.0.9): czytelność jasnego motywu w głównym oknie, FT8, bandmapie, S-metrze
+  i dzienniku; przełączanie bez ponownego uruchomienia, także razem z macOS.
+- **Galeria miniaturek SSTV** (1.0.9): liczba miniaturek przy małym i dużym oknie, przewijanie, menu pod prawym przyciskiem.
+- **Napisy i odpowiedź w SSTV** (1.0.9): przeciąganie napisów i miniaturki na podglądzie, kolor, wielkość, wygląd
+  obrazu w trybach 320×256 i 640×496, *Odpowiedz* z odebranego obrazu i z galerii, znak z dziennika obok.
+- **Zwalnianie PTT** (1.0.8): gdy radio po RX nadal zgłasza nadawanie, program powtarza RX; po 10 próbach ostrzeżenie
+  (zgłoszenie z IC-9700).
 - **Nadawanie SSTV** (1.0.7): suwak *Poziom TX* działa w trakcie obrazu; po przerwaniu dźwięku program wznawia nadawanie albo
   kończy je z komunikatem; przyciski 2 m i 70 cm ustawiają DATA-FM. IC-9700: *DATA MOD* w radiu na USB.
 - **Skala skopu FT-710** (1.0.7): w FIX, CURSOR i CENTER span i granice okna jak na ekranie radia, kliknięcie stroi na sygnał.
@@ -37,9 +44,8 @@ Kod jest gotowy, brakuje potwierdzenia.
 - **Filtr krajów FT8/FT4:** okienko na Macu i praca na paśmie (wołający z filtra po CQ i po zakończonym QSO).
 - **Poziomy układ bandmapy:** wygląd w dolnym panelu i w osobnym oknie, przewijanie kółkiem i gładzikiem.
 - **Druk QSL, klucznik głosowy i rotor** na prawdziwym sprzęcie.
-- **Test czatu ON4KST na Linuksie:** w Swift 6.0.3 (Ubuntu 25.10) 13 z 19 sprawdzeń nie przechodzi, bo test nie kończy
-  logowania do podstawionego serwera. Wcześniej, w Swift 5.10, przechodził. Przyczyna nieustalona; sprawdzić wynik
-  w Actions → Build. Nie wyłączać testu, żeby uzyskać zielony wynik.
+- **Test czatu ON4KST na Linuksie:** w Actions → Build przechodzi (29.12). Lokalnie w Swift 6.0.3 (Ubuntu 25.10) 13 z 19
+  sprawdzeń nie przechodziło, przyczyna nieustalona. Nie wyłączać testu, żeby uzyskać zielony wynik.
 - **Awaria przy ruchu myszy** na macOS 27.3: jeden przypadek, cały stos w kodzie systemu. Obserwować.
 
 ## Funkcje niezaczęte

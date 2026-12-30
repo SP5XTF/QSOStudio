@@ -589,7 +589,7 @@ struct RFScopeView: View {
                 Text(verbatim: "span \(spanText(scope.spanHz)) · \(scope.fixedMode ? "FIX" : scope.cursorMode ? "CURSOR" : "CENTER")"
                      + (scope.outOfRange ? " · " + L("poza zakresem") : ""))
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(scope.outOfRange ? .orange : .primary)
+                    .foregroundStyle(scope.outOfRange ? Theme.warn : .primary)
                     .fixedSize()
             }
             HStack(spacing: 4) {
@@ -726,6 +726,7 @@ struct RFScopeView: View {
         .frame(minHeight: 160, maxHeight: .infinity)
         .background(Color.black)
         .clipShape(RoundedRectangle(cornerRadius: 6))
+        .darkSurface()
     }
 
     // MARK: Podział widmo / waterfall
@@ -900,7 +901,7 @@ struct RFScopeView: View {
             }
             .textSelection(.enabled)
         } else if !scope.hint.isEmpty {
-            Text(scope.hint).font(.caption).foregroundStyle(.orange)
+            Text(scope.hint).font(.caption).foregroundStyle(Theme.warn)
         } else if !scope.receiving {
             Text(scope.activeSource == .ft4222
                  ? L("FT-710: kabel USB i SCU-LAN10 = ON w radiu. Span i tryb ustawia się w radiu.")

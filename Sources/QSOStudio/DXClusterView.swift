@@ -142,7 +142,7 @@ struct DXClusterView: View {
                     .help(L("Podwójne kliknięcie ustawia też tryb (CW / SSB / DATA) zgodnie ze spotem"))
                 Text(L("{1} z {2} spotów", filteredSpots.count, cluster.spots.count))
                     .font(.caption)
-                    .foregroundStyle(filteredSpots.count < cluster.spots.count ? Color.orange : .secondary)
+                    .foregroundStyle(filteredSpots.count < cluster.spots.count ? Theme.warn : .secondary)
                     .help(L("Pokazane po filtrach / wszystkie odebrane"))
                 Button(L("Wyczyść")) { cluster.clearSpots() }
             }

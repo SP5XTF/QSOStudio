@@ -70,7 +70,7 @@ struct ContestView: View {
             header
             if !contest.ctyReady {
                 Text(L("Do liczenia punktów potrzebna jest baza krajów - kliknij „Aktualizuj bazę krajów” (wymaga internetu)."))
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(.caption).foregroundStyle(Theme.warn)
             }
             HStack(alignment: .top, spacing: 14) {
                 entryPanel
@@ -215,7 +215,7 @@ struct ContestView: View {
                 }
                 Text(L("Pasmo: {1}", contest.currentBand.isEmpty ? "–" : contest.currentBand))
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(BandColors.color(contest.currentBand))
+                    .foregroundStyle(BandColors.text(contest.currentBand))
             }
             if let message = contest.message.map(Lr) {
                 Text(message).font(.callout).foregroundStyle(message.hasPrefix(L("DUBEL")) ? Color.red : Color.secondary)
@@ -262,10 +262,10 @@ struct ContestView: View {
             if e.dupe {
                 chip(L("DUBEL"), .red)
             } else if e.match != nil {
-                chip(L("{1} pkt", e.points), e.points > 0 ? Theme.accent : .gray)
-                ForEach(e.newMultipliers, id: \.self) { chip(L("NOWY: {1}", $0), Theme.ok) }
+                chip(L("{1} pkt", e.points), e.points > 0 ? Theme.accentFill : .gray)
+                ForEach(e.newMultipliers, id: \.self) { chip(L("NOWY: {1}", $0), Theme.okFill) }
             }
-            if let note = e.note { Text(note).font(.caption).foregroundStyle(.orange) }
+            if let note = e.note { Text(note).font(.caption).foregroundStyle(Theme.warn) }
         }
         .frame(minHeight: 30)
     }
@@ -446,7 +446,7 @@ struct ContestQRZLine: View {
             case .noAccount:
                 Text(L("brak konta QRZ (profil stacji)")).font(.caption).foregroundStyle(.secondary)
             case .failed(let error):
-                Text(error).font(.caption).foregroundStyle(.orange).lineLimit(1)
+                Text(error).font(.caption).foregroundStyle(Theme.warn).lineLimit(1)
             case .idle:
                 EmptyView()
             }
@@ -567,7 +567,7 @@ struct ContestSpotSheet: View {
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if cluster.state != .connected {
                 Text(L("Brak połączenia z DX Cluster - połącz się w zakładce DX CLUSTER."))
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(.caption).foregroundStyle(Theme.warn)
             }
             HStack {
                 Spacer()
@@ -652,7 +652,7 @@ private struct TTCStageBadge: View {
                     Text(L("Etap {1} · {2}", Self.roman[info.index], Self.clock(info.remaining)))
                         .font(.callout.bold().monospacedDigit())
                         .padding(.horizontal, 8).padding(.vertical, 2)
-                        .background(Theme.header.opacity(0.85), in: Capsule())
+                        .background(Theme.headerFill.opacity(0.85), in: Capsule())
                         .foregroundStyle(.black)
                         .help(L("Bieżący etap TTC i czas do jego końca - w nowym etapie tę samą stację można zrobić ponownie na tym samym paśmie"))
                 } else {

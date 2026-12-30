@@ -75,7 +75,7 @@ struct QSLDownloadView: View {
             VStack(alignment: .leading, spacing: 2) {
                 if let status = downloader.status[source] {
                     Text(Lr(status)).font(.caption)
-                        .foregroundStyle(downloader.errors.contains(source) ? Color.orange : Color.secondary)
+                        .foregroundStyle(downloader.errors.contains(source) ? Theme.warn : Color.secondary)
                 } else if !downloader.isConfigured(source) {
                     Text(notConfigured(source)).font(.caption).foregroundStyle(.secondary)
                 }

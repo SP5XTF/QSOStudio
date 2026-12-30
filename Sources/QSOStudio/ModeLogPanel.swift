@@ -8,6 +8,9 @@ struct ModeLogPanel: View {
     @ObservedObject var cat: CATClient
     /// Uwagi wpisywane automatycznie (SSTV: tryb odebranego obrazka); nil - bez.
     var autoComment: String? = nil
+    /// SSTV: znak i raport trafiają do odpowiedzi. Zwykła referencja - domknięcie albo obserwowanie odświeżałoby
+    /// panel (i przeszukiwało dziennik) przy każdej zmianie tonu.
+    var sstv: SSTVManager? = nil
     @EnvironmentObject private var logbook: LogbookStore
     @EnvironmentObject private var qrz: QRZClient
     @StateObject private var lookup = CallLookup()
@@ -71,6 +74,9 @@ struct ModeLogPanel: View {
                     .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
+        .onAppear { sstv?.logChanged(call: call, report: rstSent) }
+        .onChange(of: call) { sstv?.logChanged(call: $0, report: rstSent) }
+        .onChange(of: rstSent) { sstv?.logChanged(call: call, report: $0) }
         .onChange(of: lookup.record) { record in
             guard let record, record.call == QRZClient.baseCall(call) else { return }
             let away = OperatingLocation.isAwayFromHome(call)

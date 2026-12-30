@@ -52,7 +52,7 @@ struct PSKView: View {
                         .padding(6)
                         .id("end")
                 }
-                .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 4))
+                .background(Theme.well.opacity(0.35), in: RoundedRectangle(cornerRadius: 4))
                 .onAppear {
                     DispatchQueue.main.async { proxy.scrollTo("end", anchor: .bottom) }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { proxy.scrollTo("end", anchor: .bottom) }
@@ -64,7 +64,7 @@ struct PSKView: View {
                 Button(L("Kopiuj")) { psk.copyText() }
                 Spacer()
                 if !audio.listening {
-                    Text(L("Dekoder potrzebuje dźwięku z radia.")).font(.caption).foregroundStyle(.orange)
+                    Text(L("Dekoder potrzebuje dźwięku z radia.")).font(.caption).foregroundStyle(Theme.warn)
                     Button(L("Włącz odsłuch")) { audio.toggleListening() }
                 }
             }
@@ -78,11 +78,11 @@ struct PSKView: View {
             Text(L("Jakość")).font(.caption)
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(0.1))
+                    RoundedRectangle(cornerRadius: 2).fill(Theme.ink.opacity(0.1))
                     RoundedRectangle(cornerRadius: 2)
                         .fill(psk.quality >= psk.squelch ? Theme.ok : Color.orange)
                         .frame(width: geo.size.width * CGFloat(max(0, min(1, psk.quality))))
-                    Rectangle().fill(Color.white.opacity(0.7))
+                    Rectangle().fill(Theme.ink.opacity(0.7))
                         .frame(width: 1.5).offset(x: geo.size.width * CGFloat(psk.squelch))
                 }
             }
@@ -112,6 +112,7 @@ struct PSKView: View {
             }
             .frame(height: 150)
             .clipShape(RoundedRectangle(cornerRadius: 4))
+            .darkSurface()
             Text(L("Odbiór {1} Hz", Int(psk.carrier.rounded()))).font(.caption.monospacedDigit())
             Picker(L("Emisja"), selection: $psk.baud) {
                 ForEach(PSKManager.speeds, id: \.baud) { Text($0.name).tag($0.baud) }
@@ -170,7 +171,7 @@ struct PSKView: View {
             }
             if psk.transmitting { ProgressView(value: psk.txProgress) }
             if let message = psk.txMessage.map(Lr) {
-                Text(message).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                Text(message).font(.caption).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Button(L("Ustaw radio: {1}", cat.digitalModeName)) { psk.setRadioDataU() }

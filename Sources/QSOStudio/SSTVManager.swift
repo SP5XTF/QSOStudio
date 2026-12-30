@@ -30,6 +30,24 @@ final class SSTVManager: ObservableObject {
     @Published var txVIS: Int { didSet { UserDefaults.standard.set(txVIS, forKey: "sstvTXMode"); rebuildPreview() } }
     @Published var overlayText: String { didSet { UserDefaults.standard.set(overlayText, forKey: "sstvOverlay"); rebuildPreview() } }
     @Published var overlayCall: Bool { didSet { UserDefaults.standard.set(overlayCall, forKey: "sstvOverlayCall"); rebuildPreview() } }
+    /// Położenie, wielkość i kolory napisów; odpowiedź ma własny układ.
+    @Published var overlayLayout: SSTVOverlayLayout {
+        didSet {
+            guard overlayLayout != oldValue else { return }
+            // zmiana trybu (zwykły / odpowiedź) tylko wczytuje układ
+            if overlayLayout.isReply == oldValue.isReply {
+                UserDefaults.standard.set(overlayLayout.data, forKey: Self.layoutKey(isReply: overlayLayout.isReply))
+            }
+            rebuildPreview()
+        }
+    }
+    /// Miejsce napisów i miniaturki na obrazie, w pikselach od lewego górnego rogu.
+    @Published private(set) var overlayFrames: [SSTVOverlayElement: CGRect] = [:]
+    /// Odebrany obraz, na który odpowiadamy; nil - zwykłe nadawanie.
+    @Published private(set) var replyImage: CGImage?
+    @Published var replyCall = "" { didSet { if replyCall != oldValue { rebuildPreview() } } }
+    @Published var replyReport = SSTVManager.defaultReport { didSet { if replyReport != oldValue { rebuildPreview() } } }
+    @Published var replyText = "" { didSet { if replyText != oldValue { rebuildPreview() } } }
     @Published var txLevel: Double { didSet { UserDefaults.standard.set(txLevel, forKey: "sstvLevel"); output.level = txLevel } }
     @Published private(set) var txPreview: CGImage?
     @Published private(set) var transmitting = false { didSet { if transmitting != oldValue { AppLog.info("SSTV", transmitting ? "nadawanie" : "koniec nadawania") } } }
@@ -49,7 +67,14 @@ final class SSTVManager: ObservableObject {
     private weak var cat: CATClient?
     private weak var audio: AudioManager?
     private var callsign: () -> String = { "" }
-    private var txSource: CGImage?
+    private var txSource: CGImage? { didSet { background = nil } }
+    /// Obraz do nadania przeskalowany do trybu, bez napisów - żeby przesuwanie napisu nie skalowało zdjęcia od nowa.
+    private var background: (vis: Int, image: CGImage)?
+    /// Znak i raport z panelu dziennika obok (wpisywane do odpowiedzi).
+    private var logCall = ""
+    private var logReport = ""
+    private static let defaultReport = "595"
+    private static func layoutKey(isReply: Bool) -> String { isReply ? "sstvReplyLayout" : "sstvLayout" }
     private var txFrame: [UInt8] = []
     /// Dźwięk do radia: poziom TX na żywo, wznowienie po zatrzymaniu silnika audio.
     private let output = TXAudioPlayer(module: "SSTV")
@@ -66,6 +91,7 @@ final class SSTVManager: ObservableObject {
         txVIS = d.object(forKey: "sstvTXMode") as? Int ?? 44
         overlayText = d.string(forKey: "sstvOverlay") ?? ""
         overlayCall = d.object(forKey: "sstvOverlayCall") as? Bool ?? true
+        overlayLayout = SSTVOverlayLayout(isReply: false, data: d.data(forKey: Self.layoutKey(isReply: false)))
         txLevel = d.object(forKey: "sstvLevel") as? Double ?? 0.6
     }
 
@@ -147,11 +173,8 @@ final class SSTVManager: ObservableObject {
 
     func loadGallery() {
         let files = (try? FileManager.default.contentsOfDirectory(at: Self.folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        gallery = files
-            .filter { $0.pathExtension.lowercased() == "png" }
-            .sorted { $0.lastPathComponent > $1.lastPathComponent }   // nazwy zaczynają się od daty
-            .prefix(30)
-            .map { $0 }
+        let images = SSTVGalleryItem.newestFirst(files)
+        if images != gallery { gallery = images }
     }
 
     func openGalleryFolder() {
@@ -196,42 +219,119 @@ final class SSTVManager: ObservableObject {
         rebuildPreview()
     }
 
-    /// Obraz w rozdzielczości trybu (wypełnienie z przycięciem) z nakładką: znak u góry, tekst u dołu.
+    // MARK: - Odpowiedź
+
+    /// Odpowiedź na odebrany obraz: jego miniaturka, znak korespondenta i raport na obrazie do nadania.
+    func reply(to image: CGImage) {
+        replyCall = logCall
+        replyReport = logReport.isEmpty ? Self.defaultReport : logReport
+        replyText = ""
+        replyImage = image
+        overlayLayout = SSTVOverlayLayout(isReply: true, data: UserDefaults.standard.data(forKey: Self.layoutKey(isReply: true)))
+        rebuildPreview()
+    }
+
+    func replyToReceived() {
+        guard let rxImage, !receiving else { return }
+        reply(to: rxImage)
+    }
+
+    func reply(toFile url: URL) {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+            txOK = false
+            txMessage = L("Nie udało się wczytać obrazu {1}", url.lastPathComponent)
+            return
+        }
+        reply(to: image)
+    }
+
+    func endReply() {
+        guard replyImage != nil else { return }
+        replyImage = nil
+        overlayLayout = SSTVOverlayLayout(isReply: false, data: UserDefaults.standard.data(forKey: Self.layoutKey(isReply: false)))
+        rebuildPreview()
+    }
+
+    /// Znak i raport wpisane w dzienniku obok trafiają do odpowiedzi; wyczyszczenie dziennika jej nie zmienia.
+    func logChanged(call: String, report: String) {
+        logCall = call
+        logReport = report
+        guard replyImage != nil else { return }
+        if !call.isEmpty { replyCall = call }
+        if !report.isEmpty { replyReport = report }
+    }
+
+    // MARK: - Napisy na obrazie
+
+    /// Elementy widoczne na obrazie, w kolejności rysowania.
+    var overlayElements: [SSTVOverlayElement] {
+        SSTVOverlayElement.allCases.filter { $0 == .thumbnail ? replyImage != nil : !overlayString($0).isEmpty }
+    }
+
+    private func overlayString(_ element: SSTVOverlayElement) -> String {
+        switch element {
+        case .thumbnail: return ""
+        case .call: return overlayCall ? callsign().uppercased() : ""
+        case .text: return replyImage == nil ? overlayText : replyText
+        case .report: return replyImage == nil ? "" : SSTVOverlayGeometry.reportText(call: replyCall, report: replyReport)
+        }
+    }
+
+    /// Przesuwa element tak, żeby jego lewy górny róg był w danym punkcie obrazu.
+    func moveOverlay(_ element: SSTVOverlayElement, to origin: CGPoint) {
+        guard let frame = overlayFrames[element] else { return }
+        var style = overlayLayout[element]
+        let canvas = CGSize(width: txMode.width, height: txMode.height)
+        (style.x, style.y) = SSTVOverlayGeometry.position(origin: origin, size: frame.size, in: canvas, current: style)
+        overlayLayout[element] = style
+    }
+
+    func resetOverlay() { overlayLayout = SSTVOverlayLayout(isReply: overlayLayout.isReply) }
+
+    /// Obraz do nadania w rozdzielczości trybu (wypełnienie z przycięciem), bez napisów.
+    private func scaledBackground(_ source: CGImage, mode: SSTVMode) -> CGImage? {
+        if let background, background.vis == mode.vis { return background.image }
+        let w = CGFloat(mode.width), h = CGFloat(mode.height)
+        guard let ctx = Self.context(mode) else { return nil }
+        ctx.setFillColor(gray: 0, alpha: 1)
+        ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        let scale = max(w / CGFloat(source.width), h / CGFloat(source.height))
+        let drawW = CGFloat(source.width) * scale, drawH = CGFloat(source.height) * scale
+        ctx.interpolationQuality = .high
+        ctx.draw(source, in: CGRect(x: (w - drawW) / 2, y: (h - drawH) / 2, width: drawW, height: drawH))
+        guard let image = ctx.makeImage() else { return nil }
+        background = (mode.vis, image)
+        return image
+    }
+
+    private static func context(_ mode: SSTVMode) -> CGContext? {
+        CGContext(data: nil, width: mode.width, height: mode.height, bitsPerComponent: 8, bytesPerRow: mode.width * 4,
+                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+    }
+
+    /// Obraz w rozdzielczości trybu z nakładką: napisy, a w odpowiedzi także miniaturka odebranego obrazu.
     func rebuildPreview() {
         guard let source = txSource else { txPreview = nil; return }
         let mode = txMode
         let w = mode.width, h = mode.height
-        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
-                                  space: CGColorSpaceCreateDeviceRGB(),
-                                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return }
-        ctx.setFillColor(gray: 0, alpha: 1)
-        ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
-        let scale = max(CGFloat(w) / CGFloat(source.width), CGFloat(h) / CGFloat(source.height))
-        let drawW = CGFloat(source.width) * scale, drawH = CGFloat(source.height) * scale
-        ctx.interpolationQuality = .high
-        ctx.draw(source, in: CGRect(x: (CGFloat(w) - drawW) / 2, y: (CGFloat(h) - drawH) / 2, width: drawW, height: drawH))
+        guard let base = scaledBackground(source, mode: mode), let ctx = Self.context(mode) else { return }
+        ctx.draw(base, in: CGRect(x: 0, y: 0, width: w, height: h))
 
-        let graphics = NSGraphicsContext(cgContext: ctx, flipped: false)
+        let canvas = CGSize(width: w, height: h)
+        var frames: [SSTVOverlayElement: CGRect] = [:]
         NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = graphics
-        let shadow = NSShadow()
-        shadow.shadowColor = .black
-        shadow.shadowBlurRadius = 3
-        shadow.shadowOffset = NSSize(width: 1, height: -1)
-        let call = callsign().uppercased()
-        if overlayCall, !call.isEmpty {
-            let attrs: [NSAttributedString.Key: Any] = [
-                .font: NSFont.boldSystemFont(ofSize: CGFloat(h) / 7), .foregroundColor: NSColor.white, .shadow: shadow]
-            NSAttributedString(string: call, attributes: attrs)
-                .draw(at: NSPoint(x: CGFloat(w) * 0.04, y: CGFloat(h) * 0.97 - CGFloat(h) / 7 * 1.2))
-        }
-        if !overlayText.isEmpty {
-            let attrs: [NSAttributedString.Key: Any] = [
-                .font: NSFont.boldSystemFont(ofSize: CGFloat(h) / 13), .foregroundColor: NSColor.yellow, .shadow: shadow]
-            NSAttributedString(string: overlayText, attributes: attrs)
-                .draw(at: NSPoint(x: CGFloat(w) * 0.04, y: CGFloat(h) * 0.04))
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+        for element in overlayElements {
+            let style = overlayLayout[element]
+            if element == .thumbnail {
+                if let replyImage { frames[element] = Self.drawThumbnail(replyImage, style: style, in: ctx, canvas: canvas) }
+            } else {
+                frames[element] = Self.drawText(overlayString(element), style: style, canvas: canvas)
+            }
         }
         NSGraphicsContext.restoreGraphicsState()
+        overlayFrames = frames
 
         guard let image = ctx.makeImage(), let data = ctx.data else { return }
         let bytes = data.bindMemory(to: UInt8.self, capacity: w * h * 4)
@@ -241,6 +341,49 @@ final class SSTVManager: ObservableObject {
         }
         txFrame = rgb
         txPreview = image
+    }
+
+    /// Prostokąt od lewego górnego rogu na układ CoreGraphics (początek w lewym dolnym).
+    private static func flipped(_ frame: CGRect, _ canvas: CGSize) -> CGRect {
+        CGRect(x: frame.minX, y: canvas.height - frame.maxY, width: frame.width, height: frame.height)
+    }
+
+    private static func drawThumbnail(_ image: CGImage, style: SSTVOverlayStyle, in ctx: CGContext, canvas: CGSize) -> CGRect {
+        let width = canvas.width * CGFloat(style.size)
+        var size = CGSize(width: width, height: width * CGFloat(image.height) / CGFloat(max(image.width, 1)))
+        let fit = SSTVOverlayGeometry.fit(size, in: canvas)
+        size = CGSize(width: (size.width * fit).rounded(), height: (size.height * fit).rounded())
+        let frame = SSTVOverlayGeometry.frame(size, style: style, in: canvas)
+        let rect = flipped(frame, canvas).integral
+        let border = max(1, (canvas.width / 160).rounded())
+        ctx.setFillColor(style.nsColor.cgColor)
+        ctx.fill(rect)
+        ctx.interpolationQuality = .high
+        ctx.draw(image, in: rect.insetBy(dx: border, dy: border))
+        return frame
+    }
+
+    private static func drawText(_ text: String, style: SSTVOverlayStyle, canvas: CGSize) -> CGRect {
+        let shadow = NSShadow()
+        shadow.shadowColor = style.needsLightShadow ? NSColor.white : NSColor.black
+        shadow.shadowBlurRadius = 3
+        shadow.shadowOffset = NSSize(width: 1, height: -1)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = style.x > 0.66 ? .right : style.x < 0.34 ? .left : .center
+        func string(_ fontSize: CGFloat) -> NSAttributedString {
+            NSAttributedString(string: text, attributes: [
+                .font: NSFont.boldSystemFont(ofSize: fontSize), .foregroundColor: style.nsColor,
+                .shadow: shadow, .paragraphStyle: paragraph])
+        }
+        // za długi napis jest zmniejszany, a nie obcinany
+        let wanted = canvas.height * style.size
+        let fit = SSTVOverlayGeometry.fit(string(wanted).size(), in: canvas)
+        let shown = string(fit < 1 ? wanted * fit * 0.98 : wanted)
+        let measured = shown.size()
+        let size = CGSize(width: ceil(measured.width) + 1, height: ceil(measured.height))
+        let frame = SSTVOverlayGeometry.frame(size, style: style, in: canvas)
+        shown.draw(with: flipped(frame, canvas), options: [.usesLineFragmentOrigin])
+        return frame
     }
 
     /// Obraz odebrany - jako źródło do odesłania (np. z nakładką „Twój obraz, 595”).

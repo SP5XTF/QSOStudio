@@ -610,6 +610,7 @@ struct HeardMeView: View {
                        bigCitiesOnly: bigCitiesOnly,
                        zoom: zoom)
                 .overlay(alignment: .topLeading) { MapZoomButtons(controller: zoom) }
+                .darkSurface()
             Divider()
             // szerokość z zapasem na przełącznik okresów z liczbami („24 h (353)”) - wcześniej treść była szersza
             // niż panel i wychodziła na mapę i poza prawą krawędź (bez marginesu)
@@ -759,11 +760,11 @@ struct HeardMeView: View {
                     HStack(spacing: 6) {
                         Text(report.source == "RBN" ? "R" : "P")
                             .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(report.source == "RBN" ? Color.orange : Color.teal)
+                            .foregroundStyle(report.source == "RBN" ? Theme.warn : Theme.teal)
                             .frame(width: 10)
                             .help(report.source == "RBN" ? "RBN" : "PSKReporter")
                         Text(report.receiver).bold().frame(width: 78, alignment: .leading)
-                        Text(report.band).frame(width: 38, alignment: .leading).foregroundStyle(PropagationView.bandColor(report.band))
+                        Text(report.band).frame(width: 38, alignment: .leading).foregroundStyle(PropagationView.bandText(report.band))
                         Text(report.snr.map { $0 > 0 ? "+\($0)" : "\($0)" } ?? "").frame(width: 30, alignment: .trailing)
                         Text(service.distanceKm(report).map { "\($0) km" } ?? "").frame(maxWidth: .infinity, alignment: .trailing)
                             .foregroundStyle(.secondary)

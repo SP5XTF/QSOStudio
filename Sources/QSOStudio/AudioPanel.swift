@@ -81,7 +81,7 @@ struct AudioSettingsView: View {
                         Slider(value: $audio.aiStrength, in: 0.3...1).frame(width: 160)
                         Text(L("AI najlepiej działa przy stacjach dobrze słyszalnych w hałasie. Słabe stacje DX (na poziomie szumu) wycina - dla nich wybierz poziom Głos DX."))
                             .font(.caption)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Theme.warn)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -124,9 +124,9 @@ struct AudioSettingsView: View {
                         .help(L("Zapisuje urządzenia, głośności, nadawanie przez USB i stan odsłuchu - program będzie startował z tymi ustawieniami do następnego zapisu"))
                     if audio.saved == nil {
                         Text(L("Ustawienia nie są zapisane - po ponownym uruchomieniu program dobierze urządzenia sam."))
-                            .font(.caption).foregroundStyle(.orange)
+                            .font(.caption).foregroundStyle(Theme.warn)
                     } else if audio.hasUnsavedChanges {
-                        Text(L("Zmiany niezapisane")).font(.caption).foregroundStyle(.orange)
+                        Text(L("Zmiany niezapisane")).font(.caption).foregroundStyle(Theme.warn)
                     } else {
                         Text(audio.listening ? L("Zapisane - program startuje z tymi ustawieniami i włączonym odsłuchem.")
                                              : L("Zapisane - program startuje z tymi ustawieniami."))
@@ -135,7 +135,7 @@ struct AudioSettingsView: View {
                 }
 
                 if let message = audio.message.map(Lr) {
-                    Text(message).font(.caption).foregroundStyle(.orange)
+                    Text(message).font(.caption).foregroundStyle(Theme.warn)
                 }
             }
             .padding(6)

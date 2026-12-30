@@ -108,7 +108,7 @@ struct KSTChatPanel: View {
                     .padding(6)
                     .textSelection(.enabled)
                 }
-                .background(RoundedRectangle(cornerRadius: 6).fill(Color.black.opacity(0.25)))
+                .background(RoundedRectangle(cornerRadius: 6).fill(Theme.well.opacity(0.25)))
                 .onChange(of: chat.messages.count) { _ in
                     if let last = visibleMessages.last { proxy.scrollTo(last.id, anchor: .bottom) }
                     chat.markRead()

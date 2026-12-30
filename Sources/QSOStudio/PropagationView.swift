@@ -84,7 +84,7 @@ struct PropagationView: View {
                             let near = [sunrise, sunset].contains { abs($0.timeIntervalSince(now)) < 1800 }
                             if near {
                                 Text(L("Jesteś teraz na linii szarości – dobry czas na DX na 160–40 m"))
-                                    .bold().foregroundStyle(.orange)
+                                    .bold().foregroundStyle(Theme.warn)
                             } else {
                                 Text(now > sunrise && now < sunset ? L("dzień u Ciebie") : L("noc u Ciebie"))
                                     .foregroundStyle(.secondary)
@@ -107,7 +107,7 @@ struct PropagationView: View {
                 }
             } else {
                 Text(L("Ustaw lokator w Profilu stacji (menu QSO Studio → Profil stacji…) - propagacja będzie liczona dla Twojego miejsca."))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.warn)
             }
         }
     }
@@ -157,7 +157,7 @@ struct PropagationView: View {
     ] }
 
     private static func color(_ level: Int?) -> Color {
-        switch level { case 0: return Theme.ok; case 1: return .orange; case 2: return .red; default: return Theme.text }
+        switch level { case 0: return Theme.ok; case 1: return Theme.warn; case 2: return .red; default: return Theme.text }
     }
 
     private var solarPanel: some View {
@@ -175,7 +175,7 @@ struct PropagationView: View {
                         }
                         .frame(maxWidth: .infinity)
                         .padding(6)
-                        .background(Color.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
+                        .background(Theme.ink.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
                         .help(item.help)
                 }
             } else {
@@ -195,7 +195,7 @@ struct PropagationView: View {
                 Chart(service.kp) { point in
                     // jednostka czasu = szerokość słupka (bez niej Swift Charts zgaduje i ostrzega w konsoli)
                     BarMark(x: .value("UTC", point.time, unit: .hour), y: .value("Kp", point.kp))
-                        .foregroundStyle(point.kp >= 5 ? Color.red : (point.kp >= 4 ? Color.orange : Theme.ok))
+                        .foregroundStyle(point.kp >= 5 ? Color.red : (point.kp >= 4 ? Theme.warn : Theme.ok))
                 }
                 .chartYScale(domain: 0...9)
                 .frame(height: 130)
@@ -213,7 +213,7 @@ struct PropagationView: View {
     private static func conditionColor(_ text: String) -> Color {
         switch text.lowercased() {
         case "good": return Theme.ok
-        case "fair": return .orange
+        case "fair": return Theme.warn
         case "poor": return .red
         default: return .secondary
         }
@@ -363,13 +363,16 @@ struct PropagationView: View {
         PropagationService.bandStats(service.reports, myGrid: myGrid)
     }
 
-    static func bandColor(_ band: String) -> Color {
-        let colors: [String: Color] = ["160m": .brown, "80m": .purple, "60m": .indigo, "40m": .blue, "30m": .cyan,
-                                       "20m": .green, "17m": .mint, "15m": .yellow, "12m": .orange, "10m": .red,
-                                       "6m": .pink, "4m": .teal, "2m": Color(red: 0.62, green: 0.55, blue: 1.0),
-                                       "70cm": Color(red: 0.85, green: 0.65, blue: 0.4), "23cm": Color(red: 0.6, green: 0.75, blue: 0.75)]
-        return colors[band] ?? .gray
-    }
+    private static let bandColors: [String: Color] = [
+        "160m": .brown, "80m": .purple, "60m": .indigo, "40m": .blue, "30m": .cyan, "20m": .green, "17m": .mint,
+        "15m": .yellow, "12m": .orange, "10m": .red, "6m": .pink, "4m": .teal, "2m": Color(red: 0.62, green: 0.55, blue: 1.0),
+        "70cm": Color(red: 0.85, green: 0.65, blue: 0.4), "23cm": Color(red: 0.6, green: 0.75, blue: 0.75)]
+    private static let bandTexts = bandColors.mapValues(Theme.readable)
+    private static let otherBandText = Theme.readable(.gray)
+
+    static func bandColor(_ band: String) -> Color { bandColors[band] ?? .gray }
+    /// Kolor pasma na napisy: w motywie jasnym przyciemniony.
+    static func bandText(_ band: String) -> Color { bandTexts[band] ?? otherBandText }
 
     // MARK: - Mapy NOAA
 
@@ -393,7 +396,7 @@ struct PropagationView: View {
                 }
             }
             .frame(width: 260, height: 150)
-            .background(Color.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 4))
+            .background(Theme.well.opacity(0.3), in: RoundedRectangle(cornerRadius: 4))
             .contentShape(Rectangle())
             .onTapGesture { zoomedImage = NOAAImage(url: url, title: title) }
             .help(L("Kliknij, żeby otworzyć mapę z przybliżaniem"))

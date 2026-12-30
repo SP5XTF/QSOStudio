@@ -368,7 +368,7 @@ extension RigProfileEditor {
                 if let id = draft.hamlibModel, let model = library.model(id) {
                     LabeledContent(L("Model"), value: "\(model.displayName) (#\(id), \(model.statusName))")
                 } else {
-                    Text(L("Wybierz model z listy poniżej.")).foregroundStyle(.orange)
+                    Text(L("Wybierz model z listy poniżej.")).foregroundStyle(Theme.warn)
                 }
                 TextField(L("Szukaj modelu (np. IC-7300, FT-817, TS-590)"), text: $hamlibSearch)
                 List(hamlibMatches(library), selection: Binding(get: { draft.hamlibModel }, set: { draft.hamlibModel = $0 })) { model in
@@ -397,7 +397,7 @@ extension RigProfileEditor {
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(L("Biblioteka Hamlib nie jest dostępna. Zbuduj program przez ./build_app.sh (dołącza Hamlib do aplikacji) albo zainstaluj: brew install hamlib."))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.warn)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

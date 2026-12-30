@@ -93,7 +93,7 @@ struct ManualQSOView: View {
                     HStack {
                         TextField(L("Częstotliwość (MHz)"), text: $frequency)
                         if !frequency.isEmpty, frequencyBand != band {
-                            Text(L("poza pasmem {1}", band)).font(.caption).foregroundStyle(.orange)
+                            Text(L("poza pasmem {1}", band)).font(.caption).foregroundStyle(Theme.warn)
                         }
                     }
                     HStack {

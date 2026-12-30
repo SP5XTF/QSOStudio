@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Wersja" src="https://img.shields.io/badge/wersja-1.0.8_beta-orange">
+  <img alt="Wersja" src="https://img.shields.io/badge/wersja-1.0.9-brightgreen">
   <img alt="macOS" src="https://img.shields.io/badge/macOS-13%2B-blue">
   <img alt="Swift" src="https://img.shields.io/badge/Swift-5.9-F05138">
   <img alt="Licencja" src="https://img.shields.io/badge/licencja-GPL--3.0-green">
@@ -22,7 +22,7 @@ QSO Studio łączy w jednym oknie dziennik łączności, sterowanie radiem przez
 cyfrowe i narzędzia stacji. Działa z wieloma radiostacjami (Yaesu, Kenwood, Elecraft, Icom i każde radio
 obsługiwane przez Hamlib) na pasmach od 160 m do 23 cm. Można też logować bez radia, wpisując częstotliwość ręcznie.
 
-> **Wersja beta.** Program jest używany na co dzień, ale nie każdy model radia był sprawdzony przy
+> Program jest używany na co dzień, ale nie każdy model radia był sprawdzony przy
 > sprzęcie. Zgłaszaj problemy w [Issues](../../issues) – najlepiej z zawartością okna **Radio → Dziennik CAT**.
 
 <img width="1928" height="1460" alt="Zrzut ekranu 2026-12-20 o 22 31 17" src="https://github.com/user-attachments/assets/57722553-77cd-447e-92e8-154103cb67da" />
@@ -89,6 +89,7 @@ obsługiwane przez Hamlib) na pasmach od 160 m do 23 cm. Można też logować be
 - Bandmapa z planem pasma: spoty z klastra i POTA na skali częstotliwości obok częstotliwości radia; układ poziomy albo pionowy.
 - FT8/FT4 (poziom TX zapamiętywany dla każdego radia i pasma, filtr krajów i znaków, jak w WSJT-X), CW (linia DTR/RTS albo klucz radia przez CAT, podsłuch nadawanych znaków w Macu), RTTY, PSK31/63, SSTV –
   dźwięk przez kodek USB radia.
+- SSTV: galeria miniaturek odebranych obrazów, napisy przesuwane myszą na podglądzie, odpowiedź z miniaturką odebranego obrazu.
 - **Przemienniki**: baza przemienniki.net i HearHam, mapa, import CHIRP / KML / GPX, ustawienie w radiu dwuklikiem.
 - **Satelity**: przeloty nad lokatorem, mapa ze śladem i zasięgiem, wykres biegunowy, efekt Dopplera,
   łączności satelitarne w dzienniku (PROP_MODE=SAT, SAT_NAME) – orbity CelesTrak, nadajniki SatNOGS DB.
@@ -103,6 +104,7 @@ obsługiwane przez Hamlib) na pasmach od 160 m do 23 cm. Można też logować be
 - Pomiar SWR anteny (krzywa pasma, zapis i porównanie), propagacja (indeksy, Kp, mapy NOAA,
   **prognoza do stacji** – godziny × pasma z niezawodnością łączności),
   „Jak mnie słychać” (PSKReporter i Reverse Beacon Network na mapie).
+- Motyw jasny, ciemny albo jak w systemie.
 - Panele w osobnych oknach, grupowanie okien w karty i zapisane układy okien (*Okno → Układy okien*, ⌥⌘1…⌥⌘9).
 
 Pełny opis jest w [Wiki](../../wiki) (także [po angielsku](../../wiki/English)).
@@ -191,16 +193,16 @@ control, DX Cluster, POTA, digital modes and station tools.
 - **Log:** QLog-style entry form with country, distance, bearing and local time; QRZ/HamQTH lookup with photo;
   LoTW, eQSL, QRZ Logbook, Club Log, HRDLog, Cloudlog/Wavelog, WRL; awards; DX Stats grid; saved filters;
   station profiles and activities; ADIF; iCloud backup; WSJT-X UDP.
-- **Spots and modes:** DX Cluster (up to 4 nodes), POTA, SOTA, WWFF, ON4KST chat, bandmap with band plan, alerts; FT8/FT4 (TX level remembered per radio and band, country and call filter, as in WSJT-X), CW, RTTY, PSK31/63, SSTV over the radio's USB audio; satellites with Doppler; QO-100 NB and WB DATV; repeaters; contests incl. CWT/SST/MST/TTC.
+- **Spots and modes:** DX Cluster (up to 4 nodes), POTA, SOTA, WWFF, ON4KST chat, bandmap with band plan, alerts; FT8/FT4 (TX level remembered per radio and band, country and call filter, as in WSJT-X), CW, RTTY, PSK31/63, SSTV (thumbnail gallery, movable text, reply with a thumbnail of the received picture) over the radio's USB audio; satellites with Doppler; QO-100 NB and WB DATV; repeaters; contests incl. CWT/SST/MST/TTC.
 - **Radio extras:** several radios at once (routing by band), PTT via CAT or DTR/RTS lines, CAT Share (rigctld server for WSJT-X/JTDX), antenna rotator (rotctld or built-in Hamlib), voice keyer.
 - **QSL printing:** paper QSL queue, Avery / Brother labels and 14 × 9 cm cards as PDF.
 - **Tester report** (Help): one ZIP with the problem description, program and CAT logs, crash reports and freeze snapshots – passwords masked.
-- **Windows:** detachable panels, window tabs and saved window layouts.
+- **Windows:** detachable panels, window tabs and saved window layouts; light, dark or system appearance.
 - **Tools:** radio RF scope with waterfall (IC-7300 / IC-7300MK2 and other Icoms via CI-V, FT-710 via its FT4222 USB chip), antenna SWR sweep, propagation with a per-station path prediction, "who hears me" (PSKReporter, RBN).
 
 Documentation: [Wiki in English](../../wiki/English).
 
 Build: `./build_app.sh --install` (or `--dmg` for a disk image; pushing a `v*` tag builds the DMG on GitHub Actions). The interface is available in Polish and English (Settings → Program).
-Licence: GPL-3.0. Status: beta – please report issues with the contents of **Radio → CAT log**.
+Licence: GPL-3.0. Please report issues with the contents of **Radio → CAT log**.
 
 Author: **Tomasz SP5XTF**. Thanks to **Tomasz SP5BOM** for his support, testing and ideas in developing the application.

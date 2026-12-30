@@ -73,7 +73,7 @@ struct RTTYView: View {
                         .padding(6)
                         .id("end")
                 }
-                .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 4))
+                .background(Theme.well.opacity(0.35), in: RoundedRectangle(cornerRadius: 4))
                 .onAppear {                                            // po powrocie na zakładkę - od razu na koniec
                     DispatchQueue.main.async { proxy.scrollTo("end", anchor: .bottom) }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { proxy.scrollTo("end", anchor: .bottom) }
@@ -85,7 +85,7 @@ struct RTTYView: View {
                 Button(L("Kopiuj")) { rtty.copyText() }
                 Spacer()
                 if !audio.listening {
-                    Text(L("Dekoder potrzebuje dźwięku z radia.")).font(.caption).foregroundStyle(.orange)
+                    Text(L("Dekoder potrzebuje dźwięku z radia.")).font(.caption).foregroundStyle(Theme.warn)
                     Button(L("Włącz odsłuch")) { audio.toggleListening() }
                 }
             }
@@ -115,6 +115,7 @@ struct RTTYView: View {
             }
             .frame(height: 150)
             .clipShape(RoundedRectangle(cornerRadius: 4))
+            .darkSurface()
             Text(L("Mark {1} Hz · Space {2} Hz", Int(rtty.markHz.rounded()), Int(rtty.spaceHz.rounded())))
                 .font(.caption.monospacedDigit())
             HStack {
@@ -184,7 +185,7 @@ struct RTTYView: View {
             }
             if rtty.transmitting { ProgressView(value: rtty.txProgress) }
             if let message = rtty.txMessage.map(Lr) {
-                Text(message).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                Text(message).font(.caption).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Button(L("Ustaw radio: DATA-L")) { rtty.setRadioDataL() }

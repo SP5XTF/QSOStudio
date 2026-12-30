@@ -117,6 +117,7 @@ struct SpectrumView: View {
         .frame(height: totalHeight)
         .background(Color.black)
         .clipShape(RoundedRectangle(cornerRadius: 6))
+        .darkSurface()
     }
 
     // MARK: - Filtr odsłuchu
@@ -260,7 +261,7 @@ struct SpectrumView: View {
                 Text(L("Oś: kHz audio. Najedź na widmo, żeby zobaczyć częstotliwość RF (SSB/DATA/RTTY)."))
             } else {
                 Text(L("Włącz odsłuch w sekcji Audio USB, żeby widzieć widmo (głośność można skręcić do zera)."))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Theme.warn)
             }
         }
         .font(.caption)

@@ -278,6 +278,7 @@ struct ZoomableRemoteImageView: View {
                     ProgressView()
                 }
             }
+            .darkSurface()
             Text(L("Kółko myszy albo szczypanie - przybliżanie; przeciąganie paskami albo dwoma palcami - przesuwanie."))
                 .font(.caption2).foregroundStyle(.secondary)
         }

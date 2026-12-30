@@ -93,7 +93,7 @@ struct SatellitesPanel: View {
             }
             if station == nil {
                 Text(L("Ustaw lokator stacji (Konfiguracja → Stacja), żeby liczyć przeloty."))
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(.caption).foregroundStyle(Theme.warn)
             }
             TimelineView(.periodic(from: Date(), by: 5)) { context in
                 List(tracker.passes) { pass in
@@ -140,7 +140,7 @@ struct SatellitesPanel: View {
             Button {
                 if favorite { tracker.favorites.remove(tle.noradID) } else { tracker.favorites.insert(tle.noradID) }
             } label: {
-                Image(systemName: favorite ? "star.fill" : "star").foregroundStyle(favorite ? .yellow : .secondary)
+                Image(systemName: favorite ? "star.fill" : "star").foregroundStyle(favorite ? Theme.yellow : .secondary)
             }
             .buttonStyle(.borderless)
             .help(favorite ? L("Usuń z ulubionych") : L("Dodaj do ulubionych - przeloty na liście"))
@@ -156,7 +156,7 @@ struct SatellitesPanel: View {
             }
             if let look, look.elevation > 0 {
                 Text(verbatim: String(format: "%.0f°", look.elevation))
-                    .font(.caption.monospacedDigit().weight(.bold)).foregroundStyle(.green)
+                    .font(.caption.monospacedDigit().weight(.bold)).foregroundStyle(Theme.green)
                     .help(L("Teraz nad horyzontem"))
             }
         }
@@ -172,7 +172,7 @@ struct SatellitesPanel: View {
     static func rowBackground(selected: Bool, tracked: Bool) -> some View {
         RoundedRectangle(cornerRadius: 4)
             .fill(tracked ? Theme.accent.opacity(0.75) : (selected ? Theme.accent.opacity(0.18) : .clear))
-            .overlay(RoundedRectangle(cornerRadius: 4).stroke(tracked && selected ? Color.white.opacity(0.6) : .clear))
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(tracked && selected ? Theme.ink.opacity(0.6) : .clear))
     }
 
     private func isTracked(_ id: Int) -> Bool { doppler.enabled && doppler.noradID == id }
@@ -225,6 +225,7 @@ struct SatellitesPanel: View {
                                       now: now, worldRequest: worldRequest)
                 }
             }
+            .darkSurface()
             .clipShape(RoundedRectangle(cornerRadius: 8))
         }
     }
@@ -265,7 +266,7 @@ struct SatellitesPanel: View {
                 GridRow {
                     Text(L("Elewacja")).foregroundStyle(.secondary)
                     Text(verbatim: String(format: "%.1f°", look.elevation)).monospacedDigit()
-                        .foregroundStyle(look.elevation > 0 ? .green : .secondary)
+                        .foregroundStyle(look.elevation > 0 ? Theme.green : .secondary)
                         .fontWeight(look.elevation > 0 ? .bold : .regular)
                 }
                 GridRow {
@@ -298,7 +299,7 @@ struct SatellitesPanel: View {
                 Text(inProgress ? L("Trwa - koniec za {1}", Self.countdown(pass.los.timeIntervalSince(now)))
                                 : L("Początek za {1}", Self.countdown(pass.aos.timeIntervalSince(now))))
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(inProgress ? .green : Theme.accent)
+                    .foregroundStyle(inProgress ? Theme.green : Theme.accent)
                 PolarPlot(track: Orbit.skyTrack(sgp4, station: station, pass: pass),
                           current: current.flatMap { $0.elevation > 0 ? ($0.azimuth, $0.elevation) : nil })
                     .frame(height: 220)
@@ -370,7 +371,7 @@ struct SatellitesPanel: View {
                     // podgląd innego satelity w trakcie śledzenia - radio zostaje na śledzonym (niebieski na liście)
                     Text(L("Radio śledzi {1} (niebieski na liście) - dwuklik na innym satelicie przestawia śledzenie",
                            doppler.satelliteName))
-                        .font(.caption).foregroundStyle(.orange)
+                        .font(.caption).foregroundStyle(Theme.warn)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Picker(L("Układ"), selection: $doppler.layout) {
@@ -393,7 +394,7 @@ struct SatellitesPanel: View {
                     .controlSize(.small)
                     if !rig.multiRadio {
                         Text(L("Włącz „kilka radiostacji naraz” w Radiostacjach - radio nadawcze musi być połączone w tle."))
-                            .font(.caption2).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                            .font(.caption2).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 if hasUplink && doppler.layout != .rxOnly {
@@ -566,10 +567,10 @@ struct PassRow: View {
             VStack(alignment: .trailing, spacing: 0) {
                 Text(verbatim: "\(Int(pass.maxElevation.rounded()))°")
                     .font(.callout.monospacedDigit().weight(.bold))
-                    .foregroundStyle(pass.maxElevation >= 45 ? .green : (pass.maxElevation >= 20 ? .yellow : .secondary))
+                    .foregroundStyle(pass.maxElevation >= 45 ? Theme.green : (pass.maxElevation >= 20 ? Theme.yellow : .secondary))
                 Text(inProgress ? L("teraz") : SatellitesPanel.countdown(pass.aos.timeIntervalSince(now)))
                     .font(.caption2.monospacedDigit())
-                    .foregroundStyle(inProgress ? .green : .secondary)
+                    .foregroundStyle(inProgress ? Theme.green : .secondary)
             }
         }
         .padding(.vertical, 1)
@@ -594,12 +595,12 @@ struct PolarPlot: View {
             for el in [0.0, 30, 60] {
                 let r = radius * CGFloat((90 - el) / 90)
                 context.stroke(Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r)),
-                               with: .color(.white.opacity(el == 0 ? 0.45 : 0.18)), lineWidth: 1)
+                               with: .color(Theme.ink.opacity(el == 0 ? 0.45 : 0.18)), lineWidth: 1)
             }
             var cross = Path()
             cross.move(to: CGPoint(x: center.x - radius, y: center.y)); cross.addLine(to: CGPoint(x: center.x + radius, y: center.y))
             cross.move(to: CGPoint(x: center.x, y: center.y - radius)); cross.addLine(to: CGPoint(x: center.x, y: center.y + radius))
-            context.stroke(cross, with: .color(.white.opacity(0.15)), lineWidth: 1)
+            context.stroke(cross, with: .color(Theme.ink.opacity(0.15)), lineWidth: 1)
             for (label, az) in [("N", 0.0), ("E", 90), ("S", 180), ("W", 270)] {
                 let p = point(az, -8)
                 context.draw(Text(verbatim: label).font(.caption2.bold()).foregroundColor(.secondary), at: p)

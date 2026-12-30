@@ -106,7 +106,7 @@ struct LogColumnCell: View {
         case .date: Text(LogColumn.dateFormatter.string(from: qso.start)).monospacedDigit()
         case .time: Text(LogColumn.timeFormatter.string(from: qso.start)).monospacedDigit()
         case .call: CallSignLink(call: qso.call)
-        case .band: Text(qso.band).foregroundStyle(BandColors.color(qso.band))
+        case .band: Text(qso.band).foregroundStyle(BandColors.text(qso.band))
         case .mode: Text(qso.modeLabel)
         case .freq: Text(qso.freqHz > 0 ? formatFrequency(qso.freqHz) : "").monospacedDigit()
         case .qsl: Text(qso.qslMarks).monospaced().foregroundStyle(Theme.ok)

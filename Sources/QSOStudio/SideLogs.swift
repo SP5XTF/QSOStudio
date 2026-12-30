@@ -266,7 +266,7 @@ struct SideLogsView: View {
                 Button(L("Eksportuj zaznaczone…")) { exportADIF(log, onlySelected: true) }.disabled(selection.isEmpty)
                 Spacer()
                 if let info { Text(info).font(.caption).foregroundStyle(.secondary) }
-                Text(L("Bez wysyłki do serwisów")).font(.caption).foregroundStyle(.orange)
+                Text(L("Bez wysyłki do serwisów")).font(.caption).foregroundStyle(Theme.warn)
             }
         }
         .padding(12)

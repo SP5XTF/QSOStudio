@@ -92,6 +92,7 @@ struct QSOMapView: View {
                 MapZoomButtons(controller: zoom)
             }
             .overlay(alignment: .bottomLeading) { legend(points).padding(8) }
+            .darkSurface()
             footer(points)
         }
         .padding(14)
@@ -359,6 +360,7 @@ struct QSOGlobeMap: NSViewRepresentable {
 
     func makeNSView(context: Context) -> MKMapView {
         let map = ZoomableMKMapView()
+        map.appearance = NSAppearance(named: .darkAqua)      // mapa zawsze ciemna, jak pozostałe
         map.delegate = context.coordinator
         map.keepsDistanceOnPan = globe
         map.preferredConfiguration = MKHybridMapConfiguration(elevationStyle: globe ? .realistic : .flat)

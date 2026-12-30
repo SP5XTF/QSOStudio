@@ -391,7 +391,7 @@ struct CATShareSection: View {
                     if share.clients > 0 {
                         Text(L("klienci: {1}", share.clients))
                             .font(.callout)
-                            .foregroundStyle(.green)
+                            .foregroundStyle(Theme.green)
                     }
                 }
                 Text(verbatim: L("WSJT-X → Settings → Radio: Rig „Hamlib NET rigctl”, Network Server 127.0.0.1:{1}, PTT Method: CAT, Mode: Data/Pkt, Split Operation: Fake It.", CATShareServer.port))

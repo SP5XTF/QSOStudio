@@ -1,17 +1,97 @@
 import SwiftUI
+import AppKit
 
-/// Ciemny motyw panelu radiowego.
+extension AppTheme {
+    var name: String {
+        switch self {
+        case .system: return L("Jak w systemie")
+        case .light: return L("Jasny")
+        case .dark: return L("Ciemny")
+        }
+    }
+
+    /// Ustawia wygląd całego programu: wszystkie okna, arkusze, menu i komunikaty zmieniają się od razu.
+    @MainActor
+    func apply() {
+        switch self {
+        case .system: NSApplication.shared.appearance = nil
+        case .light: NSApplication.shared.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
+/// Kolory programu; każdy ma odmianę jasną i ciemną i sam zmienia się z motywem.
 enum Theme {
-    static let background = Color(red: 0.035, green: 0.043, blue: 0.055)
-    static let panel = Color(red: 0.075, green: 0.085, blue: 0.10)
-    static let panelInner = Color(red: 0.05, green: 0.058, blue: 0.07)
-    static let border = Color.white.opacity(0.08)
-    static let accent = Color(red: 0.25, green: 0.62, blue: 1.0)
-    static let header = Color(red: 1.0, green: 0.70, blue: 0.28)
-    static let text = Color(white: 0.92)
-    static let dim = Color(white: 0.52)
-    static let tx = Color(red: 0.93, green: 0.27, blue: 0.24)
-    static let ok = Color(red: 0.30, green: 0.80, blue: 0.45)
+    static let background = dynamic(\.background)
+    static let backdropMiddle = dynamic(\.backdropMiddle)
+    static let backdropEnd = dynamic(\.backdropEnd)
+    static let panel = dynamic(\.panel)
+    static let panelInner = dynamic(\.panelInner)
+    static let accent = dynamic(\.accent)
+    static let header = dynamic(\.header)
+    static let text = dynamic(\.text)
+    static let dim = dynamic(\.dim)
+    static let tx = dynamic(\.tx)
+    static let ok = dynamic(\.ok)
+    static let border = ink.opacity(0.08)
+
+    /// Linie, ramki i delikatne tła (z `.opacity`): białe w motywie ciemnym, czarne w jasnym.
+    static let ink = dynamic(dark: .white, light: .black)
+    /// Zagłębione tło list i pól (z `.opacity`): w motywie jasnym dużo słabsze, żeby nie było szare.
+    static let well = dynamic(dark: .black, light: NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.18))
+    /// Cień kart.
+    static let shadow = dynamic(dark: NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.25),
+                                light: NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.10))
+    /// Napis na zaznaczonym przycisku (tło to rozjaśniony kolor akcentu).
+    static let selectedText = dynamic(dark: .white, light: color(ThemePalette.light.text))
+
+    // Kolory systemowe na napisy i małe znaczniki - w motywie jasnym przyciemnione do czytelnych.
+    static let warn = readable(.orange)
+    static let green = readable(.green)
+    static let yellow = readable(.yellow)
+    static let teal = readable(.teal)
+
+    // Tła plakietek z czarnym napisem - takie same w obu motywach.
+    static let accentFill = Color(nsColor: color(ThemePalette.dark.accent))
+    static let headerFill = Color(nsColor: color(ThemePalette.dark.header))
+    static let okFill = Color(nsColor: color(ThemePalette.dark.ok))
+
+    private static func color(_ c: ThemeRGB) -> NSColor { NSColor(srgbRed: c.r, green: c.g, blue: c.b, alpha: 1) }
+
+    private static func isDark(_ appearance: NSAppearance) -> Bool {
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+    }
+
+    private static func dynamic(_ part: KeyPath<ThemePalette, ThemeRGB>) -> Color {
+        dynamic(dark: color(ThemePalette.dark[keyPath: part]), light: color(ThemePalette.light[keyPath: part]))
+    }
+
+    private static func dynamic(dark: NSColor, light: NSColor) -> Color {
+        Color(nsColor: NSColor(name: nil) { isDark($0) ? dark : light })
+    }
+
+    /// Dowolny kolor jako kolor napisu: w motywie ciemnym bez zmian, w jasnym przyciemniony do czytelnego.
+    /// Wywoływać raz i trzymać w stałej - każde wywołanie tworzy nowy obiekt koloru.
+    static func readable(_ source: Color) -> Color {
+        let base = NSColor(source)
+        return Color(nsColor: NSColor(name: nil) { appearance in
+            var result = base
+            appearance.performAsCurrentDrawingAppearance {
+                guard let c = base.usingColorSpace(.sRGB) else { return }
+                result = c
+                guard !isDark(appearance) else { return }
+                result = color(ThemeRGB(Double(c.redComponent), Double(c.greenComponent), Double(c.blueComponent)).readableOnLight())
+            }
+            return result
+        })
+    }
+}
+
+extension View {
+    /// Obszar zawsze ciemny, niezależnie od motywu: skop, wodospady, mapy, podgląd obrazów. Napisy i kolory
+    /// na nim też są wtedy z motywu ciemnego.
+    func darkSurface() -> some View { environment(\.colorScheme, .dark) }
 }
 
 /// Panel z nagłówkiem w kolorze akcentu.
@@ -97,15 +177,15 @@ struct RigButtonStyle: ButtonStyle {
                 .frame(maxWidth: .infinity, minHeight: height)
                 .padding(.horizontal, 4)
                 .background(background, in: RoundedRectangle(cornerRadius: 5))
-                .overlay(RoundedRectangle(cornerRadius: 5).stroke(selected ? tint : Color.white.opacity(0.12)))
-                .foregroundStyle(selected ? Color.white : Theme.text)
+                .overlay(RoundedRectangle(cornerRadius: 5).stroke(selected ? tint : Theme.ink.opacity(0.12)))
+                .foregroundStyle(selected ? Theme.selectedText : Theme.text)
                 .opacity(isEnabled ? 1 : 0.35)
                 .contentShape(Rectangle())
         }
 
         private var background: Color {
             if selected { return tint.opacity(configuration.isPressed ? 0.5 : 0.32) }
-            return Color.white.opacity(configuration.isPressed ? 0.16 : 0.06)
+            return Theme.ink.opacity(configuration.isPressed ? 0.16 : 0.06)
         }
     }
 }

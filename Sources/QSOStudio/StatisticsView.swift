@@ -159,6 +159,6 @@ struct StatisticsView: View {
             }
         }
         .padding(10)
-        .background(Color.black.opacity(0.2), in: RoundedRectangle(cornerRadius: 8))
+        .background(Theme.well.opacity(0.2), in: RoundedRectangle(cornerRadius: 8))
     }
 }

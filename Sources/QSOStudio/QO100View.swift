@@ -77,7 +77,7 @@ struct QO100Panel: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(Self.grouped(station.downlink))
                         .font(.system(size: 30, weight: .medium, design: .monospaced))
-                        .foregroundStyle(station.inPassband ? Color.primary : Color.orange)
+                        .foregroundStyle(station.inPassband ? Color.primary : Theme.warn)
                         .qoScrollWheel { delta in station.step(delta > 0 ? 10 : -10) }
                         .help(L("Kółko myszy: ±10 Hz"))
                     Text("MHz").foregroundStyle(.secondary)
@@ -315,7 +315,7 @@ struct QO100Panel: View {
                         .controlSize(.small)
                 }
                 if !route.message.isEmpty {
-                    Text(Lr(route.message)).font(.caption).foregroundStyle(route.enabled ? Color.green : Color.secondary)
+                    Text(Lr(route.message)).font(.caption).foregroundStyle(route.enabled ? Theme.green : Color.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if player.playing {

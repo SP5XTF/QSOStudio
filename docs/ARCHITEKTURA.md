@@ -8,6 +8,8 @@ Mapa kodu dla osób i asystentów AI, które zaczynają pracę z projektem. Nazw
 - `AppServices.start()` łączy moduły raz, przy pierwszym pokazaniu okna głównego.
 - `MainView.swift`: pasek boczny (`SidebarItem`), pasek radia, formularz, dziennik i panel na dole. Tu jest zgoda
   „Odblokuj TX” i zatrzymanie nadawania po jej cofnięciu.
+- Motyw (`AppTheme` w `ThemePalette.swift`, kolory `Theme` w `Theme.swift`) ustawia `NSApplication.appearance`, więc działa we
+  wszystkich oknach; widoki nie mają własnego `preferredColorScheme`.
 - Panel można otworzyć w osobnym oknie (`PanelWindows.swift`), a układ okien zapisać (`WindowLayouts.swift`).
 
 ## Moduły
@@ -20,7 +22,7 @@ Mapa kodu dla osób i asystentów AI, które zaczynają pracę z projektem. Nazw
 | Radio | `Rig` (sterowniki), `RigController`, `RigSettingsView`, `Hamlib`, `SerialPort`, `PTTLine`, `CATShare`, `Meters` |
 | Dźwięk | `AudioManager`, `AudioBridge`, `AudioDevices`, `AudioPanel`, `AudioDenoiser`, `ListeningFilters`, `EqualizerView` |
 | FT8/FT4 | `FT8Receiver`, `FT8Manager`, `FT8Transmit`, `FT8Highlight`, `FT8View`, moduł C `FTX` |
-| Inne emisje | `CW…`, `RTTY…`, `PSK…`, `SSTV…`, `VoiceKeyer`, `VoiceKeyerView`, `ModeLogPanel` |
+| Inne emisje | `CW…`, `RTTY…`, `PSK…`, `SSTV…` (`SSTVGallery` – podpisy i kolejność, `SSTVGalleryView` – miniaturki, `SSTVOverlay` – układ napisów i miniaturki na nadawanym obrazie, `SSTVOverlayView` – podgląd z przeciąganiem), `VoiceKeyer`, `VoiceKeyerView`, `ModeLogPanel` |
 | Zawody | `Contest` (reguły), `ContestManager`, `ContestView`, `ContestCalendar` (terminy), `ContestCalendarView` |
 | Spoty i alerty | `DXCluster`, `DXClusterView`, `POTA` (także SOTA i WWFF), `POTAView`, `Bandmap`, `BandmapLayout` (rozmieszczenie spotów w układzie poziomym), `Alerts`, `KSTChat` |
 | Skop i widmo | `RFScope`, `FT4222ScopeReader`, `FT710ScopeFrame`, `FT4222Library`, `ScopeRenderer`, `SpectrumModel`, `SpectrumView` |

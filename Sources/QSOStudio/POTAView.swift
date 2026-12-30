@@ -76,7 +76,7 @@ struct POTAView: View {
                         .font(.caption2).foregroundStyle(.secondary)
                 }
                 if !pota.spotsStatus.isEmpty {
-                    Text(Lr(pota.spotsStatus)).font(.caption).foregroundStyle(.orange)
+                    Text(Lr(pota.spotsStatus)).font(.caption).foregroundStyle(Theme.warn)
                 }
             }
         }
@@ -305,7 +305,7 @@ struct POTAView: View {
             TableColumn(L("Numer"), value: \.reference) { s in
                 HStack(spacing: 4) {
                     Text(s.sourceName).font(.caption2.bold())
-                        .foregroundStyle(s.source == .sota ? Color.orange : (s.source == .wwff ? Color.green : Color.teal))
+                        .foregroundStyle(s.source == .sota ? Theme.warn : (s.source == .wwff ? Theme.green : Theme.teal))
                     Text(s.reference)
                         .fontWeight(pota.isNewPark(s) ? .bold : .regular)
                         .foregroundStyle(pota.isNewPark(s) && s.endedAt == nil ? Color.purple : color(s))

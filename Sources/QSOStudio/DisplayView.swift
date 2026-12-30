@@ -58,7 +58,7 @@ struct DisplayView: View {
                                     .fill(LinearGradient(gradient: palette.swiftUIGradient, startPoint: .leading, endPoint: .trailing))
                                     .frame(height: 22)
                                     .overlay(RoundedRectangle(cornerRadius: 3)
-                                        .stroke(display.palette == palette ? Theme.accent : Color.white.opacity(0.15),
+                                        .stroke(display.palette == palette ? Theme.accent : Theme.ink.opacity(0.15),
                                                 lineWidth: display.palette == palette ? 2 : 1))
                                 Text(palette.name)
                                     .font(.caption)

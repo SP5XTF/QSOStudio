@@ -33,7 +33,7 @@ enum AlertKind: String, CaseIterable, Identifiable {
         case .newDXCCBand: return FTHighlight.newDXCCBand.color
         case .unconfirmedDXCCBand: return FTHighlight.unconfirmedDXCCBand.color
         case .newPark: return FTHighlight.newGrid.color
-        case .confirmations: return Theme.ok
+        case .confirmations: return Theme.okFill
         case .satellitePass: return Color(red: 1.0, green: 0.84, blue: 0.25)
         }
     }

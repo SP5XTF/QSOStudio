@@ -185,7 +185,7 @@ struct QO100WBView: View {
                             HStack {
                                 Text(Self.mhz(signal.downlink, 2)).monospacedDigit().bold()
                                 Text("\(signal.symbolRate) kS").monospacedDigit().frame(width: 70, alignment: .trailing)
-                                if signal.isBeacon { Text(L("beacon")).foregroundStyle(.yellow) }
+                                if signal.isBeacon { Text(L("beacon")).foregroundStyle(Theme.yellow) }
                                 Spacer()
                                 ProgressView(value: signal.level).frame(width: 60)
                             }

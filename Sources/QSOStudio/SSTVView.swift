@@ -19,7 +19,7 @@ struct SSTVView: View {
             Divider()
             ScrollView { transmitPanel.padding(.trailing, 8) }
             Divider()
-            ScrollView { ModeLogPanel(presetLabel: "SSTV", cat: cat, autoComment: sstv.rxMode.map { "SSTV " + $0.name })
+            ScrollView { ModeLogPanel(presetLabel: "SSTV", cat: cat, autoComment: sstv.rxMode.map { "SSTV " + $0.name }, sstv: sstv)
                     .padding(.trailing, 8) }
                 .frame(width: 290)
         }
@@ -28,7 +28,12 @@ struct SSTVView: View {
         .onChange(of: txArmed) { armed in
             if !armed, sstv.transmitting { sstv.stopTX() }      // cofnięcie zgody zawsze kończy nadawanie
         }
-        .onAppear { audio.setSpectrumNeeded("sstv", true) }     // widmo strojenia tylko przy otwartej zakładce
+        .onAppear {
+            audio.setSpectrumNeeded("sstv", true)               // widmo strojenia tylko przy otwartej zakładce
+            sstv.loadGallery()
+        }
+        // powrót do programu, np. po skasowaniu obrazów w Finderze
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in sstv.loadGallery() }
         .onDisappear { audio.setSpectrumNeeded("sstv", false) }
     }
 
@@ -60,29 +65,40 @@ struct SSTVView: View {
                 }
             }
             .frame(height: 200)
+            .darkSurface()
             if sstv.receiving {
                 ProgressView(value: sstv.rxProgress)
             }
             HStack(spacing: 6) {
+                Button(L("Odpowiedz")) { sstv.replyToReceived() }
+                    .disabled(sstv.rxImage == nil || sstv.receiving)
+                    .help(L("Dodaje do nadawanego obrazu miniaturkę odebranego, znak korespondenta i raport"))
+                Button(L("Odeślij")) { sstv.useReceivedAsSource() }
+                    .disabled(sstv.rxImage == nil)
+                    .help(L("Użyj odebranego obrazu jako obrazu do nadania"))
                 Button(L("Zapisz")) { sstv.saveCurrent() }
                     .disabled(sstv.rxImage == nil)
                 if sstv.receiving {
                     Button(L("Przerwij")) { sstv.stopReception() }
                 }
+            }
+            .controlSize(.small)
+            HStack(spacing: 6) {
                 Menu(L("Galeria ({1})", sstv.gallery.count)) {
-                    ForEach(sstv.gallery, id: \.self) { url in
+                    ForEach(sstv.gallery.prefix(30), id: \.self) { url in
                         Button(url.deletingPathExtension().lastPathComponent) { NSWorkspace.shared.open(url) }
                     }
                     Divider()
                     Button(L("Otwórz folder")) { sstv.openGalleryFolder() }
                 }
                 .fixedSize()
-                Button(L("Odeślij")) { sstv.useReceivedAsSource() }
-                    .disabled(sstv.rxImage == nil)
-                    .help(L("Użyj odebranego obrazu jako obrazu do nadania"))
                 Toggle(L("Zapisuj automatycznie"), isOn: $sstv.autoSave)
             }
             .controlSize(.small)
+            if !sstv.gallery.isEmpty {
+                SSTVGalleryView(files: sstv.gallery, sstv: sstv)
+                    .padding(.top, 4)
+            }
         }
     }
 
@@ -117,7 +133,7 @@ struct SSTVView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(L("Dekoder potrzebuje dźwięku z radia."))
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Theme.warn)
                     Button(L("Włącz odsłuch")) { audio.toggleListening() }
                         .controlSize(.small)
                 }
@@ -144,6 +160,7 @@ struct SSTVView: View {
             }
             .frame(height: 150)
             .clipShape(RoundedRectangle(cornerRadius: 4))
+            .darkSurface()
             toneIndicator
             Text(L("Ustaw radio na USB (albo DATA-U) i tak dostrój, żeby nagłówek VIS wypadał na 1900 Hz. Dekoder sam koryguje rozstrojenie do ok. ±200 Hz."))
                 .font(.caption2)
@@ -159,7 +176,7 @@ struct SSTVView: View {
                 let lo = 1000.0, hi = 2500.0
                 let pos = { (hz: Double) in geo.size.width * CGFloat((min(max(hz, lo), hi) - lo) / (hi - lo)) }
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.08))
+                    Capsule().fill(Theme.ink.opacity(0.08))
                     ForEach(Self.markers.indices, id: \.self) { index in
                         let marker = Self.markers[index]
                         Rectangle().fill(Theme.header.opacity(0.7)).frame(width: 1, height: 10).offset(x: pos(marker.hz))
@@ -197,20 +214,30 @@ struct SSTVView: View {
         return mode == .fm || mode == .fmN || mode == .dataFM
     }
 
+    /// Odpowiedź: znak korespondenta (także z dziennika obok), raport i własny tekst.
+    private var replyFields: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text(L("Odpowiedź z miniaturką")).font(.caption.bold()).foregroundStyle(Theme.ok)
+                Spacer()
+                Button(L("Zakończ")) { sstv.endReply() }
+                    .help(L("Usuwa miniaturkę, znak korespondenta i raport; wraca zwykły układ napisów"))
+            }
+            HStack(spacing: 6) {
+                TextField(L("Znak korespondenta"), text: $sstv.replyCall)
+                TextField(L("Raport"), text: $sstv.replyReport).frame(width: 60)
+            }
+            TextField(L("Dodatkowy tekst, np. 73"), text: $sstv.replyText)
+        }
+        .frame(width: 230)
+    }
+
     private var transmitPanel: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(L("NADAWANIE")).font(.caption.bold()).foregroundStyle(Theme.header)
             HStack(alignment: .top, spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 4).fill(Color.black)
-                    if let preview = sstv.txPreview {
-                        Image(decorative: preview, scale: 1)
-                            .resizable()
-                            .interpolation(.medium)
-                            .aspectRatio(contentMode: .fit)
-                    }
-                }
-                .frame(width: 240, height: 190)
+                SSTVOverlayPreview(sstv: sstv)
+                    .frame(width: 240, height: 190)
 
                 VStack(alignment: .leading, spacing: 6) {
                     Picker(L("Tryb"), selection: $sstv.txVIS) {
@@ -225,12 +252,16 @@ struct SSTVView: View {
                         Button(L("Plansza testowa")) { sstv.useTestPattern() }
                     }
                     Toggle(L("Znak na obrazie"), isOn: $sstv.overlayCall)
-                    TextField(L("Tekst na obrazie, np. UR 595 TNX"), text: $sstv.overlayText)
-                        .frame(width: 230)
+                    if sstv.replyImage == nil {
+                        TextField(L("Tekst na obrazie, np. UR 595 TNX"), text: $sstv.overlayText)
+                            .frame(width: 230)
+                    } else {
+                        replyFields
+                    }
                     TXLevelControl(level: $sstv.txLevel, cat: cat, vertical: true)
                     if needsDataMode, !sstv.transmitting {
                         Text(L("Radio w trybie {1} - dźwięk z programu może nie trafić do nadajnika.", cat.modeName))
-                            .font(.caption).foregroundStyle(.orange)
+                            .font(.caption).foregroundStyle(Theme.warn)
                             .frame(width: 230, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)
                         Button(L("Ustaw radio: {1}", RigMode(rawValue: radioModeCode)?.label ?? "")) { cat.setMode(radioModeCode) }
@@ -252,10 +283,11 @@ struct SSTVView: View {
                 }
                 .controlSize(.small)
             }
+            if !sstv.overlayElements.isEmpty { SSTVOverlayControls(sstv: sstv) }
             if let message = sstv.txMessage.map(Lr) {
                 Text(message)
                     .font(.caption)
-                    .foregroundStyle(sstv.txOK ? Theme.ok : .orange)
+                    .foregroundStyle(sstv.txOK ? Theme.ok : Theme.warn)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Text(isFM

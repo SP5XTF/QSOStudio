@@ -8,7 +8,7 @@ struct CountryFilterButton: View {
     var body: some View {
         Button { showSettings.toggle() } label: {
             Text(filter.isActive ? L("Filtr krajów ({1})", filter.rules.count) : L("Filtr krajów…"))
-                .foregroundStyle(filter.isActive ? Color.orange : Color.primary)
+                .foregroundStyle(filter.isActive ? Theme.warn : Color.primary)
         }
         .controlSize(.mini)
         .popover(isPresented: $showSettings, arrowEdge: .bottom) {
@@ -69,7 +69,7 @@ struct CountryFilterForm: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(height: 190)
-            .background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 4))
+            .background(Theme.well.opacity(0.25), in: RoundedRectangle(cornerRadius: 4))
             HStack {
                 Text(L("Wybrane kraje: {1}", filter.countries.count)).font(.caption).foregroundStyle(.secondary)
                 Spacer()
@@ -79,7 +79,7 @@ struct CountryFilterForm: View {
             }
         } else {
             Text(L("Brak bazy krajów (cty.dat) - filtr po nazwie kraju nie działa, dopóki program jej nie pobierze. Filtr po znakach działa."))
-                .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                .font(.caption).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
             Button(L("Aktualizuj bazę krajów")) { cty.update() }
                 .controlSize(.small)
                 .disabled(cty.updating)
@@ -113,7 +113,7 @@ struct CountryFilterForm: View {
             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         if !filter.rules.invalid.isEmpty {
             Text(L("Nie rozumiem: {1}", filter.rules.invalid.joined(separator: ", ")))
-                .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                .font(.caption).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
         }
     }
 

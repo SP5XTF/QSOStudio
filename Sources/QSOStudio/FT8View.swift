@@ -84,7 +84,7 @@ struct FT8View: View {
     private func columnHandle(width: Binding<Double>, live: Binding<Double?>, range: ClosedRange<Double>,
                               defaultWidth: Double, shown: Double, maxNow: Double) -> some View {
         Capsule()
-            .fill(Color.white.opacity(0.25))
+            .fill(Theme.ink.opacity(0.25))
             .frame(width: 4, height: 40)
             .frame(width: 12)
             .frame(maxHeight: .infinity)
@@ -115,7 +115,7 @@ struct FT8View: View {
     /// Uchwyt pod wodospadem: przeciąganie zmienia wysokość, dwuklik - domyślna.
     private func waterfallHandle(maxHeight: Double) -> some View {
         Capsule()
-            .fill(Color.white.opacity(0.25))
+            .fill(Theme.ink.opacity(0.25))
             .frame(width: 44, height: 4)
             .frame(maxWidth: .infinity, minHeight: 10)
             .contentShape(Rectangle())
@@ -248,19 +248,19 @@ struct FT8View: View {
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 if let dt = ft8.medianDT, abs(dt) > 0.5 {
                     Text(L("DT większości stacji: {1} s - sprawdź zegar Maca", String(format: "%+.1f", dt)))
-                        .font(.caption.bold()).foregroundStyle(.orange)
+                        .font(.caption.bold()).foregroundStyle(Theme.warn)
                 }
             }
             .fixedSize()
             if !audio.listening {
                 HStack(spacing: 6) {
-                    Text(L("Dekoder potrzebuje dźwięku z radia.")).font(.caption).foregroundStyle(.orange)
+                    Text(L("Dekoder potrzebuje dźwięku z radia.")).font(.caption).foregroundStyle(Theme.warn)
                     Button(L("Włącz odsłuch")) { audio.toggleListening() }
                 }
                 .fixedSize()
             } else if cat.isConnected, !cat.inDigitalMode {
                 HStack(spacing: 6) {
-                    Text(L("Radio w trybie {1}", cat.modeName)).font(.caption).foregroundStyle(.orange)
+                    Text(L("Radio w trybie {1}", cat.modeName)).font(.caption).foregroundStyle(Theme.warn)
                     Button(L("Ustaw radio: {1}", cat.digitalModeName)) { ft8.setRadioDataU() }
                 }
                 .fixedSize()
@@ -268,7 +268,7 @@ struct FT8View: View {
             HStack(spacing: 10) {
                 PSKReporterControl(ft8: ft8, psk: ft8.psk)
                 Text(Lr(ft8.clockStatus)).font(.caption2)
-                    .foregroundStyle((ft8.clockOffset.map { abs($0) >= 0.2 } ?? false) ? Color.orange : Color.secondary)
+                    .foregroundStyle((ft8.clockOffset.map { abs($0) >= 0.2 } ?? false) ? Theme.warn : Color.secondary)
                     .lineLimit(1)
                 Button(L("Sprawdź zegar")) { ft8.checkClock() }
             }
@@ -332,6 +332,7 @@ struct FT8WaterfallView: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 4))
+        .darkSurface()
         .onAppear {
             ft8.setWaterfallVisible(true)
             ft8.prepareRadioForPanel()
@@ -419,7 +420,7 @@ struct FT8DecodeList: View {
                         }
                     }
                 }
-                .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 4))
+                .background(Theme.well.opacity(0.35), in: RoundedRectangle(cornerRadius: 4))
                 // po powrocie na zakładkę lista budowana jest od nowa (od góry) - od razu do najnowszych;
                 // dwa razy, bo LazyVStack potrzebuje chwili na rozmieszczenie wierszy
                 .onAppear {
@@ -568,7 +569,7 @@ struct FT8TransmitPanel: View {
                     Text(L("TX {1} Hz", ft8.txFreq)).font(.caption.monospacedDigit().bold()).foregroundStyle(.red)
                 }
                 .help(L("Częstotliwość nadawania (ton w paśmie audio). W wodospadzie: prawy przycisk albo Shift+kliknięcie, można przeciągać."))
-                Text(L("RX {1} Hz", ft8.rxFreq)).font(.caption.monospacedDigit()).foregroundStyle(.green)
+                Text(L("RX {1} Hz", ft8.rxFreq)).font(.caption.monospacedDigit()).foregroundStyle(Theme.green)
                 Button(L("TX = RX")) { ft8.txFreq = ft8.rxFreq }
                     .help(L("Nadawanie na częstotliwości odbioru"))
                 Button(L("RX = TX")) { ft8.rxFreq = ft8.txFreq }
@@ -634,7 +635,7 @@ struct FT8TransmitPanel: View {
             // podsumowanie opcji (zmiana: „Opcje…”) - zawsze widać, co jest ustawione
             Text(sequenceSummary)
                 .font(.caption2)
-                .foregroundStyle(ft8.houndMode ? Color.orange : .secondary)
+                .foregroundStyle(ft8.houndMode ? Theme.warn : .secondary)
                 .lineLimit(1)
                 .truncationMode(.tail)
             statusArea
@@ -684,7 +685,7 @@ struct FT8TransmitPanel: View {
             let text = ft8.txMessages[index].trimmingCharacters(in: .whitespaces)
             if !text.isEmpty {
                 Image(systemName: ft8.txValid[index] ? "checkmark.circle" : "exclamationmark.triangle.fill")
-                    .foregroundStyle(ft8.txValid[index] ? Color.green : Color.orange)
+                    .foregroundStyle(ft8.txValid[index] ? Theme.green : Theme.warn)
                     .help(ft8.txValid[index] ? L("Odbiorca zobaczy: {1}", ft8.txEchoes[index])
                                              : L("Odbiorca zobaczyłby: {1} - ten komunikat nie zostanie nadany",
                                                  ft8.txEchoes[index]))
@@ -696,7 +697,7 @@ struct FT8TransmitPanel: View {
     private var statusArea: some View {
         if ft8.transmitting {
             HStack {
-                Text(L("Nadaję: {1}", ft8.txText)).font(.caption.monospacedDigit().bold()).foregroundStyle(.yellow)
+                Text(L("Nadaję: {1}", ft8.txText)).font(.caption.monospacedDigit().bold()).foregroundStyle(Theme.yellow)
                 Spacer()
             }
             ProgressView(value: ft8.txProgress)
@@ -707,7 +708,7 @@ struct FT8TransmitPanel: View {
                 .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
         }
         if let status = ft8.txStatus.map(Lr) {
-            Text(status).font(.caption).foregroundStyle(ft8.txStatusIsInfo ? Color.green : Color.orange)
+            Text(status).font(.caption).foregroundStyle(ft8.txStatusIsInfo ? Theme.green : Theme.warn)
                 .fixedSize(horizontal: false, vertical: true)
         }
         if !txArmed {
@@ -715,7 +716,7 @@ struct FT8TransmitPanel: View {
                 .font(.caption2).foregroundStyle(.secondary)
         } else if cat.isConnected, !cat.inDigitalMode {
             Text(L("Radio nie jest w {1} - kliknij „Ustaw radio: {1}”.", cat.digitalModeName))
-                .font(.caption2).foregroundStyle(.orange)
+                .font(.caption2).foregroundStyle(Theme.warn)
         }
     }
 }
@@ -824,8 +825,8 @@ struct ALCMeterView: View {
 
     private var color: Color {
         guard let alc = meters.alc else { return .secondary }
-        if alc < 0.3 { return .green }
-        if alc < 0.6 { return .yellow }
+        if alc < 0.3 { return Theme.green }
+        if alc < 0.6 { return Theme.yellow }
         return .red
     }
 
@@ -833,13 +834,13 @@ struct ALCMeterView: View {
         HStack(spacing: 4) {
             Text(verbatim: "ALC").font(.caption.weight(.semibold)).fixedSize()
             ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(0.12))
+                RoundedRectangle(cornerRadius: 2).fill(Theme.ink.opacity(0.12))
                 if let alc = meters.alc {
                     RoundedRectangle(cornerRadius: 2).fill(color)
                         .frame(width: max(2, 70 * CGFloat(min(max(alc, 0), 1))))
                 }
                 // granica, do której ALC może dochodzić przy emisjach cyfrowych (1/3 skali)
-                Rectangle().fill(Color.white.opacity(0.5)).frame(width: 1).offset(x: 70 * 0.3)
+                Rectangle().fill(Theme.ink.opacity(0.5)).frame(width: 1).offset(x: 70 * 0.3)
             }
             .frame(width: 70, height: 8)
             Text(verbatim: meters.alc.map { "\(Int(($0 * 100).rounded())) %" } ?? "–")

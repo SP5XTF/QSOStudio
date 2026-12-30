@@ -106,6 +106,7 @@ struct QSOStudioApp: App {
         AppLanguage.applySystemLanguage()
         Self.migrateDataDirectory()                          // przed utworzeniem dziennika i innych usług
         Self.migrateLegacySettings()
+        AppTheme.current.apply()                              // motyw przed pierwszym oknem - bez błysku jasnego tła
         NSApplication.shared.setActivationPolicy(.regular)    // uruchamianie przez `swift run` (bez .app)
     }
 
@@ -148,7 +149,6 @@ struct QSOStudioApp: App {
         Window(L("Osobne logi"), id: "sidelogs") {
             SideLogsView(qrz: services.qrz, logbook: services.logbook)
                 .tabbableWindow(L("Osobne logi"), id: "sidelogs")
-                .preferredColorScheme(.dark)
         }
         .defaultSize(width: 1050, height: 620)
 
@@ -156,7 +156,6 @@ struct QSOStudioApp: App {
         Window(L("Karta stacji"), id: "stationcard") {
             StationCardWindowView(logbook: services.logbook, qrz: services.qrz)
                 .tabbableWindow(L("Karta stacji"), id: "stationcard")
-                .preferredColorScheme(.dark)
         }
         .defaultSize(width: 520, height: 640)
 
@@ -167,7 +166,6 @@ struct QSOStudioApp: App {
                 .environmentObject(services.logbook)
                 .environmentObject(services.qrz)
                 .environmentObject(services.uploader)
-                .preferredColorScheme(.dark)
         }
         .defaultSize(width: 1100, height: 560)
 

@@ -61,7 +61,7 @@ enum TesterReport {
         lines.append("Utworzono: \(AppLog.timestamp())")
         lines.append("macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)")
         lines.append("Mac: \(sysctl("hw.model")) · \(sysctl("machdep.cpu.brand_string")) · RAM \(ProcessInfo.processInfo.physicalMemory / 1_073_741_824) GB")
-        lines.append("Język programu: \(AppLanguage.current.rawValue) · strefa: \(TimeZone.current.identifier)")
+        lines.append("Język programu: \(AppLanguage.current.rawValue) · motyw: \(AppTheme.current.rawValue) · strefa: \(TimeZone.current.identifier)")
         lines.append("Program: \(Bundle.main.bundlePath)")
         lines.append("Hamlib wbudowany: \(HamlibLibrary.shared != nil ? "tak" : "nie")")
         lines.append("")

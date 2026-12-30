@@ -23,6 +23,7 @@ struct CallInfoCard: View {
                        dashed: lookup.position?.isCountryCenter ?? false,
                        zoom: mapZoom)
                 .overlay(alignment: .topTrailing) { MapZoomButtons(controller: mapZoom) }
+                .darkSurface()
                 .frame(minHeight: 110, maxHeight: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
             details
@@ -67,7 +68,7 @@ struct CallInfoCard: View {
             }
             .frame(width: 72, height: 72)
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Color.white.opacity(0.15)))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Theme.ink.opacity(0.15)))
             .contentShape(Rectangle())
             .onTapGesture { showPhoto.toggle() }
             .onHover { inside in

@@ -96,7 +96,7 @@ struct AlertListView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .background(item.read ? Color.clear : Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 4))
+        .background(item.read ? Color.clear : Theme.ink.opacity(0.05), in: RoundedRectangle(cornerRadius: 4))
         .help(item.kind == .confirmations ? L("Kliknij: okno dziennika")
               : item.kind == .satellitePass ? L("Kliknij: panel Satelity z tym satelitą")
               : L("Kliknij: radio na tę częstotliwość, znak do dziennika"))

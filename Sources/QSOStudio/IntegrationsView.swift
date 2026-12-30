@@ -70,7 +70,7 @@ private struct ServiceRow: View {
     private var color: Color {
         if !cfg.isConfigured { return .gray }
         if cfg.lastError != nil { return .red }
-        return cfg.autoUpload ? Theme.ok : .orange
+        return cfg.autoUpload ? Theme.ok : Theme.warn
     }
 
     /// Znaczenie kropki: zielona - wysyła sam, pomarańczowa - gotowy, ale wysyłka ręczna, czerwona - błąd, szara - brak ustawień.
@@ -201,7 +201,7 @@ private struct ServiceDetail: View {
             Text(cfg.passPasswordToTQSL
                  ? L("Hasło trafia do TQSL w linii poleceń - na czas podpisywania widzą je inne programy na tym Macu (np. polecenie ps). Wygodne przy automatycznej wysyłce, ale mniej bezpieczne.")
                  : L("Zalecane: jeśli certyfikat ma hasło, TQSL sam o nie zapyta w swoim okienku przy podpisywaniu - hasło nie przechodzi przez program. Certyfikat bez hasła - bez pytania."))
-                .font(.caption2).foregroundStyle(cfg.passPasswordToTQSL ? Color.orange : Color.secondary)
+                .font(.caption2).foregroundStyle(cfg.passPasswordToTQSL ? Theme.warn : Color.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if cfg.passPasswordToTQSL {
                 secretField(L("Hasło certyfikatu (jeśli ustawione)"), $secret, saved: cfg.hasSecret)

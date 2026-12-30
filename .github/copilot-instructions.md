@@ -52,9 +52,12 @@ Przeczytaj pierwszy plik przed większą zmianą, a drugi, gdy pytanie dotyczy p
 
 ## Każda zmiana
 
-1. Teksty interfejsu przez `L("…")`, z tłumaczeniem angielskim w `EnglishStringsQSOStudio.swift`.
-2. Uruchom `Tests/Linux/run_tests.sh`. Do nowej logiki bez interfejsu dodaj test.
-3. Dopisz punkt w `CHANGELOG.md`: co się zmieniło dla użytkownika i dlaczego.
-4. Jeśli zmienia się działanie programu, podaj też zmianę do wiki po polsku i po angielsku. Wiki jest w osobnym
+1. Kolory przez `Theme` (działają w motywie jasnym i ciemnym): linie i delikatne tła `Theme.ink.opacity(…)`, tła list
+   `Theme.well.opacity(…)`, ostrzeżenia `Theme.warn`; bez `Color.white` i `Color.black` w zwykłych panelach. Obszar zawsze
+   ciemny (skop, mapa, obraz) ma `.darkSurface()`.
+2. Teksty interfejsu przez `L("…")`, z tłumaczeniem angielskim w `EnglishStringsQSOStudio.swift`.
+3. Uruchom `Tests/Linux/run_tests.sh`. Do nowej logiki bez interfejsu dodaj test.
+4. Dopisz punkt w `CHANGELOG.md`: co się zmieniło dla użytkownika i dlaczego.
+5. Jeśli zmienia się działanie programu, podaj też zmianę do wiki po polsku i po angielsku. Wiki jest w osobnym
    repozytorium (`QSOStudio.wiki.git`), więc przygotuj tekst z nazwami stron.
-5. Nie zgaduj, gdy błąd zależy od radia. Poproś o *Pomoc → Raport dla testerów…* albo *Radio → Dziennik CAT*.
+6. Nie zgaduj, gdy błąd zależy od radia. Poproś o *Pomoc → Raport dla testerów…* albo *Radio → Dziennik CAT*.

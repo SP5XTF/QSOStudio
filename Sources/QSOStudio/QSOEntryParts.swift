@@ -30,9 +30,9 @@ extension View {
             .padding(.horizontal, 8)
             .frame(height: height)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.black.opacity(0.32), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .background(Theme.well.opacity(0.32), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .stroke(highlighted ? Theme.accent : Color.white.opacity(0.10), lineWidth: highlighted ? 1.5 : 1))
+                .stroke(highlighted ? Theme.accent : Theme.ink.opacity(0.10), lineWidth: highlighted ? 1.5 : 1))
     }
 }
 
@@ -143,8 +143,8 @@ struct StationInfoBox: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .top)
-        .background(Color.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color.white.opacity(0.08)))
+        .background(Theme.well.opacity(0.22), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.ink.opacity(0.08)))
     }
 
     /// „Nowa stacja” albo liczba łączności i ostatnia.

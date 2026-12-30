@@ -112,7 +112,7 @@ struct ContestCalendarView: View, Equatable {
                                  : L("za {1}", Self.countdown(event.start.timeIntervalSince(now))))
                         .foregroundStyle(running ? Theme.ok : Color.secondary)
                     if event.entry.tentative {
-                        Text(L("termin wstępny")).foregroundStyle(.orange)
+                        Text(L("termin wstępny")).foregroundStyle(Theme.warn)
                             .help(L("Regulamin tej edycji nie był jeszcze ogłoszony, gdy termin trafił do programu"))
                     }
                 }

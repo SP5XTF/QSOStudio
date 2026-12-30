@@ -73,7 +73,7 @@ struct CWView: View {
                         .padding(6)
                         .id("end")
                 }
-                .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 4))
+                .background(Theme.well.opacity(0.35), in: RoundedRectangle(cornerRadius: 4))
                 .onAppear {                                            // po powrocie na zakładkę - od razu na koniec
                     DispatchQueue.main.async { proxy.scrollTo("end", anchor: .bottom) }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { proxy.scrollTo("end", anchor: .bottom) }
@@ -85,7 +85,7 @@ struct CWView: View {
                 Button(L("Kopiuj")) { cw.copyText() }
                 Spacer()
                 if !audio.listening {
-                    Text(L("Dekoder potrzebuje dźwięku z radia.")).font(.caption).foregroundStyle(.orange)
+                    Text(L("Dekoder potrzebuje dźwięku z radia.")).font(.caption).foregroundStyle(Theme.warn)
                     Button(L("Włącz odsłuch")) { audio.toggleListening() }
                 }
             }
@@ -123,11 +123,12 @@ struct CWView: View {
             }
             .frame(height: 150)
             .clipShape(RoundedRectangle(cornerRadius: 4))
+            .darkSurface()
             HStack {
                 Text(L("Ton: {1} Hz", Int(cw.pitch.rounded()))).font(.caption.monospacedDigit())
                 Text(cw.manualPitch == nil ? L("(auto)") : L("(ręcznie)"))
                     .font(.caption)
-                    .foregroundStyle(cw.manualPitch == nil ? Color.secondary : Color.orange)
+                    .foregroundStyle(cw.manualPitch == nil ? Color.secondary : Theme.warn)
                 Spacer()
                 Button(L("Auto")) { cw.setPitch(nil) }
                     .controlSize(.small)
@@ -218,7 +219,7 @@ struct CWView: View {
                 Text(cw.sendingText).font(.caption.monospaced()).lineLimit(1)
             }
             if let message = cw.txMessage.map(Lr) {
-                Text(message).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                Text(message).font(.caption).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
             }
             CWKeyingSettings(cw: cw, cat: cat)
         }
@@ -292,7 +293,7 @@ struct CWKeyingSettings: View {
                 HStack(spacing: 6) {
                     switch item.status {
                     case .ok: Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.ok)
-                    case .problem: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.orange)
+                    case .problem: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.warn)
                     case .info: Image(systemName: "info.circle").foregroundStyle(Color.secondary)
                     }
                     Text(item.name).font(.caption.bold())
