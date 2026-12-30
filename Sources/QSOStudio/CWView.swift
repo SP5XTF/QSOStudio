@@ -178,6 +178,15 @@ struct CWView: View {
                 Slider(value: $cw.txWPM, in: 5...40, step: 1).frame(width: 120)
             }
             CWPowerControl(cat: cat)
+            if !txArmed {                                            // dlaczego makra i „Nadaj” są szare
+                Label(cat.isConnected
+                      ? L("Nadawanie zablokowane - zaznacz „Odblokuj TX” w oknie głównym (panel TX, prawy górny róg).")
+                      : TXLock.requirement,
+                      systemImage: "lock.fill")
+                    .font(.caption)
+                    .foregroundStyle(Theme.warn)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack(spacing: 8) {
                 Toggle(L("Podsłuch w Macu"), isOn: $cw.sidetone)
                     .help(L("Ton własnego kluczowania w głośnikach / słuchawkach Maca (wyjście odsłuchu) - radio przez USB w czasie nadawania zwykle nie podaje dźwięku. Działa przy linii DTR/RTS i przy kluczu radia (CAT)."))

@@ -6,7 +6,7 @@ applyTo: "Sources/QSOStudio/FT8*.swift,Sources/QSOStudio/CW*.swift,Sources/QSOSt
 # Nadawanie i dźwięk
 
 ## Przed włączeniem PTT i w trakcie
-- Sprawdź połączenie z radiem, zgodę „Odblokuj TX” oraz to, czy nadawanie zmieści się w `txTimeout`.
+- Sprawdź połączenie z radiem, zgodę `txArmed` („Odblokuj TX”, gdy włączone jest zabezpieczenie `TXLock`) oraz to, czy nadawanie zmieści się w `txTimeout`.
 - Przerwij dźwięk i nadawanie, gdy radio przestało nadawać, cofnięto zgodę albo minął limit czasu.
 - CW kluczuje linia DTR/RTS (`CWKeyer`) albo klucz radia przez CAT (`sendMorse`), a nie PTT i dźwięk z Maca.
 - Każda ścieżka błędu kończy się zwolnieniem PTT. Pomiar SWR ma dodatkowe zabezpieczenia, zostaw je.

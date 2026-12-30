@@ -20,13 +20,17 @@ zamiennikami (CoreLocation, Combine, Network).
 | Motyw (82) | `ThemePalette`: zapisany wybór motywu, kontrast napisów na tłach w obu motywach, przyciemnianie kolorów pasm |
 | Galeria SSTV (8) | podpis miniaturki z nazwy pliku, pliki o innych nazwach, kolejność od najnowszego |
 | Napisy na obrazie SSTV (49) | prawdziwy `SSTVManager` z podstawionym rysowaniem: położenie, kolor i wielkość napisów, zapis układu, odpowiedź z miniaturką, znak z dziennika |
-| Filtr krajów i sekwencer FT8 (45) | reguły `CountryFilterRules`, prawdziwy sekwencer FT8 (`call`, `sequence`, `respond`, `prepareTX`), komunikaty łączone „… RR73; …” i stacja, do której liczona jest odległość na listach |
+| Filtr krajów i sekwencer FT8 (53) | reguły `CountryFilterRules`, prawdziwy sekwencer FT8 (`call`, `sequence`, `respond`, `prepareTX`), komunikaty łączone „… RR73; …”, tryb Hound (po *Zatrzymaj* program sam nie nadaje) i stacja, do której liczona jest odległość na listach |
 | Położenie stacji (27) | prawdziwy `CallLookup` z podstawionym QRZ i mapami: lokator, miejscowość, środek kraju, zmiana znaku w trakcie szukania |
 | Skop FT-710 (45) | `FT710ScopeFrame`: span i granice okna w CENTER, CURSOR i FIX, szerokość linii, zmiana trybu, nadawanie, błędne ramki |
 | Dźwięk do radia (31) | prawdziwy `TXAudioPlayer` na podstawionym silniku audio: poziom na żywo, wznowienie, brak urządzenia, STOP; tryby i pamięć częstotliwości SSTV |
+| Ponowne uruchamianie dźwięku (10) | `AudioRecoveryPolicy`: przerwa zależna od czasu próby, brak prób przy uśpionym Macu, próba po wybudzeniu |
+| Uruchamianie dźwięku (24) | prawdziwy `AudioBridge` i sterowanie z `AudioManager` na podstawionym silniku: start, który nie wraca, spóźniony start, zatrzymanie i zmiana urządzeń w trakcie, nic na wątku głównym |
+| Ustawienia audio radia (24) | cały `AudioManager` na podstawionych urządzeniach: przełączanie dwóch radiostacji, wyłączone radio, zmienione numery urządzeń, monitor po uśpieniu, WebSDR, restart programu |
 | Tabela dziennika (15) | kiedy budować tabelę od nowa zamiast dodawać tysiące wierszy; domyślny okres 30 dni i szukanie |
 | Mapa „Jak mnie słychać” (20) | stała kolejność odbiorców przy równych czasach; na mapie podmieniane są tylko zmienione stacje |
 | Pęk kluczy (80) | prawdziwy `KeychainVault` i podstawiony pęk: przenoszenie, odmowy, przerwanie po każdym kroku, błędy zapisu, wiele wątków |
+| Ustawienia CW i zabezpieczenie TX (31) | prawdziwy `CWManager` z podstawionym radiem: odczyt i naprawa BK-IN i PC KEYING (FT-710, FTX-1, inne Yaesu), brak odpowiedzi, nadawanie od razu, a przy włączonym zabezpieczeniu blokada bez „Odblokuj TX” (`TXLock`) |
 | Druk QSL (12) | grupowanie łączności na kartach i etykietach |
 
 Nie są tu testowane widoki SwiftUI, rysowanie PDF (AppKit) ani dźwięk klucznika (AVFoundation).

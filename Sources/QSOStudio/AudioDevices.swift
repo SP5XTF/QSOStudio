@@ -9,6 +9,27 @@ struct AudioDevice: Identifiable, Hashable {
 }
 
 enum AudioDevices {
+    /// Zmiana listy urządzeń audio w systemie. macOS zgłasza ją seriami, więc odczyt jest chwilę po ostatniej,
+    /// poza głównym wątkiem (przy niedostępnym urządzeniu potrafi trwać).
+    static func onListChange(_ handler: @escaping @MainActor @Sendable ([AudioDevice], [AudioDevice]) -> Void) {
+        let queue = DispatchQueue(label: "qsostudio.audio.devices")
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyDevices,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain)
+        final class Pending { var work: DispatchWorkItem? }
+        let pending = Pending()                                    // tylko na `queue`
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, queue) { _, _ in
+            pending.work?.cancel()
+            let work = DispatchWorkItem {
+                let inputs = all(input: true), outputs = all(input: false)
+                Task { @MainActor in handler(inputs, outputs) }
+            }
+            pending.work = work
+            queue.asyncAfter(deadline: .now() + 1, execute: work)
+        }
+    }
+
     /// Urządzenia mające kanały wejściowe (input = true) lub wyjściowe (input = false).
     static func all(input: Bool) -> [AudioDevice] {
         var address = AudioObjectPropertyAddress(
@@ -30,6 +51,18 @@ enum AudioDevices {
             if deviceName.hasPrefix("CADefaultDeviceAggregate") { return nil }
             return AudioDevice(id: id, name: deviceName, uid: uid(of: id))
         }
+    }
+
+    /// Czy urządzenie działa. Znikające (odłączane radio, uśpiony monitor) bywa jeszcze na liście; start silnika na nim
+    /// kończy się błędem, a potrafi też nie wrócić.
+    static func isAlive(_ id: AudioDeviceID) -> Bool {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyDeviceIsAlive,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain)
+        var alive: UInt32 = 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        return AudioObjectGetPropertyData(id, &address, 0, nil, &size, &alive) == noErr && alive != 0
     }
 
     static func uid(of id: AudioDeviceID) -> String {

@@ -1,11 +1,18 @@
 # Plan i otwarte sprawy
 
-Stan na 30 grudnia 2026, wersja 1.0.9. Usuń punkt, gdy jest załatwiony, a zmianę opisz w `CHANGELOG.md`.
+Stan na 30 grudnia 2026, wersja 1.1.0. Usuń punkt, gdy jest załatwiony, a zmianę opisz w `CHANGELOG.md`.
 
 ## Do sprawdzenia na Macu i z radiem
 
 Kod jest gotowy, brakuje potwierdzenia.
 
+- **Uruchamianie dźwięku w tle** (1.1.0): odsłuch, zmiana głośników i radia w trakcie odsłuchu, mikrofon do radia, PTT;
+  odłączenie i podłączenie kabla USB radia przy włączonym odsłuchu, uśpienie monitora z głośnikami. Okno ma cały czas działać.
+- **Wskazówka S-metra** (1.1.0): kierunek i zakres ruchu, szczyt, moc przy nadawaniu, oba motywy, zużycie procesora.
+- **Nadawanie bez odblokowania** (1.1.0): PTT i emisje działają od razu po połączeniu; po włączeniu *Wymagaj odblokowania
+  nadawania* przełącznik „Odblokuj TX” wraca i blokuje jak dawniej.
+- **Hound po *Zatrzymaj*** (1.1.0): gdy Fox odpowie, program nie nadaje, tylko pisze o tym; *Włącz TX* wysyła R+raport.
+- **CW w FTX-1** (1.1.0): *Sprawdź radio* i *Popraw ustawienia* (BK-IN, PC KEYING), nadawanie linią DTR/RTS.
 - **Motyw jasny / ciemny / jak w systemie** (1.0.9): czytelność jasnego motywu w głównym oknie, FT8, bandmapie, S-metrze
   i dzienniku; przełączanie bez ponownego uruchomienia, także razem z macOS.
 - **Galeria miniaturek SSTV** (1.0.9): liczba miniaturek przy małym i dużym oknie, przewijanie, menu pod prawym przyciskiem.
@@ -42,6 +49,8 @@ Kod jest gotowy, brakuje potwierdzenia.
 - **Kalendarz zawodów i 14 nowych zawodów:** widok na Macu, plik .ics w Kalendarzu, log PGA-TEST w ROBOCIE i nazwa
   `SPDX-RTTY` w Cabrillo (organizator jej nie podaje).
 - **Filtr krajów FT8/FT4:** okienko na Macu i praca na paśmie (wołający z filtra po CQ i po zakończonym QSO).
+- **Ustawienia audio dla każdego radia** (1.1.0): dwa radia na Macu – przełączanie, wyłączenie i włączenie radia, uśpienie Maca, restart programu.
+- **Strzałki przy cyfrach częstotliwości** (1.1.0): wygląd na Macu, szybkie klikanie i strojenie prawdziwego radia.
 - **Poziomy układ bandmapy:** wygląd w dolnym panelu i w osobnym oknie, przewijanie kółkiem i gładzikiem.
 - **Druk QSL, klucznik głosowy i rotor** na prawdziwym sprzęcie.
 - **Test czatu ON4KST na Linuksie:** w Actions → Build przechodzi (29.12). Lokalnie w Swift 6.0.3 (Ubuntu 25.10) 13 z 19

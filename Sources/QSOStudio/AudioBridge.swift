@@ -5,6 +5,12 @@ import CoreAudio
 enum AudioError: LocalizedError {
     case noDevice
     case badFormat
+    /// Urządzenie jest na liście, ale system zgłasza, że nie działa (odłączane, jeszcze niegotowe).
+    case deviceNotReady
+    /// macOS nie zakończył uruchamiania w limicie czasu.
+    case notResponding
+    /// W trakcie uruchamiania przyszło zatrzymanie albo nowsze uruchomienie - nie jest to błąd dla użytkownika.
+    case superseded
 
     var errorDescription: String? {
         switch self {
@@ -12,6 +18,12 @@ enum AudioError: LocalizedError {
             return L("Nie wybrano urządzenia audio")
         case .badFormat:
             return L("Urządzenie wejściowe zgłasza nieprawidłowy format (sprawdź próbkowanie 48 kHz w aplikacji Konfiguracja Audio MIDI)")
+        case .deviceNotReady:
+            return L("Urządzenie audio nie jest gotowe - sprawdź kabel USB i zasilanie")
+        case .notResponding:
+            return L("System dźwięku macOS nie odpowiada")
+        case .superseded:
+            return nil
         }
     }
 }
@@ -19,32 +31,66 @@ enum AudioError: LocalizedError {
 /// Przenosi dźwięk z jednego urządzenia (wejście) na inne (wyjście).
 /// AVAudioEngine na macOS używa jednego urządzenia na silnik, więc używamy dwóch:
 /// jeden nagrywa (tap na inputNode), drugi odtwarza (AVAudioPlayerNode).
+/// Silniki uruchamiają się i zatrzymują w `AudioLane`, nigdy na wątku głównym - system potrafi przy tym nie wrócić.
 final class AudioBridge: @unchecked Sendable {
-    private var captureEngine = AVAudioEngine()
-    private var playEngine = AVAudioEngine()
-    private var player = AVAudioPlayerNode()
-    private let lock = NSLock()
-    private var pending = 0
+    /// Jedno uruchomienie toru: własne silniki i odtwarzacz. Silniki dotyka tylko kolejka `lane`.
+    private final class Path: @unchecked Sendable {
+        var capture: AVAudioEngine? = AVAudioEngine()
+        var play: AVAudioEngine? = AVAudioEngine()
+        let player = AVAudioPlayerNode()
+        var input: AVAudioInputNode?                          // z założonym odczytem próbek
+        var observers: [NSObjectProtocol] = []
+        let startedAt = CFAbsoluteTimeGetCurrent()
+        /// Bufory w kolejce odtwarzacza (pod blokadą AudioBridge).
+        var pending = 0
 
-    private(set) var running = false
+        func tearDown() {
+            for observer in observers { NotificationCenter.default.removeObserver(observer) }
+            observers.removeAll()
+            input?.removeTap(onBus: 0)
+            input = nil
+            capture?.stop()
+            player.stop()
+            play?.stop()
+        }
+
+        func releaseEngines() {
+            capture = nil
+            play = nil
+        }
+    }
+
+    /// Najdłuższe uruchamianie silników. Zwykle ułamek sekundy, przy znikających urządzeniach bywało ok. 19 s.
+    private let startTimeout: Double
+    private let lane: AudioLane
+    private let lock = NSLock()
+    private var path: Path?
+    /// Numer ostatniego uruchomienia albo zatrzymania - starsze uruchomienie, które skończy się później, jest odrzucane.
+    private var generation = 0
+
+    init(label: String, startTimeout: Double = 30) {
+        lane = AudioLane(label: label)
+        self.startTimeout = startTimeout
+    }
+
+    var running: Bool {
+        lock.lock(); defer { lock.unlock() }
+        return path != nil
+    }
+
+    /// Ile uruchomień macOS nigdy nie zakończył.
+    var stuckStarts: Int { lane.stuckCount }
+
     /// Czas ostatniej próbki z wejścia - strażnik w AudioManager wykrywa zatrzymany tor (np. po uśpieniu monitora).
     private var lastInputTime: CFAbsoluteTime = 0
     /// Zmiana konfiguracji silnika audio (zniknęło urządzenie, np. głośniki monitora po uśpieniu) - silnik
-    /// zatrzymuje się i wymaga ponownego uruchomienia; wywoływane na głównym wątku.
+    /// zatrzymuje się i wymaga ponownego uruchomienia; wywoływane poza głównym wątkiem.
     var onConfigurationChange: (@Sendable () -> Void)?
-    private var configObservers: [NSObjectProtocol] = []
-    private var startedAt: CFAbsoluteTime = 0
-
-    /// Oba silniki działają (po zmianie konfiguracji macOS zatrzymuje silnik - wtedy false).
-    var enginesRunning: Bool {
-        lock.lock(); defer { lock.unlock() }
-        return running && captureEngine.isRunning && playEngine.isRunning
-    }
 
     /// Sekundy od ostatniej próbki z wejścia (nieskończoność - tor nie działa).
     var secondsSinceInput: Double {
         lock.lock(); defer { lock.unlock() }
-        guard running, lastInputTime > 0 else { return .infinity }
+        guard path != nil, lastInputTime > 0 else { return .infinity }
         return CFAbsoluteTimeGetCurrent() - lastInputTime
     }
     /// Gdy true, dźwięk nie jest przekazywany dalej (miernik poziomu nadal działa).
@@ -85,79 +131,132 @@ final class AudioBridge: @unchecked Sendable {
     /// Tor nadawania (mikrofon → radio): korektor nadawania (ustawienia wspólne, filtry - na wątku audio).
     var appliesTXEqualizer = false
     private var txEqualizer = TXEqualizer()
-    var volume: Float = 0.8 {
-        didSet { if running { playEngine.mainMixerNode.outputVolume = volume } }
+    var volume: Float {
+        get { lock.lock(); defer { lock.unlock() }; return volumeLevel }
+        set {
+            lock.lock()
+            volumeLevel = newValue
+            let active = path
+            lock.unlock()
+            if let active { lane.post { active.play?.mainMixerNode.outputVolume = newValue } }
+        }
+    }
+    private var volumeLevel: Float = 0.8
+
+    /// Uruchamia tor od nowa. Wraca, gdy dźwięk ruszył; rzuca `superseded`, gdy w międzyczasie przyszło `stop()` albo
+    /// kolejne `start()`. Numer uruchomienia jest nadawany od razu na wątku głównym, więc liczy się ostatnie wywołanie.
+    @MainActor
+    func start(inputID: AudioDeviceID, outputID: AudioDeviceID) async throws {
+        let token = detach()
+        guard inputID != 0, outputID != 0 else { throw AudioError.noDevice }
+        do {
+            try await lane.run(timeout: startTimeout) { [self] in
+                try open(token, inputID: inputID, outputID: outputID)
+            }
+        } catch is AudioLane.TimedOut {
+            guard isCurrent(token) else { throw AudioError.superseded }
+            _ = detach()                                      // gdyby spóźniony start jednak się skończył - odrzuć go
+            throw AudioError.notResponding
+        }
     }
 
-    func start(inputID: AudioDeviceID, outputID: AudioDeviceID) throws {
-        stop()
-        guard inputID != 0, outputID != 0 else { throw AudioError.noDevice }
+    func stop() { _ = detach() }
 
-        // nowe obiekty podmieniane pod blokadą - wątek audio czyta je też pod blokadą (bez wyścigu)
-        let newCapture = AVAudioEngine(), newPlay = AVAudioEngine(), newPlayer = AVAudioPlayerNode()
+    /// Odłącza działający tor: wątek audio przestaje przekazywać próbki od razu, silniki zatrzymują się w kolejce.
+    private func detach() -> Int {
         lock.lock()
-        captureEngine = newCapture
-        playEngine = newPlay
-        player = newPlayer
-        pending = 0
-        lastInputTime = CFAbsoluteTimeGetCurrent()            // start - strażnik daje czas na pierwsze próbki
-        startedAt = lastInputTime
+        generation += 1
+        let token = generation, old = path
+        path = nil
         lock.unlock()
-        for engine in [newCapture, newPlay] {
-            configObservers.append(NotificationCenter.default.addObserver(
-                forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
-                    guard let self else { return }
-                    // Sam start silnika (wskazanie urządzeń) wywołuje to powiadomienie - reakcja na nie dawała pętlę
-                    // ponownych uruchomień co ok. 1 s (szarpanie skopu, opóźnienie 200 ms). Tylko gdy silnik
-                    // naprawdę stanął i nie tuż po starcie.
-                    guard CFAbsoluteTimeGetCurrent() - self.startedAt > 3, !self.enginesRunning else { return }
-                    self.onConfigurationChange?()
+        if let old { discard(old) }
+        return token
+    }
+
+    private func isCurrent(_ token: Int) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return generation == token
+    }
+
+    private func discard(_ old: Path) {
+        lane.post { old.tearDown() }
+        lane.post(after: 1) { old.releaseEngines() }          // wątek audio mógł jeszcze oddawać ostatni bufor
+    }
+
+    /// W kolejce `lane`.
+    private func open(_ token: Int, inputID: AudioDeviceID, outputID: AudioDeviceID) throws {
+        guard isCurrent(token) else { throw AudioError.superseded }
+        guard AudioDevices.isAlive(inputID), AudioDevices.isAlive(outputID) else { throw AudioError.deviceNotReady }
+        let new = Path()
+        guard let capture = new.capture, let play = new.play else { return }
+        for engine in [capture, play] {
+            new.observers.append(NotificationCenter.default.addObserver(
+                forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self, weak new] _ in
+                    // powiadomienie przychodzi na wątku systemu audio - nie może na nic czekać
+                    self?.lane.post { [weak self, weak new] in
+                        guard let self, let new else { return }
+                        self.configurationChanged(new)
+                    }
                 })
         }
-
         do {
-            let input = captureEngine.inputNode
+            let input = capture.inputNode
             try input.auAudioUnit.setDeviceID(inputID)
             let format = input.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0 else { throw AudioError.badFormat }
 
-            try playEngine.outputNode.auAudioUnit.setDeviceID(outputID)
-            playEngine.attach(player)
-            playEngine.connect(player, to: playEngine.mainMixerNode, format: format)
-            playEngine.mainMixerNode.outputVolume = volume
-            playEngine.prepare()
-            try playEngine.start()
-            player.play()
-            lock.lock(); running = true; lock.unlock()
+            try play.outputNode.auAudioUnit.setDeviceID(outputID)
+            play.attach(new.player)
+            play.connect(new.player, to: play.mainMixerNode, format: format)
+            play.mainMixerNode.outputVolume = volume
+            play.prepare()
+            try play.start()
+            new.player.play()
 
-            input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
-                self?.forward(buffer)
+            input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self, weak new] buffer, _ in
+                guard let self, let new else { return }
+                self.forward(buffer, new)
             }
-            captureEngine.prepare()
-            try captureEngine.start()
+            new.input = input
+            capture.prepare()
+            try capture.start()
         } catch {
-            stop()
+            discard(new)
             throw error
+        }
+        lock.lock()
+        let wanted = generation == token
+        if wanted {
+            path = new
+            lastInputTime = CFAbsoluteTimeGetCurrent()        // start - strażnik daje czas na pierwsze próbki
+        }
+        lock.unlock()
+        guard wanted else {
+            discard(new)
+            throw AudioError.superseded
         }
     }
 
-    func stop() {
-        for observer in configObservers { NotificationCenter.default.removeObserver(observer) }
-        configObservers.removeAll()
+    /// W kolejce `lane`. Sam start silnika (wskazanie urządzeń) wywołuje to powiadomienie - reakcja na nie dawała pętlę
+    /// ponownych uruchomień co ok. 1 s (szarpanie skopu, opóźnienie 200 ms). Tylko gdy silnik naprawdę stanął
+    /// i nie tuż po starcie.
+    private func configurationChanged(_ changed: Path) {
         lock.lock()
-        let wasRunning = running
-        running = false                                       // wątek audio przestaje kolejkować od razu
+        let active = path === changed
         lock.unlock()
-        guard wasRunning else { return }
-        captureEngine.inputNode.removeTap(onBus: 0)
-        captureEngine.stop()
-        player.stop()
-        playEngine.stop()
+        guard active, CFAbsoluteTimeGetCurrent() - changed.startedAt > 3 else { return }
+        guard changed.capture?.isRunning != true || changed.play?.isRunning != true else { return }
+        onConfigurationChange?()
     }
 
     // MARK: - Wątek audio
 
-    private func forward(_ input: AVAudioPCMBuffer) {
+    private func forward(_ input: AVAudioPCMBuffer, _ source: Path) {
+        lock.lock()
+        let active = path === source                           // tor zatrzymany albo jeszcze nieuruchomiony do końca
+        if active { lastInputTime = CFAbsoluteTimeGetCurrent() }
+        lock.unlock()
+        guard active else { return }
         // wybrany kanał (albo oba) na kanał 0 - z niego liczą się poziom, widmo, dekodery i odsłuch
         var buffer = input
         var remapped = false
@@ -174,7 +273,6 @@ final class AudioBridge: @unchecked Sendable {
             remapped = true
         }
         let frames = Int(buffer.frameLength)
-        lock.lock(); lastInputTime = CFAbsoluteTimeGetCurrent(); lock.unlock()
         if let channel = buffer.floatChannelData?[0], frames > 0 {
             var sum: Float = 0
             for i in 0..<frames { sum += channel[i] * channel[i] }
@@ -188,13 +286,11 @@ final class AudioBridge: @unchecked Sendable {
 
         if muted || radioTransmitting { return }                // nadawanie: filtry zamrożone, bez odsłuchu
 
-        // własna, mocna referencja do odtwarzacza - nie zniknie w trakcie użycia, nawet gdy wątek główny
-        // właśnie zatrzymuje albo podmienia tor
         lock.lock()
-        let queued = pending, isRunning = running, player = self.player
+        let queued = source.pending, stillActive = path === source
         let priming = CFAbsoluteTimeGetCurrent() < primeUntil
         lock.unlock()
-        guard isRunning else { return }
+        guard stillActive else { return }
         if queued > 8 { return }   // różnica zegarów urządzeń: gubimy nadmiar zamiast narastać opóźnienie
 
         guard let copy = Self.copy(of: buffer) else { return }
@@ -226,10 +322,10 @@ final class AudioBridge: @unchecked Sendable {
         } else if priming {
             return
         }
-        lock.lock(); pending += 1; lock.unlock()
-        player.scheduleBuffer(copy) { [weak self] in
-            guard let self else { return }
-            self.lock.lock(); self.pending -= 1; self.lock.unlock()
+        lock.lock(); source.pending += 1; lock.unlock()
+        source.player.scheduleBuffer(copy) { [weak self, weak source] in
+            guard let self, let source else { return }
+            self.lock.lock(); source.pending -= 1; self.lock.unlock()
         }
     }
 

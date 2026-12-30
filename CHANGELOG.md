@@ -1,5 +1,24 @@
 # Historia zmian
 
+## 1.1.0 – 2026-12-30
+
+- **Częstotliwość: strojenie kliknięciem** (prośba Pawła SP5DNA) – po najechaniu myszą na cyfrę na pasku radia nad nią i pod nią pojawiają się strzałki. Kliknięcie w górną połowę cyfry zwiększa ją o 1, w dolną zmniejsza. Kółko myszy działa jak dotąd.
+- **POTA / SOTA / WWFF: kliknięcie w znak otwiera QRZ.com** – tak samo jak w DX Clusterze i dzienniku; dotąd trzeba było użyć prawego przycisku. Kliknięcie w inne miejsce wiersza nadal stroi radio i wpisuje znak oraz numer do dziennika. Znaki stacji zakończonych i już zrobionych zostają szare.
+- **Nadawanie działa od razu** (po rozmowach z testerami) – przełącznik „Odblokuj TX” zniknął z panelu TX i nie trzeba go zaznaczać po każdym uruchomieniu. Kto chce mieć to zabezpieczenie, włącza je w Konfiguracja → *Program* → *Nadawanie* → *Wymagaj odblokowania nadawania*; wtedy działa jak dotąd. Opcja jest domyślnie wyłączona, także po aktualizacji. Limit czasu nadawania, STOP i „Pozwól na PTT” w CAT Share zostają bez zmian.
+- **Mikrofon Maca do radia** – przy włączonym *Nadawaj audio z Maca przez USB* mikrofon jest gotowy (wyciszony) od połączenia z radiem. Zmiana tej opcji i wybór mikrofonu działają od razu.
+- **Klucznik głosowy** – bez połączonego radia pisze, że trzeba je połączyć, zamiast odtwarzać komunikat.
+- **CW: widać, dlaczego nie można nadawać** (zgłoszenie Pawła SP5DNA, FTX-1) – przy włączonym zabezpieczeniu panel CW pisze, co zaznaczyć i gdzie. Dotąd makra i *Nadaj* były szare bez wyjaśnienia.
+- **CW: *Sprawdź radio* w Yaesu** – program odczytuje BK-IN także w innych Yaesu niż FT-710 (dotąd pisał, że się nie da), a w FTX-1 również PC KEYING. *Popraw ustawienia* włącza BK-IN, a w FTX-1 ustawia też PC KEYING na wybraną linię.
+- **FT8, tryb Hound: *Zatrzymaj* zatrzymuje na dobre** – dotąd, gdy Fox odpowiedział na wcześniejsze wołanie, program sam włączał nadawanie i wysyłał R+raport, także po *Zatrzymaj*. Teraz przy wyłączonym nadawaniu (także przez watchdoga, limit czasu albo po 5 × R+raport bez odpowiedzi) tylko przygotowuje raport i pisze, że Fox odpowiada; wysyła go *Włącz TX*. Gdy nadawanie jest włączone, sekwencja działa jak dotąd.
+- **Okno stawało na kilkanaście sekund, raz za razem** (raport z 30.12, Mac mini, wersja 1.0.9) – gdy dźwięk z radia przestawał płynąć, program co kilka sekund próbował uruchomić go od nowa, a przy niedostępnych urządzeniach audio każda próba mogła blokować okno. Teraz po powolnej próbie przerwa jest dziesięć razy dłuższa od niej (najwyżej 5 minut), przy uśpionym Macu prób nie ma, a po wybudzeniu dźwięk jest uruchamiany od razu. Czas powolnych prób trafia do dziennika programu.
+- **Program zawieszał się na stałe przy ponownym uruchamianiu odsłuchu** (raport Pawła SP5DNA z 30.12, wersja 1.0.9) – gdy dźwięk z radia przestał płynąć, macOS potrafił nie wrócić z uruchamiania dźwięku, a program czekał na niego razem z całym oknem. Teraz dźwięk (odsłuch i mikrofon do radia) uruchamia się w tle, a okno, CAT i dziennik działają dalej. Gdy macOS nie odpowie przez 30 s, program pisze o tym i próbuje później od nowa; po dwóch takich próbach prosi o ponowne uruchomienie. Urządzenie, które się właśnie odłącza, nie jest już uruchamiane.
+- **Mniejsze zużycie procesora przy włączonym radiu** (ten sam raport: ponad 50% przez kilka minut) – ruch wskazówki S-metra przeliczał całe okno główne w każdej klatce. Teraz wskazówkę porusza system graficzny macOS.
+- **Ustawienia audio osobno dla każdego radia** (raport z 30.12, dwa radia) – gdy radio było wyłączone albo Mac się budził, program zapisywał przy nim urządzenie zastępcze i wybór przepadał. Teraz wybór zmienia tylko użytkownik, a po włączeniu radia jego urządzenie wraca samo, także gdy dwa urządzenia mają tę samą nazwę. Dopóki jest odłączone, program pisze o tym i nie używa urządzenia drugiego radia.
+- **Więcej ustawień przy radiu** – oprócz urządzeń także głośności, kanał z radia, *Nadawaj audio z Maca przez USB*, redukcja szumu, APF i oba korektory. Zapisują się same. Głośniki / słuchawki, mikrofon i filtr odsłuchu są wspólne.
+- **Odsłuch wraca na wybrane głośniki** – np. na monitor, który zniknął na czas uśpienia Maca.
+- **Dziennik programu: uśpienie Maca to nie zawieszenie** – czas uśpienia był dotąd zapisywany jako wielominutowe zawieszenie programu.
+- Testy: 97 nowych.
+
 ## 1.0.9 – 2026-12-30
 
 - **SSTV: galeria miniaturek** – wolne miejsce pod odebranym obrazem wypełniają miniaturki zapisanych obrazów, od najnowszego, z datą i godziną UTC. Im większe okno, tym więcej ich widać, a starsze są po przewinięciu. Kliknięcie otwiera obraz, a prawy przycisk myszy ma też *Pokaż w Finderze*. Licznik *Galeria* pokazuje teraz wszystkie zapisane obrazy, a nie najwyżej 30; w samym menu jest 30 najnowszych.

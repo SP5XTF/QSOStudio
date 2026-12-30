@@ -15,7 +15,7 @@ func logText() -> String { AppLog.flush(); return (try? String(contentsOf: AppLo
 func count(_ s: String, _ part: String) -> Int { s.components(separatedBy: part).count - 1 }
 
 let w = HangWatchdog(threshold: 1, maxSamples: 0)
-let t0 = Date()
+let t0 = HangWatchdog.now()
 w.tick(now: t0)                                     // ping w kolejce głównej, bez obsługi
 check(count(logText(), "nie odpowiada") == 0, "bez zawieszenia przed progiem")
 w.tick(now: t0.addingTimeInterval(1.5))
@@ -24,9 +24,9 @@ w.tick(now: t0.addingTimeInterval(3))
 check(count(logText(), "nie odpowiada") == 1, "jeden wpis na jedno zawieszenie")
 pump(0.3)                                           // wątek główny obsługuje ping
 check(count(logText(), "znów odpowiada") == 1, "wpis po odwieszeniu", logText())
-w.tick(now: Date()); pump(0.2); w.tick(now: Date().addingTimeInterval(0.5))
+w.tick(now: HangWatchdog.now()); pump(0.2); w.tick(now: HangWatchdog.now().addingTimeInterval(0.5))
 check(count(logText(), "nie odpowiada") == 1, "sprawny wątek główny - bez nowych wpisów")
-w.tick(now: Date().addingTimeInterval(5))
+w.tick(now: HangWatchdog.now().addingTimeInterval(5))
 check(count(logText(), "nie odpowiada") == 2, "drugie zawieszenie - nowy wpis")
 check(HangWatchdog.sampleFiles().isEmpty, "bez zrzutów, gdy maxSamples = 0")
 

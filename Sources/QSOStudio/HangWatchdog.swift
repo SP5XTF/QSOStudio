@@ -15,11 +15,14 @@ final class HangWatchdog: @unchecked Sendable {
     let maxSamples: Int
 
     private let lock = NSLock()
-    private var lastPong = Date()
+    private var lastPong = HangWatchdog.now()
     private var pingPending = false
     private var hangStart: Date?
     private var samplesTaken = 0
     private var thread: Thread?
+
+    /// Zegar stojący podczas uśpienia Maca - dotąd uśpienie trafiało do dziennika jako wielominutowe zawieszenie.
+    static func now() -> Date { Date(timeIntervalSinceReferenceDate: ProcessInfo.processInfo.systemUptime) }
 
     init(threshold: TimeInterval = 5, maxSamples: Int = 3) {
         self.threshold = threshold
@@ -29,7 +32,7 @@ final class HangWatchdog: @unchecked Sendable {
     func start() {
         lock.lock(); defer { lock.unlock() }
         guard thread == nil else { return }
-        lastPong = Date()
+        lastPong = Self.now()
         let t = Thread { [weak self] in self?.loop() }
         t.name = "QSOStudio.HangWatchdog"
         t.qualityOfService = .utility
@@ -40,7 +43,7 @@ final class HangWatchdog: @unchecked Sendable {
     private func loop() {
         while true {
             Thread.sleep(forTimeInterval: 0.5)
-            tick(now: Date())
+            tick(now: Self.now())
         }
     }
 
@@ -70,7 +73,7 @@ final class HangWatchdog: @unchecked Sendable {
 
     private func pong() {
         lock.lock()
-        let now = Date()
+        let now = Self.now()
         lastPong = now
         pingPending = false
         let started = hangStart

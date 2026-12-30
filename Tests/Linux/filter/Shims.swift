@@ -34,7 +34,8 @@ final class FT8Manager {
     var dxCall = "", dxGrid = "", loggedCall = "", myCallUpper = "SP5XTF"
     var reportSent = 0, reportReceived: String?, qsoStart: Date?
     var nextTx = 5, waitingCallers = 0, unansweredCount = 0
-    var txFreq = 1500, houndCallFreq = 0, houndR3Sent = 0
+    var txFreq = 1500, houndCallFreq = 0, houndFoxFreq = 0, houndR3Sent = 0
+    var txArmed = true, logged: [String] = []
     var callerPreference = FTCallerPreference.strongest
     var txMessages = ["", "", "", "", "", "CQ SP5XTF KO02"]
     var mode = FTMode.ft8
@@ -42,11 +43,11 @@ final class FT8Manager {
     let receiver = Receiver()
     func touch() {}
     func select(_ d: FTDecode) {}
-    func houndSequence(_ d: [FTDecode]) {}
+    func logQSO() { logged.append(dxCall); loggedCall = QRZClient.baseCall(dxCall) }
     func distanceKm(to d: FTDecode) -> Double? { nil }
     func txBlockReason() -> String? { nil }
     func startTX(slot: Double, samples: [Float], text: String, index: Int) {}
     func generateMessages() {
-        txMessages[0] = "\(dxCall) SP5XTF KO02"; txMessages[1] = "\(dxCall) SP5XTF -05"
+        txMessages[0] = "\(dxCall) SP5XTF KO02"; txMessages[1] = "\(dxCall) SP5XTF -05"; txMessages[2] = "\(dxCall) SP5XTF R-05"
     }
 }

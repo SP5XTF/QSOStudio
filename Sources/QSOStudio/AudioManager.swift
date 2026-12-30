@@ -12,10 +12,18 @@ final class AudioManager: ObservableObject {
 
     @Published var radioIn: AudioDeviceID = 0      // RX: dźwięk z radia
     @Published var speakerOut: AudioDeviceID = 0   // RX: głośniki / słuchawki Maca
-    @Published var micIn: AudioDeviceID = 0        // TX: mikrofon Maca
+    @Published var micIn: AudioDeviceID = 0 {      // TX: mikrofon Maca
+        didSet {
+            guard micIn != oldValue, txArmed, !keyed else { return }   // inny mikrofon - tor od nowa, nie w trakcie nadawania
+            stopTXPath()
+            updateTXPath(armed: txArmed)
+        }
+    }
     @Published var radioOut: AudioDeviceID = 0     // TX: wejście audio USB radia
 
-    @Published var txOverUSB = false
+    @Published var txOverUSB = false {
+        didSet { if txOverUSB != oldValue, txArmed { updateTXPath(armed: txArmed) } }   // działa też przy połączonym radiu
+    }
     /// Kanał dźwięku z radia. IC-9700 (i inne radia z dwoma odbiornikami) przez USB: lewy - MAIN, prawy - SUB.
     @Published var inputChannel: InputChannel = InputChannel(rawValue: UserDefaults.standard.string(forKey: "audio.inputChannel") ?? "") ?? .auto {
         didSet {
@@ -148,7 +156,7 @@ final class AudioManager: ObservableObject {
     /// Widmo i waterfall liczone z dźwięku odbiornika (działa, gdy odsłuch jest włączony).
     let spectrum: SpectrumModel
 
-    private let rx = AudioBridge()
+    private let rx = AudioBridge(label: "qsostudio.audio.rx")
     private let analyzer = SpectrumAnalyzer(fftSize: 4096)
     /// Dodatkowy odbiorca dźwięku z radia (dekoder SSTV) - wywoływany na wątku audio.
     let sampleTap = SampleTap()
@@ -161,7 +169,9 @@ final class AudioManager: ObservableObject {
         if needed { spectrumUsers.insert(user) } else { spectrumUsers.remove(user) }
         spectrumGate.set(!spectrumUsers.isEmpty)
     }
-    private let tx = AudioBridge()
+    private let tx = AudioBridge(label: "qsostudio.audio.tx")
+    /// Lista urządzeń przy ponownym uruchamianiu - też poza wątkiem głównym.
+    private let deviceLane = AudioLane(label: "qsostudio.audio.devices")
     private var keyed = false
 
     init() {
@@ -191,11 +201,15 @@ final class AudioManager: ObservableObject {
             Task { @MainActor in self?.recoverAudio(L("zmiana urządzeń audio")) }
         }
         let workspace = NSWorkspace.shared.notificationCenter
+        workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.recovery.willSleep() }
+        }
         for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.didWakeNotification] {
             workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 Task { @MainActor in
+                    self?.recovery.didWake()
                     try? await Task.sleep(nanoseconds: 2_000_000_000)      // system kończy przywracanie urządzeń
-                    guard let self, self.listening, self.rx.secondsSinceInput > 1.5 else { return }
+                    guard let self, self.recovery.missed || (self.listening && self.rx.secondsSinceInput > 1.5) else { return }
                     self.recoverAudio(L("wybudzenie"))
                 }
             }
@@ -204,7 +218,8 @@ final class AudioManager: ObservableObject {
             while true {
                 try? await Task.sleep(nanoseconds: 5_000_000_000)
                 guard let self else { return }
-                if self.listening, self.rx.secondsSinceInput > 5 { self.recoverAudio(L("brak dźwięku z radia")) }
+                guard self.recovery.allows(now: ProcessInfo.processInfo.systemUptime) else { continue }
+                if self.recovery.missed || (self.listening && self.rx.secondsSinceInput > 5) { self.recoverAudio(L("brak dźwięku z radia")) }
             }
         }
         rx.onLevel = { [weak self, levels = self.levels] level in
@@ -244,6 +259,147 @@ final class AudioManager: ObservableObject {
         }
     }
 
+    // MARK: - Ustawienia osobno dla każdego radia
+
+    private var rigMemory = RigAudioMemory()
+    private var activeRig: UUID?
+    private var activeRigName = ""
+    private var rigWatch: AnyCancellable?
+    private var changeWatch: AnyCancellable?
+    private var rememberTask: Task<Void, Never>?
+    private var applyingRig = false
+    /// Urządzenia wskazane przez użytkownika (UID). Dobór zastępczy, gdy któregoś nie ma, nigdy ich nie zmienia -
+    /// wcześniej wyłączenie radia zapisywało przy nim urządzenie zastępcze i wybór przepadał.
+    private var wantedRadioIn: String?
+    private var wantedRadioOut: String?
+    private lazy var wantedSpeaker: String? = saved?.speakerOut
+    private lazy var wantedMic: String? = saved?.micIn
+    /// Wejście z pętli audio (WebSDR) zamiast radia - chwilowe, nie zapisuje się przy radiu.
+    private var loopbackUID: String?
+
+    /// Czy aktywne radio ma przypisane urządzenia (informacja w menu na pasku).
+    var rigHasDevices: Bool { wantedRadioIn != nil || wantedRadioOut != nil }
+
+    /// Połączenie z listą radiostacji (raz, przy starcie): ustawienia przełączają się razem z radiem, z każdego
+    /// miejsca w programie, i zapisują się same.
+    func attach(rig: RigController) {
+        rigWatch = rig.$selectedID.removeDuplicates().sink { [weak self, weak rig] id in
+            Task { @MainActor in
+                guard let self, let rig, rig.selectedID == id else { return }
+                self.switchRig(to: rig.profiles.first { $0.id == id })
+            }
+        }
+        changeWatch = objectWillChange.sink { [weak self] _ in
+            Task { @MainActor in self?.rememberSoon() }
+        }
+        AudioDevices.onListChange { [weak self] inputs, outputs in self?.deviceListChanged(inputs, outputs) }
+    }
+
+    private func switchRig(to profile: RigProfile?) {
+        guard profile?.id != activeRig else { return }
+        rememberRig()                                              // ostatnie zmiany poprzedniego radia
+        let first = activeRig == nil
+        activeRig = profile?.id
+        activeRigName = profile?.name ?? ""
+        guard let profile else { wantedRadioIn = nil; wantedRadioOut = nil; return }
+        // pierwszy raz w tej wersji: urządzenia zapamiętane dotąd w profilu radia, reszta - bieżące ustawienia
+        let settings = rigMemory[profile.id] ?? RigAudioSettings(radioIn: profile.audioInUID, radioOut: profile.audioOutUID)
+        applyingRig = true
+        defer { applyingRig = false }
+        wantedRadioIn = settings.radioIn
+        wantedRadioOut = settings.radioOut
+        let before = (radioIn, radioOut)
+        useDevices(inputs: inputs, outputs: outputs)
+        apply(settings)
+        // start programu nie włącza odsłuchu, który był wyłączony
+        if before != (radioIn, radioOut), !first || listening || rxStarting { restartAudioPaths() }
+        AppLog.info("Audio", "radio \(profile.name): z radia \(radioInName), do radia \(radioOutName)")
+        reportMissingDevice()
+        rememberRig()
+    }
+
+    private func apply(_ s: RigAudioSettings) {
+        if let v = s.inputChannel.flatMap(InputChannel.init(rawValue:)) { inputChannel = v }
+        if let v = s.rxVolume { rxVolume = v }
+        if let v = s.txVolume { txVolume = v }
+        if let v = s.nrLevel.flatMap(AudioDenoiser.Level.init(rawValue:)) { nrLevel = v }
+        if let v = s.nrVoiceBand { nrVoiceBand = v }
+        if let v = s.nrAGC { nrAGC = v }
+        if let v = s.nrANF { nrANF = v }
+        if let v = s.nrNB { nrNB = v }
+        if let v = s.aiStrength { aiStrength = v }
+        if let v = s.apf { apfEnabled = v }
+        if let v = s.apfBandwidth { apfBandwidth = v }
+        // suwaki po nazwie ustawienia: gotowe ustawienie nadpisuje suwaki, a „Własne” je zostawia
+        if let v = s.eqPreset.flatMap(EQPreset.init(rawValue:)) { eqPreset = v }
+        if let v = s.eqGains, v.count == eqGains.count { eqGains = v }
+        if let v = s.eq { eqEnabled = v }
+        if let v = s.txEQPreset.flatMap(TXEQPreset.init(rawValue:)) { txEQPreset = v }
+        if let v = s.txEQGains, v.count == TXEqualizer.bands.count { txEQGains = v }
+        if let v = s.txEQ { txEQEnabled = v }
+        if let v = s.txOverUSB { txOverUSB = v }
+    }
+
+    /// Zapis chwilę po ostatniej zmianie (suwaki zmieniają się wiele razy na sekundę).
+    private func rememberSoon() {
+        guard activeRig != nil, !applyingRig else { return }
+        rememberTask?.cancel()
+        rememberTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard !Task.isCancelled else { return }
+            self?.rememberRig()
+        }
+    }
+
+    /// Zapis ustawień aktywnego radia (także przy zamykaniu programu) i ogólnych - bez stanu odsłuchu,
+    /// który zapisuje przycisk „Zapisz ustawienia”.
+    func rememberRig() {
+        rememberTask?.cancel()
+        guard let activeRig else { return }
+        rigMemory.store(RigAudioSettings(
+            radioIn: wantedRadioIn, radioOut: wantedRadioOut, inputChannel: inputChannel.rawValue,
+            rxVolume: rxVolume, txVolume: txVolume, txOverUSB: txOverUSB, nrLevel: nrLevel.rawValue,
+            nrVoiceBand: nrVoiceBand, nrAGC: nrAGC, nrANF: nrANF, nrNB: nrNB, aiStrength: aiStrength,
+            apf: apfEnabled, apfBandwidth: apfBandwidth, eq: eqEnabled, eqPreset: eqPreset.rawValue, eqGains: eqGains,
+            txEQ: txEQEnabled, txEQPreset: txEQPreset.rawValue, txEQGains: txEQGains), for: activeRig)
+        var general = currentSettings()
+        general.listening = saved?.listening ?? false
+        if general != saved { general.store(); saved = general }
+    }
+
+    /// Podłączono albo odłączono urządzenie audio (np. włączone radio): przypisane urządzenie wraca samo.
+    private func deviceListChanged(_ newInputs: [AudioDevice], _ newOutputs: [AudioDevice]) {
+        guard newInputs != inputs || newOutputs != outputs else { return }
+        let before = (radioIn, radioOut, speakerOut, micIn)
+        useDevices(inputs: newInputs, outputs: newOutputs)
+        if before != (radioIn, radioOut, speakerOut, micIn), listening || tx.running { recoverAudio(L("zmiana urządzeń audio")) }
+        reportMissingDevice()
+    }
+
+    /// Odsłuch miał grać, ale urządzenie radia jest odłączone - ruszy, gdy się pojawi.
+    private var waitingForRadio = false
+    private var missingDeviceMessage: String?
+    /// Przypisane urządzenie jest odłączone - komunikat zamiast cichego przejścia na inne.
+    private func reportMissingDevice() {
+        let missing = (wantedRadioIn != nil && radioIn == 0) || (wantedRadioOut != nil && radioOut == 0)
+        if missing {
+            let text = L("Urządzenie audio radia {1} jest odłączone. Wróci samo po podłączeniu albo wybierz inne w zakładce AUDIO.", activeRigName)
+            missingDeviceMessage = text
+            message = text
+        } else if let old = missingDeviceMessage {
+            missingDeviceMessage = nil
+            if message == old { message = nil }
+        }
+    }
+
+    /// Mikrofon Maca - wspólny dla wszystkich radiostacji, zapisywany od razu.
+    func selectMic(_ id: AudioDeviceID) {
+        guard id == 0 || inputs.contains(where: { $0.id == id }) else { return }
+        wantedMic = inputUID(id)
+        micIn = id
+        saveSettings()
+    }
+
     // MARK: - Zapisane ustawienia
 
     /// Zapis bieżących ustawień: urządzenia (po UID), głośności, nadawanie przez USB, stan odsłuchu.
@@ -259,8 +415,12 @@ final class AudioManager: ObservableObject {
 
     private func currentSettings() -> AudioSettings {
         func uid(_ id: AudioDeviceID, _ list: [AudioDevice]) -> String { list.first { $0.id == id }?.uid ?? "" }
-        return AudioSettings(radioIn: uid(radioIn, inputs), speakerOut: uid(speakerOut, outputs),
-                             micIn: uid(micIn, inputs), radioOut: uid(radioOut, outputs),
+        // wskazane urządzenia, nie zastępcze (gdy wskazane jest akurat odłączone)
+        func chosen(_ wanted: String?, _ current: String) -> String { (wanted ?? "").isEmpty ? current : wanted! }
+        return AudioSettings(radioIn: chosen(wantedRadioIn, uid(radioIn, inputs)),
+                             speakerOut: chosen(wantedSpeaker, uid(speakerOut, outputs)),
+                             micIn: chosen(wantedMic, uid(micIn, inputs)),
+                             radioOut: chosen(wantedRadioOut, uid(radioOut, outputs)),
                              rxVolume: rxVolume, txVolume: txVolume, txOverUSB: txOverUSB, listening: listening,
                              nrLevel: nrLevel.rawValue, nrVoiceBand: nrVoiceBand, nrAGC: nrAGC,
                              nrANF: nrANF, nrNB: nrNB, apf: apfEnabled, apfBandwidth: apfBandwidth,
@@ -268,7 +428,8 @@ final class AudioManager: ObservableObject {
     }
 
     private func startListeningIfStopped() {
-        if !listening, radioIn != 0 { toggleListening() }
+        if radioIn == 0 { waitingForRadio = true }
+        if !listening, !rxStarting, radioIn != 0 { startListening() }
     }
 
     // MARK: - Szybka zmiana radia audio (pasek narzędzi, zmiana radiostacji)
@@ -303,12 +464,15 @@ final class AudioManager: ObservableObject {
     func selectRadioInput(_ id: AudioDeviceID) {
         guard let device = inputs.first(where: { $0.id == id }) else { return }
         radioIn = id
+        wantedRadioIn = device.uid
+        loopbackUID = nil
         // to samo urządzenie (kodek USB ma wejście i wyjście), a po nazwie - tylko gdy nazwa jest jednoznaczna
         // (dwa radia z „USB Audio Device” - wcześniej brało pierwsze z nich, czyli często nie to radio)
         let sameName = outputs.filter { $0.name == device.name }
         if let output = outputs.first(where: { $0.id == id }) ?? outputs.first(where: { $0.uid == device.uid })
             ?? (sameName.count == 1 ? sameName.first : nil) {
             radioOut = output.id
+            wantedRadioOut = output.uid
         }
         restartAudioPaths()
     }
@@ -316,7 +480,8 @@ final class AudioManager: ObservableObject {
     /// Wejście „Z radia” z urządzenia pętli (BlackHole) - dźwięk WebSDR do dekoderów. Wyjście do radia (TX)
     /// zostaje bez zmian (inaczej niż przy wyborze kodeka radia, który zmienia też wyjście TX).
     func useLoopbackInput(_ id: AudioDeviceID) {
-        guard inputs.contains(where: { $0.id == id }) else { return }
+        guard let device = inputs.first(where: { $0.id == id }) else { return }
+        loopbackUID = device.uid
         radioIn = id
         restartAudioPaths()
         startListeningIfStopped()
@@ -324,64 +489,43 @@ final class AudioManager: ObservableObject {
 
     /// Wejście radia z powrotem (po wyłączeniu dźwięku WebSDR).
     func restoreRadioInput(_ id: AudioDeviceID) {
-        guard id != 0, inputs.contains(where: { $0.id == id }) else { return }
-        radioIn = id
+        loopbackUID = nil
+        if wantedRadioIn != nil {
+            refreshDevices()                                       // radio mogło się w tym czasie zmienić
+        } else {
+            guard id != 0, inputs.contains(where: { $0.id == id }) else { return }
+            radioIn = id
+        }
         restartAudioPaths()
     }
 
     /// Wyjście odsłuchu (głośniki / słuchawki Maca) - zmiana w trakcie odsłuchu, bez jego zatrzymywania.
     func selectSpeaker(_ id: AudioDeviceID) {
-        guard id == 0 || outputs.contains(where: { $0.id == id }), id != speakerOut else { return }
+        guard id == 0 || outputs.contains(where: { $0.id == id }) else { return }
+        wantedSpeaker = outputUID(id)
+        guard id != speakerOut else { return }
         speakerOut = id
-        if listening {
-            rx.stop()
+        if listening || rxStarting {
             analyzer.reset()
-            do {
-                try rx.start(inputID: radioIn, outputID: speakerOut)
-                rx.muted = keyed
-                message = nil
-            } catch {
-                message = L("Odsłuch: {1}", error.localizedDescription)
-            }
+            Task { await startRX { L("Odsłuch: {1}", $0) } }
         }
         saveSettings()
     }
 
     /// TX do radia - osobno (dwa radia: każde ma swoje wejście audio).
     func selectRadioOutput(_ id: AudioDeviceID) {
-        guard outputs.contains(where: { $0.id == id }) else { return }
+        guard let device = outputs.first(where: { $0.id == id }) else { return }
         radioOut = id
+        wantedRadioOut = device.uid
         restartAudioPaths()
-    }
-
-    /// Urządzenia zapamiętane dla radiostacji (przełączenie radia na pasku radia).
-    func switchRadioAudio(inputUID: String?, outputUID: String?) {
-        refreshDevices()
-        var changed = false
-        if let inputUID, !inputUID.isEmpty, let device = inputs.first(where: { $0.uid == inputUID }), device.id != radioIn {
-            radioIn = device.id
-            changed = true
-        }
-        if let outputUID, !outputUID.isEmpty, let device = outputs.first(where: { $0.uid == outputUID }), device.id != radioOut {
-            radioOut = device.id
-            changed = true
-        }
-        if changed { restartAudioPaths() }
     }
 
     private func restartAudioPaths() {
         if listening {
-            rx.stop()
             analyzer.reset()
-            do {
-                try rx.start(inputID: radioIn, outputID: speakerOut)
-                rx.muted = keyed
-                message = nil
-            } catch {
-                message = L("Odsłuch: {1}", error.localizedDescription)
-            }
+            Task { await startRX { L("Odsłuch: {1}", $0) } }
         } else if radioIn != 0 {
-            toggleListening()
+            startListening()                                       // także zamiast trwającego uruchamiania
         }
         if tx.running, !keyed {                                    // tor nadawania - nie w trakcie nadawania
             stopTXPath()
@@ -392,32 +536,32 @@ final class AudioManager: ObservableObject {
     // MARK: - Urządzenia
 
     func refreshDevices() {
-        inputs = AudioDevices.all(input: true)
-        outputs = AudioDevices.all(input: false)
+        useDevices(inputs: AudioDevices.all(input: true), outputs: AudioDevices.all(input: false))
+    }
 
-        // Gdy wybrane urządzenie zniknęło (albo jeszcze nic nie wybrano): najpierw zapisane (po UID),
-        // potem dobór automatyczny. Zapisane urządzenie radia pojawia się np. po włączeniu radia.
-        let saved = self.saved
-        func savedID(_ uid: String?, _ list: [AudioDevice]) -> AudioDeviceID? {
-            guard let uid, !uid.isEmpty else { return nil }
-            return list.first { $0.uid == uid }?.id
-        }
-        if !inputs.contains(where: { $0.id == radioIn }) {
-            radioIn = savedID(saved?.radioIn, inputs)
-                ?? inputs.first(where: { Self.looksLikeRadio($0.name) })?.id ?? 0
-        }
-        if !outputs.contains(where: { $0.id == speakerOut }) {
-            speakerOut = savedID(saved?.speakerOut, outputs)
-                ?? outputs.first(where: { !Self.looksLikeRadio($0.name) })?.id ?? 0
-        }
-        // Mikrofon nigdy nie jest wybierany automatycznie jako wejście radia.
-        if !inputs.contains(where: { $0.id == micIn }) || (micIn != 0 && micIn == radioIn) {
-            micIn = savedID(saved?.micIn, inputs).flatMap { $0 == radioIn ? nil : $0 }
-                ?? inputs.first(where: { !Self.looksLikeRadio($0.name) && $0.id != radioIn })?.id ?? 0
-        }
-        if !outputs.contains(where: { $0.id == radioOut }) {
-            radioOut = savedID(saved?.radioOut, outputs)
-                ?? outputs.first(where: { Self.looksLikeRadio($0.name) })?.id ?? 0
+    /// Nowa lista urządzeń: wskazane przez użytkownika (po UID), a bez wskazania - zapisane albo dobrane po nazwie.
+    private func useDevices(inputs newInputs: [AudioDevice], outputs newOutputs: [AudioDevice]) {
+        if inputs != newInputs { inputs = newInputs }
+        if outputs != newOutputs { outputs = newOutputs }
+        let loopback = loopbackUID.flatMap { uid in inputs.first { $0.uid == uid }?.id }
+        let newIn = loopback ?? AudioDeviceChoice.radio(wanted: wantedRadioIn, current: radioIn, saved: saved?.radioIn,
+                                                        in: inputs, looksLikeRadio: Self.looksLikeRadio)
+        if radioIn != newIn { radioIn = newIn }
+        let newOut = AudioDeviceChoice.radio(wanted: wantedRadioOut, current: radioOut, saved: saved?.radioOut,
+                                             in: outputs, looksLikeRadio: Self.looksLikeRadio)
+        if radioOut != newOut { radioOut = newOut }
+        let radios = rigMemory.radioUIDs
+        let newSpeaker = AudioDeviceChoice.mac(wanted: wantedSpeaker, current: speakerOut, excluding: 0, radioUIDs: radios,
+                                               in: outputs, looksLikeRadio: Self.looksLikeRadio)
+        if speakerOut != newSpeaker { speakerOut = newSpeaker }
+        if (wantedSpeaker ?? "").isEmpty { wantedSpeaker = outputUID(newSpeaker) }     // pierwszy dobór - wraca po odłączeniu
+        // Mikrofon nigdy nie jest wejściem radia.
+        let newMic = AudioDeviceChoice.mac(wanted: wantedMic, current: micIn, excluding: radioIn, radioUIDs: radios,
+                                           in: inputs, looksLikeRadio: Self.looksLikeRadio)
+        if micIn != newMic { micIn = newMic }
+        if waitingForRadio, radioIn != 0 {                         // odsłuch czekał na włączenie radia
+            waitingForRadio = false
+            startListeningIfStopped()
         }
     }
 
@@ -468,46 +612,89 @@ final class AudioManager: ObservableObject {
             rx.stop()
             analyzer.reset()
             listening = false
+            waitingForRadio = false
             levels.update(rx: 0)
             return
         }
+        guard !rxStarting else { return }                            // jedno kliknięcie wystarczy
+        startListening()
+    }
+
+    private func startListening() {
+        rxStarts += 1                                                // od razu - drugie wywołanie ma to już widzieć
         Task {
+            defer { rxStarts -= 1 }
             guard await ensureMicPermission() else { return }
-            do {
-                try rx.start(inputID: radioIn, outputID: speakerOut)
-                rx.muted = keyed
-                listening = true
-                message = nil
-            } catch {
-                message = L("Odsłuch: {1}", error.localizedDescription)
-            }
+            await startRX { L("Odsłuch: {1}", $0) }
+        }
+    }
+
+    /// Trwające uruchomienia odsłuchu (nowsze zastępuje starsze, które kończy się wtedy bez komunikatu).
+    private var rxStarts = 0
+    private var rxStarting: Bool { rxStarts > 0 }
+
+    /// Uruchamia odsłuch od nowa na bieżących urządzeniach. Okno działa w tym czasie normalnie.
+    private func startRX(failure: (String) -> String) async {
+        if radioIn == 0, wantedRadioIn != nil {                      // przypisane radio jest odłączone
+            rx.stop()
+            if !listening { waitingForRadio = true }                 // włączony odsłuch wznawia `recoverAudio`
+            reportMissingDevice()
+            return
+        }
+        rxStarts += 1
+        defer { rxStarts -= 1 }
+        do {
+            try await rx.start(inputID: radioIn, outputID: speakerOut)
+            guard rx.running else { return }                         // zatrzymany, zanim wróciliśmy na wątek główny
+            rx.muted = keyed
+            listening = true
+            message = nil
+        } catch AudioError.superseded {
+            return
+        } catch {
+            message = failure(error.localizedDescription)
         }
     }
 
     /// Ponowne uruchomienie torów dźwięku z odświeżoną listą urządzeń (po uśpieniu numery urządzeń mogą się zmienić).
     /// Odsłuch i wodospad FT8 (karmiony tym samym dźwiękiem) wracają same - bez ręcznego wyłączania odsłuchu.
     private var recoveringAudio = false
-    private var lastAudioRecovery = Date.distantPast
+    private var recovery = AudioRecoveryPolicy()
 
     func recoverAudio(_ reason: String) {
-        // najwyżej raz na 10 s - nawet gdyby powstała pętla, nie zablokuje programu (start silnika trwa chwilę)
-        guard !recoveringAudio, Date().timeIntervalSince(lastAudioRecovery) > 10 else { return }
+        // co najmniej 10 s przerwy, po powolnej próbie dłużej, a przy uśpionym Macu wcale (`AudioRecoveryPolicy`)
+        guard !recoveringAudio, !rxStarting else { return }
+        // każda nieudana próba, z której macOS nie wrócił, zajmuje procesor do końca pracy programu
+        guard rx.stuckStarts < 2, deviceLane.stuckCount < 2 else {
+            let text = L("System dźwięku macOS nie odpowiada. Uruchom QSO Studio ponownie; jeśli to nie pomoże - uruchom ponownie Maca.")
+            if message != text { message = text }
+            return
+        }
+        guard recovery.allows(now: ProcessInfo.processInfo.systemUptime) else { recovery.skipped(); return }
         recoveringAudio = true
-        lastAudioRecovery = Date()
         Task { @MainActor in
             defer { recoveringAudio = false }
             try? await Task.sleep(nanoseconds: 700_000_000)
-            refreshDevices()
-            if listening {
-                rx.stop()
-                do {
-                    try rx.start(inputID: radioIn, outputID: speakerOut)
-                    rx.muted = keyed
-                    message = nil
-                    NSLog("QSOStudio: odsłuch uruchomiony ponownie (%@)", reason)
-                } catch {
-                    message = L("Odsłuch: ponowne uruchamianie ({1}) - {2}", reason, error.localizedDescription)
+            guard !recovery.asleep else { recovery.skipped(); return }      // Mac zasnął w trakcie czekania
+            let started = ProcessInfo.processInfo.systemUptime
+            defer {
+                let ended = ProcessInfo.processInfo.systemUptime
+                recovery.attempted(started: started, ended: ended)
+                if ended - started > 2 {
+                    AppLog.warn("Audio", String(format: "ponowne uruchamianie dźwięku zajęło %.1f s (%@), następna próba najwcześniej za %.0f s",
+                                                ended - started, reason, AudioRecoveryPolicy.pause(afterAttemptLasting: ended - started)))
                 }
+            }
+            guard let found = try? await deviceLane.run(timeout: 10, {
+                (inputs: AudioDevices.all(input: true), outputs: AudioDevices.all(input: false))
+            }) else {
+                message = L("Odsłuch: ponowne uruchamianie ({1}) - {2}", reason, AudioError.notResponding.localizedDescription)
+                return
+            }
+            useDevices(inputs: found.inputs, outputs: found.outputs)
+            if listening, !rxStarting {
+                await startRX { L("Odsłuch: ponowne uruchamianie ({1}) - {2}", reason, $0) }
+                if rx.running { AppLog.info("Audio", "odsłuch uruchomiony ponownie (\(reason))") }
             }
             if tx.running, !keyed {                            // tor mikrofonu - nie w trakcie nadawania
                 stopTXPath()
@@ -518,8 +705,8 @@ final class AudioManager: ObservableObject {
 
     // MARK: - TX
 
-    /// Mikrofon jest „na gorąco" (ale wyciszony) dopiero po odblokowaniu nadawania,
-    /// dzięki czemu start PTT nie czeka na uruchomienie silnika audio.
+    /// Mikrofon jest „na gorąco" (ale wyciszony), gdy można nadawać: przy połączonym radiu, a z zabezpieczeniem
+    /// (`TXLock`) dopiero po „Odblokuj TX”. Dzięki temu start PTT nie czeka na uruchomienie silnika audio.
     func updateTXPath(armed: Bool) {
         txArmed = armed                                              // aktualny stan - sprawdzany po czekaniu na zgodę
         guard armed, txOverUSB else {
@@ -534,19 +721,30 @@ final class AudioManager: ObservableObject {
         }
         txStarting = true
         Task {
-            defer { txStarting = false }
-            guard await ensureMicPermission() else { return }
-            // w czasie pytania o zgodę mogły się zmienić warunki (zgoda TX, opcja, inne uruchomienie)
-            guard txArmed, txOverUSB, !tx.running else { return }
-            do {
-                tx.muted = true
-                try tx.start(inputID: micIn, outputID: radioOut)
-                txReady = true
-                message = nil
-            } catch {
-                txReady = false
-                message = L("Audio TX: {1}", error.localizedDescription)
-            }
+            let again = await startTX()
+            txStarting = false
+            if again { updateTXPath(armed: txArmed) }                 // w trakcie zmienił się mikrofon, wyjście albo zgoda
+        }
+    }
+
+    /// Zwraca true, gdy uruchamianie przerwało `stopTXPath()` - tor trzeba ustawić od nowa według bieżących warunków.
+    private func startTX() async -> Bool {
+        guard await ensureMicPermission() else { return false }
+        // w czasie pytania o zgodę mogły się zmienić warunki (zgoda TX, opcja, inne uruchomienie)
+        guard txArmed, txOverUSB, !tx.running else { return false }
+        do {
+            tx.muted = true
+            try await tx.start(inputID: micIn, outputID: radioOut)
+            guard tx.running else { return true }                    // zatrzymany, zanim wróciliśmy na wątek główny
+            txReady = true
+            message = nil
+            return false
+        } catch AudioError.superseded {
+            return true
+        } catch {
+            txReady = false
+            message = L("Audio TX: {1}", error.localizedDescription)
+            return false
         }
     }
 
@@ -595,6 +793,8 @@ final class AudioManager: ObservableObject {
     }
 
     func stopAll() {
+        waitingForRadio = false
+        txArmed = false                                              // przerwane uruchamianie mikrofonu nie ma wracać
         stopTXPath()
         rx.stop()
         analyzer.reset()

@@ -19,8 +19,9 @@ struct AudioSettingsView: View {
                             get: { audio.speakerOut }, set: { audio.selectSpeaker($0) }), devices: audio.outputs)
                     }
                     GridRow {
-                        devicePicker(L("Mikrofon (TX)"), selection: $audio.micIn, devices: audio.inputs)
-                            .disabled(audio.listening || audio.txReady)
+                        devicePicker(L("Mikrofon (TX)"), selection: Binding(
+                            get: { audio.micIn }, set: { audio.selectMic($0) }), devices: audio.inputs)
+                            .disabled(audio.listening)
                         devicePicker(L("Do radia (TX)"), selection: Binding(
                             get: { audio.radioOut }, set: { audio.selectRadioOutput($0); audio.saveSettings() }), devices: audio.outputs)
                     }
@@ -46,7 +47,7 @@ struct AudioSettingsView: View {
                     AudioLevelBar(levels: audio.levels, transmit: false).frame(width: 100)
                     Spacer()
                     Button(L("Odśwież urządzenia")) { audio.refreshDevices() }
-                        .disabled(audio.listening || audio.txReady)
+                        .disabled(audio.listening)
                 }
 
                 HStack(spacing: 12) {
@@ -118,6 +119,9 @@ struct AudioSettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+
+                Text(L("Ustawienia zapisują się same, osobno dla każdego radia. Wspólne są głośniki / słuchawki, mikrofon i filtr odsłuchu."))
+                    .font(.caption).foregroundStyle(.secondary)
 
                 HStack(spacing: 12) {
                     Button(L("Zapisz ustawienia")) { audio.saveSettings() }

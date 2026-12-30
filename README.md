@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Wersja" src="https://img.shields.io/badge/wersja-1.0.9-brightgreen">
+  <img alt="Wersja" src="https://img.shields.io/badge/wersja-1.1.0-brightgreen">
   <img alt="macOS" src="https://img.shields.io/badge/macOS-13%2B-blue">
   <img alt="Swift" src="https://img.shields.io/badge/Swift-5.9-F05138">
   <img alt="Licencja" src="https://img.shields.io/badge/licencja-GPL--3.0-green">

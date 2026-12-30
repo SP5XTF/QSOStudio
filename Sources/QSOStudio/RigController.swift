@@ -90,9 +90,9 @@ final class RigController: ObservableObject {
     /// Zwiększany przy każdym zadziałaniu limitu - okno blokuje wtedy PTT do puszczenia przycisku.
     @Published private(set) var txTimeoutCount = 0
     private var txWatchdog: Task<Void, Never>?
-    /// Zgoda na nadawanie z okna głównego („Odblokuj TX”) - dla funkcji w osobnych oknach (pomiar SWR).
-    /// Zgoda na nadawanie z okna głównego („Odblokuj TX”) - panele w osobnych oknach też z niej korzystają.
-    @Published var txArmed = false
+    /// Czy wolno nadawać (`TXLock`) - korzystają z tego też panele w osobnych oknach i pomiar SWR. Bez zabezpieczenia
+    /// zawsze tak; z nim ustawia to przełącznik „Odblokuj TX” w oknie głównym.
+    @Published var txArmed = !TXLock.enabled
 
     // MARK: Mierniki i ustawienia nadajnika
 
@@ -638,13 +638,6 @@ final class RigController: ObservableObject {
         guard isConnected else { return }
         driver?.selectReceiver(main: main)
         mainReceiver = main
-    }
-
-    /// Zapamiętaj urządzenia audio dla aktywnego radia (menu Audio na pasku narzędzi).
-    func rememberAudio(inputUID: String, outputUID: String) {
-        guard let index = profiles.firstIndex(where: { $0.id == selectedID }) else { return }
-        profiles[index].audioInUID = inputUID.isEmpty ? nil : inputUID
-        profiles[index].audioOutUID = outputUID.isEmpty ? nil : outputUID
     }
 
     /// Pasmo z SUB na MAIN i odwrotnie (np. IC-9700: nadawanie na 70 cm, gdy 70 cm jest na dole).

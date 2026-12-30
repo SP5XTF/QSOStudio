@@ -172,6 +172,7 @@ final class VoiceKeyer: ObservableObject {
         if playingSlot != nil { stop(); return }
         guard armed else { status = L("Nadawanie zablokowane - włącz zgodę TX na pasku radia."); return }
         guard let audio, let cat else { return }
+        guard cat.isConnected else { status = TXLock.requirement; return }
         guard audio.radioOut != 0 else { status = L("Wybierz w zakładce AUDIO urządzenie „Do radia (TX)”."); return }
         guard let duration = Self.duration(of: slot) else { status = L("Pamięć {1} jest pusta - najpierw nagraj komunikat.", slot); return }
         guard duration + 1 <= cat.txTimeout else {
@@ -240,7 +241,7 @@ final class VoiceKeyer: ObservableObject {
         status = L("Powtórzenie za {1} s - Stop albo Esc kończy", Int(repeatInterval))
         repeatTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(max(1, self?.repeatInterval ?? 4) * 1_000_000_000))
-            guard let self, !Task.isCancelled, self.repeating, cat.txArmed else {
+            guard let self, !Task.isCancelled, self.repeating, cat.txArmed, cat.isConnected else {
                 self?.repeating = false
                 return
             }

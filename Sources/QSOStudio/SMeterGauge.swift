@@ -1,4 +1,5 @@
 import SwiftUI
+import QuartzCore
 
 /// Miernik z menu czasu szczytu. Menu jest poza widokiem, który obserwuje odczyty radia: przy podłączonym radiu
 /// odczyty przychodzą kilka razy na sekundę, a menu w odświeżanym widoku migało i nie dało się nic wybrać.
@@ -104,17 +105,10 @@ struct SMeterFace: View {
                 let geo = MeterGeometry(size: size)
                 drawScale(context, geo)
             }
-            if let peakPosition {
-                MeterNeedle(position: peakPosition)
-                    .stroke(Theme.header.opacity(0.85), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [5, 3]))
-                    .animation(.easeOut(duration: 0.35), value: peakPosition)
-                    .transition(.opacity)
-            }
-            MeterNeedle(position: position)
-                .stroke(transmitting ? Theme.tx : Theme.ink.opacity(0.92),
-                        style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                .shadow(color: accent.opacity(0.6), radius: 3)
-                .animation(.interpolatingSpring(stiffness: 180, damping: 17), value: position)
+            MeterNeedles(position: position, peak: peakPosition,
+                         color: transmitting ? Theme.tx : Theme.ink.opacity(0.92), peakColor: Theme.header.opacity(0.85),
+                         glow: accent)
+                .allowsHitTesting(false)
             VStack {
                 Spacer()
                 HStack(alignment: .lastTextBaseline) {
@@ -225,20 +219,143 @@ struct MeterGeometry {
     }
 }
 
-/// Wskazówka jako kształt z animowanym położeniem (sprężysty ruch między odczytami).
-struct MeterNeedle: Shape {
-    var position: Double
+/// Wskazówki miernika. Ruch liczy Core Animation, poza programem: jako animacja SwiftUI wskazówka przeliczała układ
+/// całego okna głównego w każdej klatce, przez cały czas, gdy radio podawało zmienny S-metr (raport Pawła SP5DNA z 30.12).
+struct MeterNeedles: NSViewRepresentable {
+    let position: Double
+    let peak: Double?
+    let color: Color
+    let peakColor: Color
+    let glow: Color
 
-    var animatableData: Double {
-        get { position }
-        set { position = newValue }
+    func makeNSView(context: Context) -> MeterNeedlesView { MeterNeedlesView() }
+
+    func updateNSView(_ view: MeterNeedlesView, context: Context) {
+        view.setColors(needle: NSColor(color), peak: NSColor(peakColor), glow: NSColor(glow))
+        view.show(position: position, peak: peak)
+    }
+}
+
+final class MeterNeedlesView: NSView {
+    private let needle = CAShapeLayer()
+    private let peakNeedle = CAShapeLayer()
+    private var position = 0.0
+    private var peak: Double?
+    private var colors: (needle: NSColor, peak: NSColor, glow: NSColor)?
+    private static let rotation = "transform.rotation.z"
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.masksToBounds = true                                // wskazówka nie wychodzi poza tarczę
+        needle.lineWidth = 2.5
+        needle.lineCap = .round
+        needle.shadowOpacity = 0.6
+        needle.shadowRadius = 3
+        needle.shadowOffset = .zero
+        peakNeedle.lineWidth = 1.5
+        peakNeedle.lineCap = .round
+        peakNeedle.lineDashPattern = [5, 3]
+        peakNeedle.opacity = 0
+        for shape in [peakNeedle, needle] {
+            shape.fillColor = nil
+            layer?.addSublayer(shape)
+        }
     }
 
-    func path(in rect: CGRect) -> Path {
-        let geo = MeterGeometry(size: rect.size)
-        var path = Path()
-        path.move(to: geo.point(position, radius: geo.radius * 0.5))
-        path.addLine(to: geo.point(position, radius: geo.radius + 2))
-        return path
+    required init?(coder: NSCoder) { fatalError("init(coder:) - widok tworzony tylko w kodzie") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }      // menu i podpowiedź miernika działają pod spodem
+
+    override func layout() {
+        super.layout()
+        let geo = MeterGeometry(size: bounds.size)
+        // oś obrotu w środku łuku; widok ma początek układu na dole, `MeterGeometry` - na górze
+        let axis = CGPoint(x: geo.center.x, y: bounds.height - geo.center.y)
+        let line = CGMutablePath()
+        line.move(to: CGPoint(x: 0, y: geo.radius * 0.5))
+        line.addLine(to: CGPoint(x: 0, y: geo.radius + 2))
+        withoutAnimation {
+            for shape in [peakNeedle, needle] {
+                shape.position = axis
+                shape.path = line
+            }
+            needle.setValue(Self.angle(position), forKeyPath: Self.rotation)
+            peakNeedle.setValue(Self.angle(peak ?? 0), forKeyPath: Self.rotation)
+        }
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        applyColors()
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        let scale = window?.backingScaleFactor ?? 2
+        needle.contentsScale = scale
+        peakNeedle.contentsScale = scale
+    }
+
+    func setColors(needle: NSColor, peak: NSColor, glow: NSColor) {
+        colors = (needle, peak, glow)
+        applyColors()
+    }
+
+    private func applyColors() {
+        guard let colors else { return }
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            withoutAnimation {
+                needle.strokeColor = colors.needle.cgColor
+                needle.shadowColor = colors.glow.cgColor
+                peakNeedle.strokeColor = colors.peak.cgColor
+            }
+        }
+    }
+
+    func show(position newPosition: Double, peak newPeak: Double?) {
+        if abs(newPosition - position) > 0.0005 {
+            let spring = CASpringAnimation(keyPath: Self.rotation)
+            spring.mass = 1
+            spring.stiffness = 180
+            spring.damping = 17
+            spring.duration = spring.settlingDuration
+            position = newPosition
+            turn(needle, to: newPosition, with: spring)
+        }
+        if let newPeak {
+            if let peak, abs(newPeak - peak) > 0.0005 {
+                let ease = CABasicAnimation(keyPath: Self.rotation)
+                ease.duration = 0.35
+                ease.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                turn(peakNeedle, to: newPeak, with: ease)
+            } else if peak == nil {
+                peakNeedle.removeAnimation(forKey: "turn")
+                withoutAnimation { peakNeedle.setValue(Self.angle(newPeak), forKeyPath: Self.rotation) }
+            }
+        }
+        if (newPeak == nil) != (peak == nil) { peakNeedle.opacity = newPeak == nil ? 0 : 1 }
+        peak = newPeak
+    }
+
+    /// Od miejsca, w którym wskazówka jest teraz na ekranie - także w trakcie poprzedniego ruchu.
+    private func turn(_ shape: CAShapeLayer, to position: Double, with animation: CABasicAnimation) {
+        let from = (shape.presentation() ?? shape).value(forKeyPath: Self.rotation)
+        withoutAnimation { shape.setValue(Self.angle(position), forKeyPath: Self.rotation) }
+        animation.fromValue = from
+        animation.toValue = Self.angle(position)
+        shape.add(animation, forKey: "turn")
+    }
+
+    /// Obrót od pionu w radianach; w prawo - ujemny (początek układu na dole).
+    private static func angle(_ position: Double) -> Double {
+        -(min(max(position, 0), 1) - 0.5) * MeterGeometry.span * .pi / 180
+    }
+
+    private func withoutAnimation(_ change: () -> Void) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        change()
+        CATransaction.commit()
     }
 }

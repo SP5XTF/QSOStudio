@@ -8,8 +8,9 @@ Odpowiadaj po polsku. Komentarze w kodzie, CHANGELOG i opisy commitów też są 
 
 ## Zasady, których nie wolno złamać
 
-1. **Nadawanie.** Nadawanie z programu wymaga zgody „Odblokuj TX” (`txArmed`), a z innych programów przez CAT Share
-   osobnej zgody „Pozwól na PTT”. PTT włączaj tylko przez `RigController.ptt(_:)`, który pilnuje limitu czasu
+1. **Nadawanie.** Nadawanie z programu działa przy połączonym radiu. Opcja *Wymagaj odblokowania nadawania* (`TXLock`,
+   domyślnie wyłączona, decyzja autora) dodaje zgodę „Odblokuj TX”; każda ścieżka nadawania sprawdza `txArmed`.
+   Z innych programów przez CAT Share potrzebna jest osobna zgoda „Pozwól na PTT”. PTT włączaj tylko przez `RigController.ptt(_:)`, który pilnuje limitu czasu
    (`txTimeout`). Nadawanie kończy się przy cofnięciu zgody, rozłączeniu radia i zamknięciu programu.
    Nie osłabiaj tych zabezpieczeń.
 2. **Hasła i klucze API** są tylko w pęku kluczy (`Keychain`). Nie trafiają do `UserDefaults`, dziennika programu,

@@ -138,7 +138,7 @@ final class RTTYManager: ObservableObject {
         txMessage = nil
         guard !message.isEmpty, !transmitting else { return }
         guard armed, cat.isConnected else {
-            txMessage = L("Nadawanie wymaga połączenia z radiem i zaznaczenia „Odblokuj TX”.")
+            txMessage = TXLock.requirement
             return
         }
         guard audio.radioOut != 0 else {

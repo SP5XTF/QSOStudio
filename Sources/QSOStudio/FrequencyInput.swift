@@ -1,12 +1,6 @@
 import SwiftUI
 import AppKit
 
-/// Zaznaczona cyfra wyświetlacza częstotliwości (VFO "A" lub "B", waga cyfry w Hz).
-struct DigitSelection: Equatable {
-    let vfo: String
-    var weight: Int
-}
-
 /// Wpisywana częstotliwość: „7.074” (MHz), „7074” (kHz), „7074000” (Hz), „7.074.000”, z jednostką lub bez.
 enum FrequencyParser {
     static let validRange = 30_000...1_300_000_000
@@ -49,19 +43,39 @@ enum FrequencyParser {
     }
 }
 
-/// Częstotliwość cyfra po cyfrze: kółko myszy nad cyfrą zmienia ją, kliknięcie zaznacza (do strzałek).
+/// Cyfra wskazana myszą i jej połowa: górna zwiększa, dolna zmniejsza.
+private struct HoveredDigit: Equatable {
+    let weight: Int
+    let up: Bool
+}
+
+/// Mały trójkąt nad cyfrą (w górę) albo pod nią (w dół).
+private struct DigitArrow: Shape {
+    let up: Bool
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.midX, y: up ? rect.minY : rect.maxY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: up ? rect.maxY : rect.minY))
+        path.addLine(to: CGPoint(x: rect.minX, y: up ? rect.maxY : rect.minY))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// Częstotliwość cyfra po cyfrze: kółko myszy nad cyfrą zmienia ją, a kliknięcie jej górnej / dolnej połowy
+/// (strzałki widoczne po najechaniu) zwiększa ją albo zmniejsza o 1.
 struct FrequencyDigits: View {
     let hz: Int
-    let vfo: String
     let maxFontSize: CGFloat
     let color: Color
     let enabled: Bool
-    @Binding var selection: DigitSelection?
     let onStep: (_ weight: Int, _ steps: Int) -> Void
     /// Położenie cyfr w polu (pasek radia: środek - pole wpisu jest wyśrodkowane pod cyframi).
     var alignment: Alignment = .leading
 
-    @State private var hovered: Int?
+    @State private var hovered: HoveredDigit?
+    @State private var digitHeight: CGFloat = 0
     /// Grubość cyfr z Konfiguracji → Program: lekkie (jak dotąd), zwykłe albo pogrubione.
     @AppStorage("freq.weight") private var weightSetting = "light"
 
@@ -93,29 +107,52 @@ struct FrequencyDigits: View {
     }
 
     private func digit(_ character: Character, weight: Int, size: CGFloat) -> some View {
-        let isSelected = selection == DigitSelection(vfo: vfo, weight: weight)
+        let half = enabled && hovered?.weight == weight ? hovered?.up : nil
         return Text(String(character))
             .font(font(size))
-            .foregroundStyle(isSelected ? Theme.accent : color)
-            .background(hovered == weight && enabled ? Theme.ink.opacity(0.08) : Color.clear)
-            .overlay(alignment: .bottom) {
-                if isSelected {
-                    Rectangle().fill(Theme.accent).frame(height: 2)
+            .foregroundStyle(color)
+            .background(half != nil ? Theme.ink.opacity(0.08) : Color.clear, in: RoundedRectangle(cornerRadius: 4))
+            // strzałki mieszczą się w wysokości wiersza nad i pod cyfrą, więc jej nie zasłaniają ani nie przesuwają
+            .overlay(alignment: .top) { arrow(up: true, half: half, size: size) }
+            .overlay(alignment: .bottom) { arrow(up: false, half: half, size: size) }
+            .background(GeometryReader { geo in
+                Color.clear
+                    .onAppear { digitHeight = geo.size.height }
+                    .onChange(of: geo.size.height) { digitHeight = $0 }
+            })
+            .contentShape(Rectangle())
+            .onContinuousHover(coordinateSpace: .local) { phase in
+                switch phase {
+                case .active(let point):
+                    let now = HoveredDigit(weight: weight, up: isUpper(point))
+                    if hovered != now { hovered = now }
+                case .ended:
+                    if hovered?.weight == weight { hovered = nil }
                 }
             }
-            .contentShape(Rectangle())
-            .onHover { inside in
-                if inside { hovered = weight } else if hovered == weight { hovered = nil }
-            }
-            .onTapGesture {
+            .gesture(SpatialTapGesture(coordinateSpace: .local).onEnded { tap in
                 guard enabled else { return }
-                selection = isSelected ? nil : DigitSelection(vfo: vfo, weight: weight)
-            }
+                onStep(weight, isUpper(tap.location) ? 1 : -1)
+            })
             .overlay(
                 ScrollWheelCatcher(enabled: enabled) { steps in onStep(weight, steps) }
                     .allowsHitTesting(false)
             )
-            .help(L("Kółko myszy: zmiana tej cyfry · kliknięcie: zaznacz i zmieniaj strzałkami ↑↓ (←→ inna cyfra, Esc koniec)"))
+    }
+
+    /// Górna połowa cyfry zwiększa, dolna zmniejsza (wszystkie cyfry mają tę samą wysokość).
+    private func isUpper(_ point: CGPoint) -> Bool { point.y < digitHeight / 2 }
+
+    /// Strzałka nad / pod cyfrą wskazaną myszą; ta, którą uruchomi kliknięcie, jest wyraźna, druga przygaszona.
+    @ViewBuilder
+    private func arrow(up: Bool, half: Bool?, size: CGFloat) -> some View {
+        if let half {
+            DigitArrow(up: up)
+                .fill(half == up ? Theme.accent : Theme.accent.opacity(0.35))
+                .frame(width: size * 0.36, height: size * 0.15)
+                .padding(.vertical, size * 0.03)
+                .allowsHitTesting(false)
+        }
     }
 
     /// Waga każdej cyfry (1, 10, 100…) liczona od prawej; kropki nie mają wagi.

@@ -4,6 +4,7 @@ import AppKit
 /// Zakładka POTA: statystyki użytkownika (znak edytowalny, domyślnie z profilu), spoty aktywatorów i aktywacje
 /// zakończone w ostatniej godzinie; sortowanie po kolumnach, filtr pasma i trybu.
 /// Kliknięcie: radio na częstotliwość i tryb aktywatora, znak i park do dziennika; dwuklik: także zakładka DZIENNIK.
+/// Kliknięcie w sam znak otwiera stronę stacji na QRZ.com, jak w DX Clusterze i dzienniku.
 struct POTAView: View {
     @ObservedObject var pota: POTAManager
     @ObservedObject var cat: CATClient
@@ -290,7 +291,7 @@ struct POTAView: View {
             }
             .width(min: 45, ideal: 50)
             TableColumn(L("Aktywator"), value: \.activator) { s in
-                Text(s.activator).bold().foregroundStyle(color(s))
+                CallSignLink(call: s.activator, color: isDimmed(s) ? .secondary : Theme.accent)
             }
             .width(min: 80, ideal: 95)
             TableColumn("kHz", value: \.frequencyKHz) { s in
@@ -345,12 +346,16 @@ struct POTAView: View {
 
     /// Szary: aktywacja zakończona albo stacja z tym parkiem zrobiona dziś na tym paśmie.
     private func color(_ s: POTASpot) -> Color {
-        s.endedAt != nil || pota.isWorkedToday(s) || pota.isHidden(s) ? Color.secondary : Theme.text
+        isDimmed(s) ? Color.secondary : Theme.text
+    }
+
+    private func isDimmed(_ s: POTASpot) -> Bool {
+        s.endedAt != nil || pota.isWorkedToday(s) || pota.isHidden(s)
     }
 
     private var legend: some View {
         HStack(spacing: 14) {
-            Text(L("Kliknięcie: radio na częstotliwość i tryb, znak i park do dziennika · dwuklik: także zakładka DZIENNIK"))
+            Text(L("Kliknięcie: radio na częstotliwość i tryb, znak i park do dziennika · dwuklik: także zakładka DZIENNIK · znak: strona QRZ.com"))
             Text(L("fioletowy park = nowy (brak w dzienniku)")).foregroundStyle(.purple)
             Text(L("szary = zakończona albo dziś już zrobiona na tym paśmie"))
         }

@@ -104,7 +104,7 @@ struct RigProfile: Codable, Identifiable, Hashable {
     var powerMeterSetting: Bool?
     /// Wbudowany Hamlib: numer modelu (`rigctl -l`).
     var hamlibModel: Int?
-    /// Urządzenia audio tego radia (UID CoreAudio) - przełączane razem z radiem; nil - bez zmiany.
+    /// Urządzenia audio tego radia z wersji do 1.1.0 - tylko odczyt przy przejściu na `RigAudioMemory`.
     var audioInUID: String?
     var audioOutUID: String?
     /// PTT linią portu szeregowego: "DTR" albo "RTS"; nil / pusty - PTT komendą CAT.

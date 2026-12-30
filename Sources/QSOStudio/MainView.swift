@@ -173,13 +173,6 @@ struct MainView: View {
     /// Gdzie jest wodospad FT8: 0 - na środku zamiast dziennika (jak w FT710Control), 1 - w panelu FT8, 2 - ukryty.
     @AppStorage("ft8.waterfallPlace") private var ft8WaterfallPlace = 0
     @State private var showProfilesEditor = false
-    @State private var audioSwitching = false
-
-    /// Urządzenia audio wybrane ręcznie (zakładka Audio, menu na pasku) - zapamiętane dla aktywnego radia.
-    private func rememberAudioChoice() {
-        guard !audioSwitching, rig.selectedProfile != nil, audio.radioIn != 0 || audio.radioOut != 0 else { return }
-        rig.rememberAudio(inputUID: audio.inputUID(audio.radioIn), outputUID: audio.outputUID(audio.radioOut))
-    }
     // zmierzone wysokości części środka okna (patrz fixedHeight)
     @State private var measuredTop: CGFloat = 130
     @State private var measuredForm: CGFloat = 260
@@ -196,8 +189,13 @@ struct MainView: View {
     /// wraca z opóźnieniem przez UserDefaults i rozmiar „skacze”).
     @State private var livePanelHeight: Double?
     @State private var liveCardWidth: Double?
-    /// Zgoda na nadawanie (PTT z programu, FT8, CW, RTTY, PSK, SSTV) - po starcie zawsze wyłączona.
-    @State private var txArmed = false
+    /// Zabezpieczenie nadawania (Konfiguracja → Program), domyślnie wyłączone.
+    @AppStorage(TXLock.storageKey) private var txLock = false
+    /// „Odblokuj TX” - tylko przy włączonym zabezpieczeniu; po starcie i po jego włączeniu zawsze niezaznaczone.
+    @State private var txUnlocked = false
+    /// Czy wolno nadawać (PTT z programu, FT8, CW, RTTY, PSK, SSTV).
+    private var txArmed: Bool { TXLock.armed(lock: txLock, unlocked: txUnlocked) }
+    private var micNeeded: Bool { TXLock.micNeeded(lock: txLock, unlocked: txUnlocked, connected: rig.isConnected) }
     @State private var pttPressed = false
     @State private var pttLockedOut = false     // po limicie czasu: PTT nieaktywne do puszczenia przycisku
     /// Monitor klawisza PTT (jeden na okno; usuwany przy zamknięciu).
@@ -236,14 +234,8 @@ struct MainView: View {
             if panelVisible && PanelPlacement.isDetached(panel) { panelVisible = false }   // ten panel ma swoje okno
             selection = panelVisible ? panel : .log
             AppServices.shared.start()
-            // urządzenia audio zapamiętane dla aktywnego radia - także po uruchomieniu programu (wcześniej tylko
-            // przy przełączeniu radia, a po starcie wracały ogólne ustawienia z zakładki Audio)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                guard let profile = rig.selectedProfile, profile.audioInUID != nil || profile.audioOutUID != nil else { return }
-                audioSwitching = true
-                audio.switchRadioAudio(inputUID: profile.audioInUID, outputUID: profile.audioOutUID)
-                DispatchQueue.main.async { audioSwitching = false }
-            }
+            rig.txArmed = txArmed                                  // okno otwarte ponownie: „Odblokuj TX” znów niezaznaczone
+            services.ft8.setTXArmed(txArmed)
             if logDetached { openWindow(id: "logbook") }               // odpięte okna wracają z programem
             if cardDetached { openWindow(id: "stationcard") }
             WindowLayouts.shared.restoreLastIfEnabled(openWindow: openWindow)
@@ -313,11 +305,11 @@ struct MainView: View {
             rig.txArmed = armed                                    // pomiar SWR (osobne okno) sprawdza zgodę
             if !armed { SWRSweep.shared.stop() }
             if !armed { releasePTT() }
-            audio.updateTXPath(armed: armed)
             if !armed { stopAllTX() }
             services.ft8.setTXArmed(armed)
         }
-        .onReceive(audio.$txOverUSB) { _ in audio.updateTXPath(armed: txArmed) }
+        .onChange(of: txLock) { _ in txUnlocked = false }          // włączenie zabezpieczenia od razu blokuje nadawanie
+        .onChange(of: micNeeded) { audio.updateTXPath(armed: $0) }
         .onChange(of: rig.txTimeoutCount) { _ in
             // limit czasu: kontroler już zwolnił PTT; wycisz mikrofon i zablokuj PTT do puszczenia przycisku
             if pttPressed {
@@ -326,16 +318,6 @@ struct MainView: View {
                 audio.endTX()
             }
         }
-        // inne radio - jego urządzenia audio (zapamiętane w menu Audio na pasku narzędzi)
-        .onChange(of: rig.selectedID) { _ in
-            guard let profile = rig.selectedProfile else { return }
-            audioSwitching = true                          // zmiana urządzeń przez radio - nie zapisuj jej jako wyboru
-            audio.switchRadioAudio(inputUID: profile.audioInUID, outputUID: profile.audioOutUID)
-            DispatchQueue.main.async { audioSwitching = false }
-        }
-        // wybór w zakładce Audio (RX / TX do radia) też zapamiętuje się dla aktywnego radia
-        .onChange(of: audio.radioIn) { _ in rememberAudioChoice() }
-        .onChange(of: audio.radioOut) { _ in rememberAudioChoice() }
         .onChange(of: rig.transmitting) { tx in
             audio.radioTransmitting(tx, cw: rig.modeCode == "3" || rig.modeCode == "7")
         }
@@ -531,7 +513,8 @@ struct MainView: View {
         VStack(spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
                 RigBar(rig: rig)
-                TXPanel(rig: rig, audio: audio, txArmed: $txArmed, pttPressed: $pttPressed, pttLockedOut: $pttLockedOut,
+                TXPanel(rig: rig, audio: audio, txLock: txLock, txArmed: txArmed, txUnlocked: $txUnlocked,
+                        pttPressed: $pttPressed, pttLockedOut: $pttLockedOut,
                         onPress: pressPTT, onRelease: { pttLockedOut = false; releasePTT() })
                     .frame(width: 250)
             }
@@ -843,12 +826,15 @@ struct MainView: View {
     /// Spot z klastra: częstotliwość (w trybach cyfrowych - „dial” FT8/FT4) i opcjonalnie tryb, znak do formularza.
     private func tuneToSpot(_ spot: DXSpot) { services.tuneToSpot(spot) }
 
-    /// PTT z przycisku albo klawisza: tylko przy „Odblokuj TX”. Gdy włączone nadawanie dźwięku z Maca, a audio
-    /// nie jest gotowe - nie kluczujemy (cisza w eterze); bez tej opcji fonia idzie z mikrofonu radia.
+    /// PTT z przycisku albo klawisza: przy połączonym radiu (i „Odblokuj TX”, gdy zabezpieczenie jest włączone).
+    /// Gdy włączone nadawanie dźwięku z Maca, a audio nie jest gotowe - nie kluczujemy (cisza w eterze); bez tej opcji fonia idzie z mikrofonu radia.
     private func pressPTT() {
         guard txArmed, rig.isConnected, !pttPressed, !pttLockedOut else { return }
         if audio.txOverUSB {
-            guard audio.beginTX() else { return }
+            guard audio.beginTX() else {
+                audio.updateTXPath(armed: micNeeded)               // np. zgoda na mikrofon dana później - następne PTT zadziała
+                return
+            }
         }
         pttPressed = true
         rig.ptt(true)
@@ -1006,14 +992,14 @@ struct RigBar: View {
                             .frame(height: 50)
                             .help(L("Radio połączone, ale nie podało częstotliwości - sprawdź Dziennik CAT (adres CI-V, prędkość, port)."))
                     } else {
-                        FrequencyDigits(hz: rig.activeFreq, vfo: rig.vfo.rawValue, maxFontSize: 46,
+                        FrequencyDigits(hz: rig.activeFreq, maxFontSize: 46,
                                         color: rig.transmitting ? Theme.tx : (rig.isConnected ? Theme.text : Theme.header),
-                                        enabled: true, selection: .constant(nil), onStep: { weight, steps in
+                                        enabled: true, onStep: { weight, steps in
                             rig.setFrequency(rig.activeFreq + weight * steps)
                         }, alignment: .center)
                         .frame(width: 400, height: 56)
-                        .help(rig.isConnected ? L("Częstotliwość z radia - kółko myszy nad cyfrą stroi radio")
-                                              : L("Częstotliwość ręczna (bez radia) - kółko myszy nad cyfrą albo wpis poniżej"))
+                        .help(rig.isConnected ? L("Częstotliwość z radia - kółko myszy nad cyfrą albo kliknięcie nad / pod nią (strzałki) stroi radio")
+                                              : L("Częstotliwość ręczna (bez radia) - kółko myszy nad cyfrą, kliknięcie nad / pod nią (strzałki) albo wpis poniżej"))
                     }
                     FrequencyEntryField(enabled: true, large: true) { hz in rig.setFrequency(hz) }
                         .frame(width: 230)
@@ -1204,12 +1190,14 @@ enum BandMemory {
 
 // MARK: - Nadawanie
 
-/// Zgoda na nadawanie, limit czasu i PTT fonii z mikrofonu Maca (przytrzymanie przycisku).
-/// Moduły FT8, CW, RTTY, PSK i SSTV nadają tylko przy zaznaczonej zgodzie.
+/// Limit czasu i PTT fonii z mikrofonu Maca (przytrzymanie przycisku). „Odblokuj TX” jest tu tylko przy włączonym
+/// zabezpieczeniu (`TXLock`) - wtedy FT8, CW, RTTY, PSK i SSTV nadają po jego zaznaczeniu.
 struct TXPanel: View {
     @ObservedObject var rig: RigController
     let audio: AudioManager
-    @Binding var txArmed: Bool
+    let txLock: Bool
+    let txArmed: Bool
+    @Binding var txUnlocked: Bool
     @Binding var pttPressed: Bool
     @Binding var pttLockedOut: Bool
     let onPress: () -> Void
@@ -1218,10 +1206,14 @@ struct TXPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Toggle(L("Odblokuj TX"), isOn: $txArmed)
-                    .toggleStyle(.checkbox)
-                    .disabled(!rig.isConnected && !txArmed)
-                    .help(L("Zgoda na nadawanie z programu (PTT, FT8, CW, RTTY, PSK, SSTV). Wyłączenie zawsze kończy nadawanie."))
+                if txLock {
+                    Toggle(L("Odblokuj TX"), isOn: $txUnlocked)
+                        .toggleStyle(.checkbox)
+                        .disabled(!rig.isConnected && !txUnlocked)
+                        .help(L("Zgoda na nadawanie z programu (PTT, FT8, CW, RTTY, PSK, SSTV). Wyłączenie zawsze kończy nadawanie."))
+                } else {
+                    Text(L("Limit czasu TX")).foregroundStyle(.secondary)
+                }
                 Spacer()
                 Picker("", selection: $rig.txTimeout) {
                     Text("1 min").tag(60.0)
@@ -1372,7 +1364,7 @@ struct AudioSourceMenu: View {
                 ForEach(audio.inputs) { device in
                     Button {
                         audio.selectRadioInput(device.id)
-                        remember()
+                        audio.saveSettings()
                     } label: {
                         let name = audio.label(for: device, in: audio.inputs)
                         if device.id == audio.radioIn { Label(name, systemImage: "checkmark") } else { Text(name) }
@@ -1383,7 +1375,7 @@ struct AudioSourceMenu: View {
                 ForEach(audio.outputs) { device in
                     Button {
                         audio.selectRadioOutput(device.id)
-                        remember()
+                        audio.saveSettings()
                     } label: {
                         let name = audio.label(for: device, in: audio.outputs)
                         if device.id == audio.radioOut { Label(name, systemImage: "checkmark") } else { Text(name) }
@@ -1393,7 +1385,7 @@ struct AudioSourceMenu: View {
             if let profile = rig.selectedProfile {
                 Divider()
                 // informacja (w menu macOS zawsze szara - to nie jest przycisk)
-                Label(profile.audioInUID != nil || profile.audioOutUID != nil
+                Label(audio.rigHasDevices
                       ? L("Zapamiętane dla radia {1} - przełącza się razem z radiem", profile.name)
                       : L("Wybór zapamiętuje się dla radia {1}", profile.name), systemImage: "info.circle")
             }
@@ -1406,12 +1398,6 @@ struct AudioSourceMenu: View {
         .fixedSize()
         .help(L("Odsłuch: {1} - przełączany bez zatrzymywania odsłuchu. Dźwięk radia (przypisany do radia): RX {2}, TX {3}",
                 audio.speakerName, audio.radioInName, audio.radioOutName))
-    }
-
-    /// Wybór urządzenia zapamiętuje się dla aktywnego radia (RX i TX razem) i w ustawieniach Audio.
-    private func remember() {
-        rig.rememberAudio(inputUID: audio.inputUID(audio.radioIn), outputUID: audio.outputUID(audio.radioOut))
-        audio.saveSettings()
     }
 }
 

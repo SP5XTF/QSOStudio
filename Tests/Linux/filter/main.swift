@@ -123,6 +123,31 @@ MainActor.assumeIsolated {
     m.sequence(after: [decode("SV1EHA RR73; SP5XTF <7Q5MP> -20")])
     check(m.dxCall == "7Q5MP" && m.nextTx == 2, "łączone: po CQ raport dla nas to wołający")
 
+    // MARK: Hound - wyłączonego nadawania program sam nie włącza
+    @MainActor func hound() -> FT8Manager {
+        let m = FT8Manager(); m.houndMode = true
+        m.call(decode("CQ 7Q5MP KH67", snr: 0))
+        return m
+    }
+    m = hound()
+    check(m.txEnabled && m.nextTx == 0 && m.txFreq >= 1000, "Hound: dwuklik na Foxie woła Tx1")
+    m.sequence(after: [decode("JH1XYB RR73; SP5XTF <7Q5MP> -12")])
+    check(m.txEnabled && m.nextTx == 2 && m.reportReceived == "-12", "Hound: przy włączonym TX raport od Foxa → Tx3")
+    m = hound(); m.txEnabled = false                           // „Zatrzymaj”
+    m.sequence(after: [decode("JH1XYB RR73; SP5XTF <7Q5MP> -12")])
+    check(!m.txEnabled, "Hound: po Zatrzymaj raport od Foxa (łączony) nie włącza nadawania")
+    m.sequence(after: [decode("SP5XTF 7Q5MP -15")])
+    check(!m.txEnabled, "Hound: po Zatrzymaj kolejny raport też nie włącza nadawania")
+    check(m.nextTx == 2 && m.reportReceived == "-15" && m.txStatus?.contains("Włącz TX") == true, "Hound: Tx3 czeka na Włącz TX")
+    m.txEnabled = true; m.prepareTX(for: 0)
+    check(m.receiver.prepared == ["7Q5MP SP5XTF R-05"], "Hound: Włącz TX wysyła R+raport")
+    m = hound(); m.sequence(after: [decode("SP5XTF 7Q5MP -15")]); m.txEnabled = false
+    m.sequence(after: [decode("SP5XTF RR73; JH1XYB <7Q5MP> -10")])
+    check(m.logged == ["7Q5MP"] && !m.txEnabled, "Hound: RR73 po Zatrzymaj zapisuje QSO, bez nadawania")
+    m = hound(); m.txEnabled = false; m.txArmed = false
+    m.sequence(after: [decode("SP5XTF 7Q5MP -15")])
+    check(!m.txEnabled && m.txStatus?.contains("Odblokuj TX") == true, "Hound: bez „Odblokuj TX” podpowiedź zamiast nadawania")
+
     // odległość na listach: w odebranych do nadawcy, w naszych nadanych do adresata
     @MainActor func sent(_ text: String) -> (call: String, grid: String?)? {
         var d = decode(text); d.isTX = true

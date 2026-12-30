@@ -1171,12 +1171,13 @@ struct LogbookWindowView: View {
 /// Znak jako link: kliknięcie otwiera stronę stacji na QRZ.com (znak bazowy, bez /P itp.).
 struct CallSignLink: View {
     let call: String
+    var color: Color = Theme.accent
     @State private var hovering = false
 
     var body: some View {
         Text(call)
             .bold()
-            .foregroundStyle(Theme.accent)
+            .foregroundStyle(color)
             .underline(hovering)
             .contentShape(Rectangle())
             .onHover { inside in

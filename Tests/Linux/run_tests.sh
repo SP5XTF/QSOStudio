@@ -50,6 +50,18 @@ step "Dźwięk do radia: poziom na żywo, przerwy i wznowienie, tryby SSTV"
 mkdir -p "$W/txaudio" && python3 "$HERE/txaudio/extract.py" "$W/txaudio" && cp "$SRC/AppLog.swift" "$SRC/TXAudioMonitor.swift" "$HERE/txaudio/Shims.swift" "$HERE/txaudio/main.swift" "$W/txaudio/" \
   && swiftc "$W/txaudio"/*.swift -o "$W/txaudio/t" 2>&1 | grep -E "error" ; timeout 60 "$W/txaudio/t" || FAIL=1
 
+step "Dźwięk z radia: przerwy między próbami i uśpienie Maca"
+mkdir -p "$W/audiorecovery" && cp "$SRC/AudioRecoveryPolicy.swift" "$HERE/audiorecovery/main.swift" "$W/audiorecovery/" \
+  && swiftc "$W/audiorecovery"/*.swift -o "$W/audiorecovery/t" 2>&1 | grep -E "error" ; "$W/audiorecovery/t" || FAIL=1
+
+step "Dźwięk: uruchamianie poza wątkiem głównym"
+mkdir -p "$W/audiostart" && python3 "$HERE/audiostart/extract.py" "$W/audiostart" && cp "$SRC/AppLog.swift" "$SRC/AudioLane.swift" "$SRC/AudioRecoveryPolicy.swift" "$HERE/audiostart/Shims.swift" "$HERE/audiostart/main.swift" "$W/audiostart/" \
+  && swiftc "$W/audiostart"/*.swift -o "$W/audiostart/t" 2>&1 | grep -E "error:" ; timeout 60 "$W/audiostart/t" || FAIL=1
+
+step "Ustawienia audio osobno dla każdego radia"
+mkdir -p "$W/rigaudio" && python3 "$HERE/rigaudio/extract.py" "$W/rigaudio" && cp "$HERE/rigaudio/Shims.swift" "$HERE/rigaudio/main.swift" "$W/rigaudio/" \
+  && swiftc "$W/rigaudio"/*.swift -o "$W/rigaudio/t" 2>&1 | grep -E "error" ; timeout 60 "$W/rigaudio/t" || FAIL=1
+
 step "Tabela dziennika: kiedy budować od nowa"
 mkdir -p "$W/logtable" && cp "$SRC/LogTableRebuild.swift" "$HERE/logtable/main.swift" "$W/logtable/" \
   && swiftc "$W/logtable"/*.swift -o "$W/logtable/t" 2>&1 | grep -E "error" ; "$W/logtable/t" || FAIL=1
@@ -149,10 +161,15 @@ PY
 swiftc "$W/hang"/*.swift -o "$W/hang/t" 2>&1 | grep -E "error"; "$W/hang/t" || FAIL=1
 
 step "Łączenie z radiem: wyłączone radio, odstępy prób, powrót radia"
-mkdir -p "$W/rigretry" && python3 "$HERE/rigretry/extract.py" "$W/rigretry" && cp "$SRC/AppLog.swift" "$HERE/rigretry/Shims.swift" "$HERE/rigretry/main.swift" "$W/rigretry/" \
+mkdir -p "$W/rigretry" && python3 "$HERE/rigretry/extract.py" "$W/rigretry" && cp "$SRC/AppLog.swift" "$SRC/TXLock.swift" "$HERE/rigretry/Shims.swift" "$HERE/rigretry/main.swift" "$W/rigretry/" \
   && { printf 'import Foundation\nimport Glibc\n'; sed -n '/^func L(/,/^}/p;/^\/\/ MARK: Zamiennik Network/,$p' "$HERE/kst/Shims.swift" \
        | sed 's/case setup, ready, failed/case setup, ready, waiting(NWError), failed/;s/@escaping @Sendable (Data/@escaping (Data/'; } > "$W/rigretry/Common.swift" \
   && swiftc "$W/rigretry"/*.swift -o "$W/rigretry/t" 2>&1 | grep -E "error:" ; timeout 60 "$W/rigretry/t" || FAIL=1
+
+step "CW: sprawdzenie i poprawienie ustawień radia, zgoda na nadawanie"
+mkdir -p "$W/cwkeying" && sed -e '/^import AppKit/d' -e '/^import CoreAudio/d' "$SRC/CWManager.swift" > "$W/cwkeying/CWManager.swift" \
+  && cp "$SRC/TXLock.swift" "$HERE/cwkeying/Shims.swift" "$HERE/cwkeying/main.swift" "$W/cwkeying/" \
+  && swiftc "$W/cwkeying"/*.swift -o "$W/cwkeying/t" 2>&1 | grep -E "error:" ; timeout 60 "$W/cwkeying/t" || FAIL=1
 
 step "Druk QSL: grupowanie łączności"
 mkdir -p "$W/qsl" && python3 - "$SRC" "$W/qsl" <<'PY'

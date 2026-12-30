@@ -188,7 +188,7 @@ final class CWManager: ObservableObject {
         txMessage = nil
         guard !message.isEmpty else { return }
         guard armed, cat.isConnected else {
-            txMessage = L("Nadawanie wymaga połączenia z radiem i zaznaczenia „Odblokuj TX”.")
+            txMessage = TXLock.requirement
             return
         }
         if method == .line {
@@ -437,6 +437,7 @@ final class CWManager: ObservableObject {
             }
             guard let icomDriver else {
                 radioCheck = items
+                if cat.selectedProfile?.proto == .yaesu { readYaesuKeying(cat, found: items) }
                 return
             }
             // odczyt BK-IN z Icoma: odpowiedź po chwili
@@ -504,12 +505,48 @@ final class CWManager: ObservableObject {
         }
     }
 
+    /// Menu PC KEYING (0 OFF, 1 RTS, 2 DTR): FT-710 EX020115, FTX-1 EX020114 (Hamlib ftx1_menu.h według CAT Operation
+    /// Reference Manual FTX-1, 2508-C). Inne Yaesu mają inne numery - nil.
+    static func pcKeyingMenu(model: String) -> String? {
+        if model.contains("FT-710") { return "EX020115" }
+        if model.contains("FTX-1") { return "EX020114" }
+        return nil
+    }
+
+    /// Yaesu z CAT tekstowym poza FT-710: BK-IN (`BI`), a w FTX-1 także PC KEYING. Radio, które nie odpowie,
+    /// zostaje z podpowiedzią ⓘ.
+    private func readYaesuKeying(_ cat: CATClient, found: [RadioCheckItem]) {
+        checkingRadio = true
+        let menu = method == .line ? Self.pcKeyingMenu(model: cat.selectedProfile?.model ?? "") : nil
+        let expected = keyLine == .dtr ? "2" : "1"
+        Task { @MainActor [weak self] in
+            var list = found
+            func replace(_ name: String, _ value: String, ok: Bool) {
+                guard let index = list.firstIndex(where: { $0.name == name }) else { return }
+                list[index] = RadioCheckItem(name: name, value: value, status: ok ? .ok : .problem)
+            }
+            if let answer = await cat.query("BI;", expect: "BI") {
+                let on = answer.hasSuffix("1")
+                replace("BK-IN", on ? "ON" : "OFF", ok: on)
+            }
+            if let menu, let answer = await cat.query(menu + ";", expect: menu) {
+                let value = String(answer.dropFirst(menu.count))
+                replace("PC KEYING", ["0": "OFF", "1": "RTS", "2": "DTR"][value] ?? value, ok: value == expected)
+            }
+            guard let self else { return }
+            self.radioCheck = list
+            self.checkingRadio = false
+        }
+    }
+
     /// Ustawia w radiu: PC KEYING zgodnie z wybraną linią, BK-IN i tryb CW.
     func fixRadio() {
         guard let cat, cat.isConnected else { return }
-        if cat.isFT710 {                                             // numery menu EX - tylko FT-710
-            if method == .line { cat.send(keyLine == .dtr ? "EX0201152;" : "EX0201151;") }
-            if method == .radioKeyer { cat.send("KR1;") }          // typ klucza zostaje - to ustawienie użytkownika
+        if cat.selectedProfile?.proto == .yaesu {
+            if method == .line, let menu = Self.pcKeyingMenu(model: cat.selectedProfile?.model ?? "") {
+                cat.send(menu + (keyLine == .dtr ? "2;" : "1;"))
+            }
+            if cat.isFT710, method == .radioKeyer { cat.send("KR1;") }   // typ klucza zostaje - to ustawienie użytkownika
             cat.send("BI1;")
         }
         if let icom = cat.activeIcomDriver, icom.breakIn == 0 { icom.setBreakIn(1) }   // Icom: semi BK-IN

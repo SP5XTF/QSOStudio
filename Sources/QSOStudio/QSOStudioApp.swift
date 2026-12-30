@@ -35,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // PTT zwalnia port szeregowy (komenda przy zamykaniu); rigctld - tutaj
         let services = AppServices.shared
         if services.rig.transmitting { services.rig.ptt(false) }
+        services.audio.rememberRig()                         // zmiana tuż przed zamknięciem
         services.audio.stopAll()
     }
 
@@ -68,6 +69,7 @@ final class AppServices {
     func start() {
         guard !started else { return }
         started = true
+        audio.attach(rig: rig)                               // ustawienia audio osobno dla każdego radia
         uploader.attach(logbook)                             // automatyczna wysyłka nowych QSO do serwisów
         QSLDownloader.shared.attach(store: logbook, uploader: uploader)
         QSLDownloader.shared.startAuto()                     // potwierdzenia QSL raz dziennie w tle
@@ -90,7 +92,7 @@ final class AppServices {
         rtty.attach(audio: audio, cat: rig, logbook: logbook)
         psk.attach(audio: audio, cat: rig, logbook: logbook)
         ft8.attach(audio: audio, cat: rig, logbook: logbook)
-        ft8.setTXArmed(false)
+        ft8.setTXArmed(rig.txArmed)
         contest.attach(logbook: logbook, cat: rig, qrz: qrz)
         cluster.autoConnectAll(fallbackCall: logbook.myCall)      // główny i dodatkowe węzły
         rig.startAutoConnect()

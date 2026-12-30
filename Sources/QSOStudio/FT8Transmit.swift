@@ -182,7 +182,7 @@ extension FT8Manager {
 
     /// Hound (DXpedycja, zasady WSJT-X): raport od Foxa → Tx3 „R+raport” na częstotliwości Foxa (powtórzenia
     /// o 300 Hz wyżej); RR73 od Foxa → zapis QSO i koniec nadawania (Hound nie wysyła 73). Fox nadaje
-    /// zwykłe komunikaty albo połączone „K1ABC RR73; MYCALL <FOX> -12”.
+    /// zwykłe komunikaty albo połączone „K1ABC RR73; MYCALL <FOX> -12”. Sekwencer nigdy sam nie włącza nadawania.
     private func houndSequence(_ items: [FTDecode]) {
         guard !dxCall.isEmpty else { return }
         let fox = QRZClient.baseCall(dxCall.uppercased())
@@ -216,10 +216,11 @@ extension FT8Manager {
             txFirst = !Self.isEvenSlot(report.slot, period: report.mode.period)
             nextTx = 2
             unansweredCount = 0
-            if txArmed {
-                txEnabled = true
-            } else {
-                txStatus = L("Hound: {1} odpowiada - włącz „Odblokuj TX”, żeby wysłać R+raport.", dxCall.uppercased())
+            // przy wyłączonym TX (np. po „Zatrzymaj”) tylko przygotowanie Tx3 - nadawanie włącza operator
+            if !txEnabled {
+                txStatus = txArmed
+                    ? L("Hound: {1} odpowiada, ale nadawanie jest wyłączone. „Włącz TX” wyśle R+raport.", dxCall.uppercased())
+                    : L("Hound: {1} odpowiada - zaznacz „Odblokuj TX” i kliknij „Włącz TX”, żeby wysłać R+raport.", dxCall.uppercased())
             }
             touch()
         }

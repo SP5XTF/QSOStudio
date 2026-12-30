@@ -97,7 +97,7 @@ final class TXAudioPlayer {
         self.player = player
         // Samo wskazanie urządzenia też wysyła to powiadomienie - liczy się tylko silnik, który naprawdę stanął.
         observer = NotificationCenter.default.addObserver(
-            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
                 Task { @MainActor in self?.check() }
             }
     }

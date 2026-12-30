@@ -147,6 +147,7 @@ struct ProgramSettings: View {
     @AppStorage(AppTheme.storageKey) private var themeRaw = AppTheme.dark.rawValue
     @AppStorage("ptt.key") private var pttKey = PTTKey.none.rawValue
     @AppStorage("ptt.toggle") private var pttToggle = false
+    @AppStorage(TXLock.storageKey) private var txLock = false
     @AppStorage("freq.weight") private var freqWeight = "light"
     @AppStorage("form.showDXStats") private var showDXStats = true
 
@@ -178,12 +179,20 @@ struct ProgramSettings: View {
             PanelPlacementSettings()
             Text(L("Wersja {1}", ADIF.programVersion))
 
+            Section(L("Nadawanie")) {
+                Toggle(L("Wymagaj odblokowania nadawania („Odblokuj TX”)"), isOn: $txLock)
+                Text(L("Wyłączone: nadawanie działa od razu, gdy radio jest połączone. Włączone: na panelu TX pojawia się „Odblokuj TX” i trzeba je zaznaczyć po każdym uruchomieniu programu, zanim cokolwiek nada."))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             Section(L("Skróty klawiszowe")) {
                 Picker(L("Klawisz PTT"), selection: $pttKey) {
                     ForEach(PTTKey.allCases) { Text($0.label).tag($0.rawValue) }
                 }
                 Toggle(L("Przełączanie (naciśnij - nadawanie, naciśnij ponownie - odbiór)"), isOn: $pttToggle)
-                Text(L("PTT działa tylko przy zaznaczonym „Odblokuj TX” i ma limit czasu nadawania. Spacja i ` w polach tekstowych piszą normalnie - kliknij tabelę dziennika albo tło okna. Klawisze F działają zawsze."))
+                Text(txLock ? L("PTT działa tylko przy zaznaczonym „Odblokuj TX” i ma limit czasu nadawania. Spacja i ` w polach tekstowych piszą normalnie - kliknij tabelę dziennika albo tło okna. Klawisze F działają zawsze.")
+                            : L("PTT działa przy połączonym radiu i ma limit czasu nadawania. Spacja i ` w polach tekstowych piszą normalnie - kliknij tabelę dziennika albo tło okna. Klawisze F działają zawsze."))
                     .font(.caption).foregroundStyle(.secondary)
                 LabeledContent(L("Zapisz łączność"), value: "Enter, ⌘↩")
                 LabeledContent(L("Wyczyść formularz"), value: "Esc")
