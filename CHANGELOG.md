@@ -1,5 +1,42 @@
 # Historia zmian
 
+## 1.2.0 – 2026-12-31
+
+- **Program zamykał się po włączeniu radia albo wybraniu AirPods, a potem przy każdym starcie** (raporty z 31.12, wersja 1.1.0: Paweł SP5DNA z FTX-1 i Tom po wybraniu AirPods) – przy uruchamianiu odsłuchu macOS odrzucał podłączenie do dźwięku z radia, a ten błąd zamykał cały program. Teraz program próbuje do czterech razy w ciągu kilku sekund, za każdym razem od nowa i z formatem dźwięku z innego źródła, bo macOS potrafi podać format poprzedniego urządzenia. Gdy to nie pomoże, pokazuje komunikat, a radio, CAT i dziennik działają dalej. To samo zabezpieczenie ma mikrofon do radia i nagrywanie w kluczniku głosowym.
+- **Program zamykał się, gdy w trakcie wznawiania odsłuchu zniknęły głośniki** (raport z 31.12, Mac mini z głośnikami w monitorze) – ten sam rodzaj błędu macOS przy starcie odtwarzania. Teraz odsłuch czeka i wraca przy następnej próbie.
+- **Nadawanie: znikające urządzenie audio nie zamyka programu** – FT8/FT4, *Tune*, SSTV, RTTY, PSK i klucznik głosowy wznawiają dźwięk albo zwalniają PTT i pokazują komunikat. Podsłuch CW jest wtedy pomijany.
+- **Zmiana formatu dźwięku z radia w trakcie odsłuchu** – odtwarzanie dopasowuje się samo.
+- Dziennik programu zapisuje treść błędu macOS i format dźwięku przy każdej nieudanej próbie.
+- Testy: 13 nowych (uruchamianie dźwięku i dźwięk do radia).
+- **SNB: naprawa trzasków** (prośba z 31.12, wzór: Thetis) – odtwarza dźwięk w miejscu trzasku zamiast go wyciszać, jak robi NB. Na nagranej mowie trzaski głośniejsze od głosu słabły zwykle o 10–25 dB. Zakłócenia dłuższe niż ok. 8 ms zostają.
+- **BIN dla CW** – rozkłada stacje w słuchawkach według tonu: niższe z lewej, wyższe z prawej, ton CW w środku. Działa tylko w CW. Gdy radio podaje dźwięk mono, pierwsze włączenie BIN na chwilę przerywa odsłuch.
+- **Blokada szumów dla SSB i AM** – wycisza odsłuch, dopóki nikt nie mówi. Rozpoznaje głos, a nie poziom, więc AGC radia jej nie myli; nośna też jej nie otwiera. Ma suwak czułości, a napis *SQL: cisza* na pasku stanu przypomina, że to ona wycisza. W CW, FM i emisjach cyfrowych nie działa.
+- **NR4** – nowy poziom redukcji szumu z suwakiem siły (biblioteka libspecbleach, znana z Thetis). Na bardzo słabych stacjach lepszy w pomiarach jest nadal *Głos DX*.
+- Nowe filtry zapisują się osobno dla każdego radia oraz dla SSB i FM. Działają tylko na odsłuch, dekodery dostają dźwięk bez zmian.
+- **NB nie wycisza odsłuchu na stałe** – po chwili zupełnej ciszy z radia NB brał każdy dźwięk za trzask i odsłuch milczał do wyłączenia NB. Błąd znaleziony przy testach nowych filtrów.
+- Testy: 54 nowe (filtry odsłuchu).
+- Kompilacja: uproszczone wyrażenie w redukcji szumu, na którym kompilator potrafił przerwać budowanie. Działanie bez zmian.
+- **JS8 (JS8Call): odbiór testowy** (prośba z 31.12) – nowa pozycja *JS8* w dziale *Emisje*. Dekoduje naraz prędkości Slow, Normal, Fast i Turbo (Ultra do włączenia), składa wiadomości z kolejnych cykli i pokazuje CQ, heartbeat, polecenia, raporty i zwykły tekst.
+- **JS8: słyszane stacje** – znak, siła, częstotliwość, lokator i odległość. Kliknięcie wpisuje stację do dziennika w tym samym panelu (ADIF: MFSK / JS8). Odebrane stacje trafiają też do PSKReporter, jeśli jest włączony.
+- **JS8: przyciski pasm** ustawiają częstotliwości JS8Call i tryb DATA-U. Kliknięcie w widmo zostawia na liście tylko wiadomości z jednej częstotliwości.
+- Nadawania w JS8 jeszcze nie ma.
+- Testy: 806 nowych (JS8).
+- **FT-710: WIDTH i SHIFT z ekranu** (prośba z 31.12) – pod przyciskami pasm są dwa suwaki filtra w radiu. Odcinają stację nadającą obok, zanim radio ściszy przez nią całą resztę (filtr odsłuchu w Macu dostaje już gotowy dźwięk). Suwaki pokazują też zmiany zrobione gałkami na radiu, z opóźnieniem do ok. 1 s. *Normalny* przywraca zwykłą szerokość (SSB i DATA 3000 Hz, CW i RTTY 500 Hz) i SHIFT 0. W AM i FM szerokość jest stała, a w trakcie nadawania suwaki są nieczynne.
+- **FT8, FT4, JS8 a WIDTH** – program nadal ustawia w DATA-U filtr 3000 Hz, ale nie zmienia szerokości wybranej suwakiem, dopóki nie zmienisz trybu, nie klikniesz *Normalny* albo nie rozłączysz radia. Szerokość w SSB i CW pozostaje bez zmian.
+- Testy: 31 nowych (WIDTH i SHIFT).
+
+## 1.1.1 – 2026-12-31
+
+Nie wydana osobno – te zmiany są pierwszy raz w wydaniu 1.2.0.
+
+- **DSP odsłuchu osobno dla każdego radia** (zgłoszenie z 31.12, FT-710 i IC-706) – w 1.1.0 radio, na które przełączono się pierwszy raz, przejmowało redukcję szumu i korektor po poprzednim i zapisywało je jako swoje. Teraz radio bez zapisu zaczyna z wyłączonym DSP.
+- **DSP osobno dla SSB i FM** (prośba z 31.12) – każde radio ma dwa zestawy: FM (też FM-N i DATA-FM) i SSB (także CW, AM i emisje cyfrowe). Przełączają się same przy zmianie emisji w programie i na radiu. Zestaw obejmuje redukcję szumu, pasmo głosu, wyrównanie głośności, ANF, NB, APF, korektor odsłuchu i filtr odsłuchu z wycięciami. Zakładka Audio pokazuje, który jest czynny.
+- **Po aktualizacji** dotychczasowe ustawienia radia są zestawem SSB, a zestaw FM zaczyna wyłączony. Jeśli drugie radio przejęło w 1.1.0 ustawienia pierwszego, trzeba raz poprawić jego zestaw SSB.
+- Wspólne dla emisji są urządzenia, głośności i korektor nadawania (osobno dla radia). Głośniki / słuchawki i mikrofon są wspólne dla wszystkich radiostacji.
+- **Nowa wersja sprawdzana 2 razy na dobę** – co 12 godzin zamiast co 24, gdy program jest otwarty, i jak dotąd przy każdym starcie.
+- Dziennik programu zapisuje przy zmianie radia i emisji zestaw DSP, redukcję szumu, korektor i filtr, które weszły.
+- Testy: 25 nowych.
+
 ## 1.1.0 – 2026-12-30
 
 - **Częstotliwość: strojenie kliknięciem** (prośba Pawła SP5DNA) – po najechaniu myszą na cyfrę na pasku radia nad nią i pod nią pojawiają się strzałki. Kliknięcie w górną połowę cyfry zwiększa ją o 1, w dolną zmniejsza. Kółko myszy działa jak dotąd.

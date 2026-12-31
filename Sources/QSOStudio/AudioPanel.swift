@@ -57,6 +57,11 @@ struct AudioSettingsView: View {
                     AudioLevelBar(levels: audio.levels, transmit: true).frame(width: 100)
                 }
 
+                if audio.hasRigDSP {
+                    Text(audio.fmDSP ? L("DSP odsłuchu: zestaw FM tego radia") : L("DSP odsłuchu: zestaw SSB tego radia (także CW, AM i emisje cyfrowe)"))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+
                 // Redukcja szumu: między wyjściem audio radia a słuchawkami (DSP na Macu)
                 HStack(spacing: 12) {
                     Text(L("Redukcja szumu")).font(.callout.bold())
@@ -65,16 +70,50 @@ struct AudioSettingsView: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                    .frame(width: 460)
+                    .frame(width: 530)
                     Toggle(L("Pasmo głosu 250–2900 Hz"), isOn: $audio.nrVoiceBand)
                     Toggle(L("Wyrównanie głośności"), isOn: $audio.nrAGC)
                         .disabled(audio.nrLevel == .off)
-                    Toggle(L("ANF – gwizdy"), isOn: $audio.nrANF)
-                        .help(L("Automatycznie wycina gwizdy i nośne (np. stacja strojąca obok)"))
-                    Toggle(L("NB – trzaski"), isOn: $audio.nrNB)
-                        .help(L("Wygasza trzaski i impulsy (wyładowania atmosferyczne, zakłócenia iskrowe)"))
                 }
                 .help(L("Filtr działa tylko na odsłuch na Macu (słuchawki/głośniki); widmo i dekodery dostają dźwięk bez zmian. Opóźnienie ok. 21 ms."))
+
+                HStack(spacing: 12) {
+                    Text(L("Zakłócenia")).font(.callout.bold())
+                    Toggle(L("SNB – naprawa trzasków"), isOn: $audio.nrSNB)
+                        .help(L("Odtwarza dźwięk w miejscu trzasku na podstawie tego, co było tuż przed nim i po nim. NB w tym miejscu tylko wycisza. Zakłócenia dłuższe niż ok. 8 ms zostają. Opóźnienie ok. 23 ms."))
+                    Toggle(L("NB – trzaski"), isOn: $audio.nrNB)
+                        .help(L("Wygasza trzaski i impulsy (wyładowania atmosferyczne, zakłócenia iskrowe)"))
+                    Toggle(L("ANF – gwizdy"), isOn: $audio.nrANF)
+                        .help(L("Automatycznie wycina gwizdy i nośne (np. stacja strojąca obok)"))
+                }
+
+                HStack(spacing: 12) {
+                    Toggle(L("Blokada szumów (SSB, AM)"), isOn: $audio.squelch)
+                        .font(.callout.bold())
+                        .help(L("Wycisza odsłuch, dopóki nikt nie mówi. Rozpoznaje głos, a nie poziom sygnału, więc nie przeszkadza jej AGC radia. W CW, FM i emisjach cyfrowych nie działa. Dekodery dostają dźwięk bez zmian."))
+                    Text(L("Czułość: {1}%", Int((audio.squelchSensitivity * 100).rounded()))).font(.caption.monospacedDigit())
+                    Slider(value: $audio.squelchSensitivity, in: 0...1).frame(width: 140)
+                        .disabled(!audio.squelch)
+                        .help(L("Większa czułość przepuszcza słabsze stacje. Zmniejsz ją, jeśli blokadę otwiera sam szum."))
+                    if audio.squelch {
+                        if RigDSP.allowsSquelch(audio.rigMode) {
+                            SquelchIndicator(audio: audio)
+                        } else {
+                            Text(L("nie działa w tej emisji")).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
+                if audio.nrLevel == .nr4 {
+                    HStack(spacing: 10) {
+                        Text(L("Siła NR4: {1}%", Int((audio.nr4Strength * 100).rounded()))).font(.caption.monospacedDigit())
+                        Slider(value: $audio.nr4Strength, in: 0...1).frame(width: 160)
+                        Text(L("NR4 to metoda znana z Thetis (libspecbleach). Przy bardzo słabych stacjach zwykle lepszy jest Głos DX."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
 
                 if audio.nrLevel == .ai {
                     HStack(spacing: 10) {
@@ -120,7 +159,14 @@ struct AudioSettingsView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                Text(L("Ustawienia zapisują się same, osobno dla każdego radia. Wspólne są głośniki / słuchawki, mikrofon i filtr odsłuchu."))
+                HStack(spacing: 12) {
+                    BinauralToggle(audio: audio)
+                    Text(L("Stacje o niższym tonie słychać z lewej, o wyższym z prawej, a ton CW w środku. Tylko w CW i w słuchawkach stereo."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Text(L("Ustawienia zapisują się same, osobno dla każdego radia (redukcja szumu, APF, korektor i filtr odsłuchu także osobno dla SSB i FM). Wspólne są głośniki / słuchawki i mikrofon."))
                     .font(.caption).foregroundStyle(.secondary)
 
                 HStack(spacing: 12) {
@@ -179,6 +225,7 @@ struct StatusAudioControl: View {
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .frame(width: 40, alignment: .leading)
+            if audio.squelch, RigDSP.allowsSquelch(audio.rigMode) { SquelchIndicator(audio: audio) }
         }
     }
 
@@ -187,4 +234,29 @@ struct StatusAudioControl: View {
     }
 }
 
+/// Czy blokada szumów właśnie wycisza odsłuch - żeby ciszy nie brać za usterkę. Sam odczytuje stan 4 razy na sekundę.
+struct SquelchIndicator: View {
+    let audio: AudioManager
 
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+            let open = audio.squelchOpen
+            Text(open == true ? L("SQL: głos") : L("SQL: cisza"))
+                .font(.caption)
+                .foregroundStyle(open == true ? Theme.ok : Color.secondary)
+                .opacity(open == nil ? 0 : 1)
+                .fixedSize()
+        }
+        .help(L("Blokada szumów: „cisza” oznacza, że program wycisza odsłuch, bo nikt nie mówi. Wyłączysz ją w zakładce AUDIO."))
+    }
+}
+
+/// Przełącznik BIN - w zakładkach Audio i CW.
+struct BinauralToggle: View {
+    @ObservedObject var audio: AudioManager
+
+    var body: some View {
+        Toggle(L("BIN (CW)"), isOn: $audio.binaural)
+            .help(L("Rozkłada tony CW w słuchawkach od lewej do prawej, więc łatwiej wyłowić stację z tłoku. Środek podąża za tonem CW. Wąski APF zostawia jeden ton, więc razem z BIN lepiej go wyłączyć."))
+    }
+}

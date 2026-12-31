@@ -8,7 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         TesterReport.logStartup()                           // dziennik programu: wersja, system, Mac
         HangWatchdog.shared.start()                         // zawieszenia interfejsu: wpis i zrzut stosów
         Keychain.warmUp()                                   // hasła z pęku kluczy - w tle, nie przy wysyłce QSO
-        UpdateChecker.shared.checkAtLaunch()                // nowa wersja na GitHubie (przy starcie i co 24 h)
+        UpdateChecker.shared.checkAtLaunch()                // nowa wersja na GitHubie (przy starcie i co 12 h)
         RotatorController.shared.start()                    // rotor anteny (jeśli włączony)
         // Ikona w Docku przy uruchamianiu z Xcode / swift run (w .app ikonę daje Info.plist).
         if Bundle.main.bundleURL.pathExtension != "app",
@@ -58,6 +58,7 @@ final class AppServices {
     // audio USB radia i emisje (działają z każdym radiem: PTT przez CAT, dźwięk przez kodek USB)
     let audio = AudioManager()
     let ft8 = FT8Manager()
+    let js8 = JS8Manager()
     let cw = CWManager()
     let rtty = RTTYManager()
     let psk = PSKManager()
@@ -93,6 +94,7 @@ final class AppServices {
         psk.attach(audio: audio, cat: rig, logbook: logbook)
         ft8.attach(audio: audio, cat: rig, logbook: logbook)
         ft8.setTXArmed(rig.txArmed)
+        js8.attach(audio: audio, cat: rig, logbook: logbook, ft8: ft8)
         contest.attach(logbook: logbook, cat: rig, qrz: qrz)
         cluster.autoConnectAll(fallbackCall: logbook.myCall)      // główny i dodatkowe węzły
         rig.startAutoConnect()

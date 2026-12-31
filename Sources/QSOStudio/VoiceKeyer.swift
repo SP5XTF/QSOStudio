@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import AudioGuard
 import CoreAudio
 
 // MARK: - Klucznik głosowy (DVK)
@@ -106,7 +107,9 @@ final class VoiceKeyer: ObservableObject {
             try? engine.inputNode.auAudioUnit.setDeviceID(mic)
         }
         let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
+        // format urządzenia; wyjście węzła bywa jeszcze w formacie domyślnego wejścia Maca (np. AirPods)
+        let hardware = input.inputFormat(forBus: 0)
+        let format = hardware.sampleRate > 0 && hardware.channelCount > 0 ? hardware : input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else {
             status = L("Mikrofon niedostępny - wybierz „Mikrofon (TX)” w zakładce AUDIO.")
             return
@@ -117,7 +120,7 @@ final class VoiceKeyer: ObservableObject {
             status = L("Nie mogę zapisać pliku komunikatu")
             return
         }
-        input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
+        let refused = QSOAudioInstallTap(input, 2048, format) { [weak self] buffer, _ in
             guard let channel = buffer.floatChannelData?[0],
                   let out = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: buffer.frameLength) else { return }
             out.frameLength = buffer.frameLength
@@ -126,6 +129,10 @@ final class VoiceKeyer: ObservableObject {
             var peak: Float = 0
             for i in 0..<Int(buffer.frameLength) { peak = max(peak, abs(channel[i])) }
             Task { @MainActor [weak self] in self?.inputLevel = peak }
+        }
+        if let refused {                                       // np. mikrofon właśnie podłączony
+            status = L("Mikrofon: {1}", refused.localizedDescription)
+            return
         }
         do {
             engine.prepare()
@@ -213,7 +220,10 @@ final class VoiceKeyer: ObservableObject {
                     self?.finished(slot)
                 }
             }
-            player.play()
+            if let error = QSOAudioPlay(player, nil) {
+                self.stop()                                        // zwalnia PTT
+                self.status = L("Audio TX: {1}", error.localizedDescription)
+            }
         }
     }
 
@@ -230,7 +240,7 @@ final class VoiceKeyer: ObservableObject {
         monitorEngine = engine
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
             player.scheduleFile(file, at: nil)
-            player.play()
+            _ = QSOAudioPlay(player, nil)
         }
     }
 

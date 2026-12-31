@@ -342,6 +342,9 @@ struct RigReading {
     /// Ustawienia odczytywane co kilka sekund: moc nadajnika (W) i tuner antenowy.
     var powerSetting: Int?
     var tunerOn: Bool?
+    /// Filtr odbioru w radiu: numer szerokości (SH) i przesunięcie w Hz (IS) - `RigFilter`.
+    var filterCode: Int?
+    var ifShift: Int?
 }
 
 /// Jak radio nadaje tekst CW własnym kluczem (bez linii DTR/RTS).
@@ -376,6 +379,8 @@ protocol RigDriver: AnyObject {
     func setMode(_ mode: RigMode, hz: Int)
     /// Szeroki filtr odbioru (3000 Hz) w DATA-U - FT8/FT4 potrzebują całego pasma audio.
     func setWideDataFilter()
+    /// WIDTH (numer z `RigFilter`) i SHIFT w Hz; nil - bez zmiany.
+    func setFilter(code: Int?, shift: Int?)
     /// Nadawanie (PTT przez CAT). Sterownik ustawia też komendę zwolnienia przy zamykaniu programu.
     func ptt(_ on: Bool)
     /// Surowa komenda tekstowa (Yaesu/Kenwood/Elecraft) - odpowiedzi przychodzą przez onToken.
@@ -446,6 +451,7 @@ enum CTCSS {
 
 /// Domyślnie: tylko odbiór (radio bez obsługi splitu przez CAT).
 extension RigDriver {
+    func setFilter(code: Int?, shift: Int?) {}
     func setWideDataFilter() {}                                // inne radia: szerokość filtra bez zmian
     func satPrepare(_ layout: SatLayout, rxMode: RigMode?, txMode: RigMode?) {
         if let rxMode { setMode(rxMode, hz: 0) }
@@ -485,7 +491,7 @@ class SerialRigDriver {
     init(profile: RigProfile) {
         self.profile = profile
         port.onData = { [weak self] data in
-            Task { @MainActor in self?.received(data) }
+            Task { @MainActor [weak self] in self?.received(data) }
         }
     }
 
@@ -542,7 +548,32 @@ final class YaesuDriver: SemicolonRigDriver, RigDriver {
     }
 
     func poll(meters: Bool, slow: Bool) {
-        sendText("FA;MD0;TX;" + (meters ? "RM4;RM5;RM6;" : "SM0;") + (slow ? "PC;AC;" : ""))   // RM4 - ALC
+        sendText("FA;MD0;TX;" + (meters ? "RM4;RM5;RM6;" : "SM0;") + (slow ? "PC;AC;" : "")    // RM4 - ALC
+                 + (meters ? "" : filterQuery()))
+    }
+
+    // MARK: WIDTH i SHIFT (FT-710)
+
+    private var isFT710: Bool { profile.model.contains("FT-710") }
+    private var mode: RigMode? { didSet { if mode != oldValue { filterCycle = 0; filterUnanswered = 0; filterRefused = false } } }
+    private var filterCycle = 0
+    private var filterUnanswered = 0
+    private var filterRefused = false
+
+    /// Odczyt gałek WIDTH i SHIFT co czwarte odpytanie (1 s). W AM i FM szerokość jest stała, więc nie pytamy,
+    /// a gdy radio odrzuca pytanie - przestajemy do zmiany trybu.
+    private func filterQuery() -> String {
+        guard isFT710, !filterRefused, let mode, RigFilter.widths(mode) != nil else { return "" }
+        defer { filterCycle += 1 }
+        guard filterCycle % 4 == 0 else { return "" }
+        filterUnanswered += 1
+        return "SH0;IS0;"
+    }
+
+    func setFilter(code: Int?, shift: Int?) {
+        guard isFT710 else { return }
+        let command = (code.map(RigFilter.widthCommand) ?? "") + (shift.map(RigFilter.shiftCommand) ?? "")
+        if !command.isEmpty { sendText(command, quiet: false) }
     }
 
     var hasPowerMeter: Bool { true }
@@ -593,11 +624,10 @@ final class YaesuDriver: SemicolonRigDriver, RigDriver {
 
     func setMode(_ mode: RigMode, hz: Int) { sendText("MD0\(mode.rawValue);", quiet: false) }
 
-    /// FT-710: SH00 + indeks szerokości z tabeli trybów wąskich i DATA; 18 = 3000 Hz. Radio pamięta szerokość,
+    /// FT-710: 3000 Hz w DATA (`RigFilter.wideDataCode`). Radio pamięta szerokość,
     /// więc po innym programie (np. Maclink przez Hamlib) zostawało ok. 500 Hz.
     func setWideDataFilter() {
-        guard profile.model.contains("FT-710") else { return }
-        sendText("SH0018;", quiet: false)
+        setFilter(code: RigFilter.wideDataCode, shift: nil)
     }
 
     // MARK: Satelity
@@ -651,12 +681,23 @@ final class YaesuDriver: SemicolonRigDriver, RigDriver {
     }
 
     override func parse(_ token: String) {
-        if token == "?" { onLog?("← ? " + L("(radio odrzuciło komendę)")); return }
+        if token == "?" {
+            if filterUnanswered >= 3 { filterRefused = true }
+            onLog?("← ? " + L("(radio odrzuciło komendę)"))
+            return
+        }
         let cmd = token.prefix(2), args = token.dropFirst(2)
         switch cmd {
         case "FA": if let hz = Int(args) { onReading?(RigReading(freqHz: hz)) }
         case "MD":                                           // "MD0x" - VFO główne
-            if let last = args.last, let mode = RigMode(rawValue: String(last)) { onReading?(RigReading(mode: mode)) }
+            if let last = args.last, let mode = RigMode(rawValue: String(last)) {
+                self.mode = mode
+                onReading?(RigReading(mode: mode))
+            }
+        case "SH":
+            filterUnanswered = 0
+            if isFT710, let code = RigFilter.parseWidth(token) { onReading?(RigReading(filterCode: code)) }
+        case "IS": if isFT710, let hz = RigFilter.parseShift(token) { onReading?(RigReading(ifShift: hz)) }
         case "TX": onReading?(RigReading(transmitting: args != "0"))
         case "RM":                                          // "RM5nnn000" - PO, "RM6nnn000" - SWR (tabele FT-710)
             guard let id = args.first, let value = Int(args.dropFirst().prefix(3)) else { return }

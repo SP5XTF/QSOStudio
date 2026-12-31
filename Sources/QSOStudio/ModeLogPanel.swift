@@ -1,6 +1,13 @@
 import SwiftUI
 
-/// Dziennik w zakładkach SSTV, CW i RTTY: znak (QRZ/HamQTH), raport (RSV/RST), imię, QTH, lokator, uwagi.
+/// Znak i lokator wybrane w zakładce (JS8: kliknięcie w stację). Każde kliknięcie to nowe `id` - także w ten sam znak.
+struct ModeLogPrefill: Equatable {
+    let id = UUID()
+    let call: String
+    let grid: String
+}
+
+/// Dziennik w zakładkach SSTV, CW, RTTY, PSK i JS8: znak (QRZ/HamQTH), raport (RSV/RST), imię, QTH, lokator, uwagi.
 /// Zapis tą samą funkcją co formularz dziennika (kraj, strefy, odległość, wysyłka do serwisów) w trybie zakładki.
 struct ModeLogPanel: View {
     /// Tryb z listy trybów dziennika: „SSTV”, „CW”, „RTTY”.
@@ -11,6 +18,7 @@ struct ModeLogPanel: View {
     /// SSTV: znak i raport trafiają do odpowiedzi. Zwykła referencja - domknięcie albo obserwowanie odświeżałoby
     /// panel (i przeszukiwało dziennik) przy każdej zmianie tonu.
     var sstv: SSTVManager? = nil
+    var prefill: ModeLogPrefill? = nil
     @EnvironmentObject private var logbook: LogbookStore
     @EnvironmentObject private var qrz: QRZClient
     @StateObject private var lookup = CallLookup()
@@ -69,7 +77,7 @@ struct ModeLogPanel: View {
             if presetLabel == "SSTV" {
                 Text(L("RSV: czytelność (1-5), siła (1-9), jakość obrazu (1-5). Tryb odebranego obrazka trafia do uwag."))
                     .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            } else {
+            } else if !preset.defaultRST.isEmpty {
                 Text(L("Puste pola raportu - domyślnie {1}.", preset.defaultRST))
                     .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
@@ -83,6 +91,12 @@ struct ModeLogPanel: View {
             if name.isEmpty { name = record.firstName.isEmpty ? record.displayName : record.firstName; autoFill.filled("name", name) }
             if !away, qth.isEmpty { qth = record.city; autoFill.filled("qth", qth) }
             if !away, grid.isEmpty { grid = record.grid.uppercased(); autoFill.filled("grid", grid) }
+        }
+        .onChange(of: prefill) { value in
+            guard let value else { return }
+            if QRZClient.baseCall(value.call) != QRZClient.baseCall(call) { clear() }
+            callChanged(value.call)
+            if grid.isEmpty, !value.grid.isEmpty { grid = value.grid }
         }
         .onChange(of: autoComment) { text in
             // np. tryb odebranego obrazka SSTV - do uwag, jeśli są puste albo zawierają poprzednią automatyczną treść

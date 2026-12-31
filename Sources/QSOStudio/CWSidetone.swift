@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import AudioGuard
 import CoreAudio
 
 /// Ton podsłuchu własnego kluczowania (sidetone) w głośnikach / słuchawkach Maca. Radio przez USB w czasie
@@ -45,7 +46,7 @@ final class CWSidetone {
         }
         player.volume = volume
         player.scheduleBuffer(buffer, at: nil, options: [], completionHandler: nil)
-        player.play()
+        guard QSOAudioPlay(player, nil) == nil else { engine.stop(); return }
         self.engine = engine
         self.player = player
     }

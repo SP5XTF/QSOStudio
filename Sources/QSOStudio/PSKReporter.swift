@@ -6,7 +6,7 @@ struct PSKSpot: Equatable {
     let call: String
     let freqHz: Int          // częstotliwość radiowa sygnału (dial + ton)
     let snr: Int
-    let mode: String         // "FT8", "FT4"
+    let mode: String         // "FT8", "FT4", "JS8"
     let grid: String         // lokator nadawcy, jeśli był w komunikacie (CQ, Tx1)
     let time: Date
 }

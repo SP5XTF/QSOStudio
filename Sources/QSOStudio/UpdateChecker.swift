@@ -2,7 +2,7 @@ import Foundation
 import AppKit
 
 /// Sprawdzanie aktualizacji: najnowsze opublikowane wydanie na GitHubie (szkice i wersje testowe są pomijane).
-/// Automatycznie przy każdym starcie i co 24 h przy otwartym programie (można wyłączyć), ręcznie z menu QSO Studio.
+/// Automatycznie przy każdym starcie i co 12 h przy otwartym programie (można wyłączyć), ręcznie z menu QSO Studio.
 @MainActor
 final class UpdateChecker {
     static let shared = UpdateChecker()
@@ -30,7 +30,7 @@ final class UpdateChecker {
 
     private var periodicTask: Task<Void, Never>?
 
-    /// Po każdym starcie (5 s po uruchomieniu) i potem co 24 h, gdy program jest otwarty - cicho (komunikat tylko
+    /// Po każdym starcie (5 s po uruchomieniu) i potem co 12 h, gdy program jest otwarty - cicho (komunikat tylko
     /// gdy jest nowsza wersja i nie została pominięta). Dotąd najwyżej raz na dobę i tylko przy starcie: przy
     /// programie otwartym kilka dni nowa wersja nie była w ogóle zauważana.
     func checkAtLaunch() {
@@ -39,10 +39,10 @@ final class UpdateChecker {
             try? await Task.sleep(nanoseconds: 5_000_000_000)
             if Self.autoCheck { self?.check(manual: false) }
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 3600 * 1_000_000_000)     // co godzinę: czy minęła doba
+                try? await Task.sleep(nanoseconds: 900 * 1_000_000_000)      // co kwadrans: czy minęło 12 h
                 guard let self, Self.autoCheck else { continue }
                 let last = UserDefaults.standard.double(forKey: Self.lastCheckKey)
-                if Date().timeIntervalSince1970 - last >= 24 * 3600 { self.check(manual: false) }
+                if Date().timeIntervalSince1970 - last >= 12 * 3600 { self.check(manual: false) }
             }
         }
     }

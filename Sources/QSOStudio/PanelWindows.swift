@@ -5,7 +5,7 @@ import AppKit
 
 /// Które panele otwierają się w osobnym oknie zamiast na dole okna głównego (jak Pomiar SWR czy „Jak mnie słychać”).
 /// Domyślnie: spoty, bandmapa, alerty, propagacja i widmo audio - okna można ustawić obok albo na drugim monitorze.
-/// Emisje (FT8, CW, RTTY, PSK, SSTV) i zawody zostają domyślnie na dole - pracuje się nimi razem z dziennikiem.
+/// Emisje (FT8, JS8, CW, RTTY, PSK, SSTV) i zawody zostają domyślnie na dole - pracuje się nimi razem z dziennikiem.
 enum PanelPlacement {
     static let storageKey = "panel.detached"
     static let defaultDetached = "cluster,pota,bandmap,alerts,propagation,spectrum"
@@ -62,6 +62,8 @@ struct PanelContentView: View {
             AlertListView(center: AlertCenter.shared)
         case .ft8:
             FT8View(ft8: services.ft8, audio: audio, cat: rig, txArmed: rig.txArmed, inWindow: inWindow)
+        case .js8:
+            JS8View(js8: services.js8, ft8: services.ft8, audio: audio, cat: rig)
         case .cw:
             CWView(cw: services.cw, audio: audio, cat: rig, txArmed: rig.txArmed)
         case .rtty:

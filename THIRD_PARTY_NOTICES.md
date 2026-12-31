@@ -51,6 +51,70 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
+## libspecbleach (Luciano Dato) – poziom NR4 redukcji szumu
+
+Źródło: https://github.com/lucianodato/libspecbleach, wydanie v0.5.0, kod bez zmian w `Sources/SpecBleach/src` i
+`Sources/SpecBleach/include`. Copyright 2022 Luciano Dato. Licencja: GNU Lesser General Public License 2.1 lub nowsza,
+pełny tekst w `Sources/SpecBleach/COPYING`.
+
+Biblioteka zawiera PFFFT (https://github.com/marton78/pffft), kod w `Sources/SpecBleach/pffft`:
+
+```
+Copyright (c) 2020  Dario Mambro ( dario.mambro@gmail.com )
+Copyright (c) 2019  Hayati Ayguen ( h_ayguen@web.de )
+Copyright (c) 2013  Julien Pommier ( pommier@modartt.com )
+
+Copyright (c) 2004 the University Corporation for Atmospheric
+Research ("UCAR"). All rights reserved. Developed by NCAR's
+Computational and Information Systems Laboratory, UCAR,
+www.cisl.ucar.edu.
+
+Redistribution and use of the Software in source and binary forms,
+with or without modification, is permitted provided that the
+following conditions are met:
+
+- Neither the names of NCAR's Computational and Information Systems
+Laboratory, the University Corporation for Atmospheric Research,
+nor the names of its sponsors or contributors may be used to
+endorse or promote products derived from this Software without
+specific prior written permission.  
+
+- Redistributions of source code must retain the above copyright
+notices, this list of conditions, and the disclaimer below.
+
+- Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions, and the disclaimer below in the
+documentation and/or other materials provided with the
+distribution.
+
+THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING, BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE CONTRIBUTORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS WITH THE
+SOFTWARE.
+```
+
+Filtry SNB, BIN i blokada szumów (`Sources/QSOStudio/ReceiveFilters.swift`) działają podobnie jak w Thetis, ale napisano je
+od nowa na podstawie publikacji; nie ma w nich kodu Thetis ani WDSP.
+
+---
+
+## JS8Call (Jordan Sherer KN4CRD, Allan Bazinet W6BAZ) – dekoder JS8 (zakładka JS8)
+
+Źródło: https://github.com/js8call/js8call (commit a7ff1be, 5.12.2025). Kod w `Sources/JS8` napisano w C na podstawie
+JS8Call: metoda dekodowania, macierz LDPC, tablice Costasa, format ramek i słownik kompresji tekstu JSC. Składanie
+wiadomości z ramek (`Sources/QSOStudio/JS8Messages.swift`) trzyma się tych samych zasad. Warstwa fizyczna JS8Call wywodzi się
+z WSJT-X, © Joe Taylor K1JT i współautorzy. Nagranie `Tests/Linux/js8/onair.wav` pochodzi z tego samego repozytorium.
+
+Copyright (C) 2018 Jordan Sherer KN4CRD, (C) 2025 Allan Bazinet W6BAZ.
+Licencja: GNU General Public License v3.0 – ta sama co QSO Studio, pełny tekst w pliku `LICENSE`.
+
+---
+
 ## ft8_lib (Kārlis Goba YL3JG) – kodowanie i dekodowanie FT8/FT4 (zakładka FT8/FT4)
 
 Źródło: https://github.com/kgoba/ft8_lib (commit 9fec6ca, 24.08.2025), kod w `Sources/FTX/src`

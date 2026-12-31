@@ -19,9 +19,10 @@ Mapa kodu dla osób i asystentów AI, które zaczynają pracę z projektem. Nazw
 | Dziennik | `Logbook`, `LogbookViews`, `QSOEntryParts`, `QSOEditView`, `ManualQSOView`, `ADIF`, `LogColumns`, `SavedLogFilters`, `SideLogs` |
 | Serwisy i potwierdzenia | `LogServices`, `IntegrationsView`, `QSLConfirmations`, `QSLView`, `QRZClient` |
 | Dyplomy, mapa, druk | `Awards`, `AwardsView`, `DXCCStats`, `StatisticsView`, `QSOMapView`, `QSLPrint`, `QSLPrintView` |
-| Radio | `Rig` (sterowniki), `RigController`, `RigSettingsView`, `Hamlib`, `SerialPort`, `PTTLine`, `CATShare`, `Meters` |
-| Dźwięk | `AudioManager`, `AudioBridge`, `AudioLane` (wywołania systemu poza wątkiem głównym), `AudioRecoveryPolicy`, `RigAudioSettings` (ustawienia osobno dla radia i dobór urządzeń po UID), `AudioDevices`, `AudioPanel`, `AudioDenoiser`, `ListeningFilters`, `EqualizerView` |
+| Radio | `Rig` (sterowniki), `RigController`, `RigFilter` i `RigFilterView` (WIDTH i SHIFT w FT-710), `RigSettingsView`, `Hamlib`, `SerialPort`, `PTTLine`, `CATShare`, `Meters` |
+| Dźwięk | `AudioManager`, `AudioBridge`, `AudioLane` (wywołania systemu poza wątkiem głównym), moduł `AudioGuard` (wyjątki AVAudioEngine jako błędy), `AudioRecoveryPolicy`, `RigAudioSettings` (ustawienia osobno dla radia i dobór urządzeń po UID), `AudioDevices`, `AudioPanel`, `AudioDenoiser` (łańcuch odsłuchu), `ReceiveFilters` (SNB, BIN, blokada szumów), `ListeningFilters`, `EqualizerView` |
 | FT8/FT4 | `FT8Receiver`, `FT8Manager`, `FT8Transmit`, `FT8Highlight`, `FT8View`, moduł C `FTX` |
+| JS8 | `JS8Receiver` (cykle), `JS8Decoder` (most do C), `JS8Messages` (składanie wiadomości, stacje), `JS8Manager`, `JS8View`, moduł C `JS8` |
 | Inne emisje | `CW…`, `RTTY…`, `PSK…`, `SSTV…` (`SSTVGallery` – podpisy i kolejność, `SSTVGalleryView` – miniaturki, `SSTVOverlay` – układ napisów i miniaturki na nadawanym obrazie, `SSTVOverlayView` – podgląd z przeciąganiem), `VoiceKeyer`, `VoiceKeyerView`, `ModeLogPanel` |
 | Zawody | `Contest` (reguły), `ContestManager`, `ContestView`, `ContestCalendar` (terminy), `ContestCalendarView` |
 | Spoty i alerty | `DXCluster`, `DXClusterView`, `POTA` (także SOTA i WWFF), `POTAView`, `Bandmap`, `BandmapLayout` (rozmieszczenie spotów w układzie poziomym), `Alerts`, `KSTChat` |

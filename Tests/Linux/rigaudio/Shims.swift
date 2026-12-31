@@ -61,6 +61,9 @@ final class AudioBridge: @unchecked Sendable {
     init(label: String) { self.label = label }
     var running = false, muted = false, radioTransmitting = false, appliesTXEqualizer = false
     var volume: Float = 0, inputChannel = 0, recoveryHold = 0.0, recoveryFade = 0.0, stuckStarts = 0
+    var wantsStereo = false, startedStereo = false
+    var needsStereoRestart: Bool { running && wantsStereo && !startedStereo }
+    nonisolated(unsafe) static var starts = 0
     var secondsSinceInput: Double { running ? 0 : .infinity }
     let denoiser = AudioDenoiser()
     var onConfigurationChange: (() -> Void)?
@@ -70,26 +73,23 @@ final class AudioBridge: @unchecked Sendable {
         running = false
         guard inputID != 0, outputID != 0 else { throw AudioError.noDevice }
         await Task.yield()
-        Self.last[label] = (inputID, outputID); running = true
+        Self.last[label] = (inputID, outputID); running = true; startedStereo = wantsStereo; Self.starts += 1
     }
     func stop() { running = false }
 }
 final class AudioDenoiser {
-    enum Level: Int { case off = 0, light, medium, strong, maximum, ai, dx }
+    enum Level: Int { case off = 0, light, medium, strong, maximum, ai, dx, nr4 }
     struct Config {
-        var level: Level, voiceBand, agc, anf, nb, apf: Bool, apfHz, apfBandwidth, aiStrength: Double, eq: Bool, eqGains: [Double]
+        var level: Level, voiceBand, agc, anf, snb, nb, apf: Bool, apfHz, apfBandwidth, aiStrength, nr4Strength: Double, eq: Bool, eqGains: [Double]
         var band: Bool, bandLow, bandHigh: Double, notches: [Double]
+        var binaural: Bool, binauralPitch: Double, squelch: Bool, squelchSensitivity: Double
     }
+    var squelchOpen: Bool? { nil }
     var config: Config?
     func setConfig(_ c: Config) { config = c }
 }
 enum TXEqualizer { static let bands = Array(0..<12), flat = [Double](repeating: 0, count: 12) }
 final class TXEqualizerConfig { nonisolated(unsafe) static let shared = TXEqualizerConfig(); func set(enabled: Bool, gains: [Double]) {} }
-final class ListeningFilterState {
-    enum Preset { case ssb }
-    var enabled = false, low = 300.0, high = 2700.0, notches: [Double] = [], onChange: (() -> Void)?
-    func apply(_ p: Preset, pitch: Double) {}
-}
 @MainActor final class SpectrumModel {
     enum Role { case audio }
     init(role: Role) {}
@@ -118,4 +118,5 @@ struct RigProfile: Identifiable { var id = UUID(); var name: String; var audioIn
 @MainActor final class RigController: ObservableObject {
     @Published var profiles: [RigProfile] = []
     @Published var selectedID: UUID?
+    @Published var modeCode = "1"
 }

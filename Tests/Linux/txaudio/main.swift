@@ -73,6 +73,15 @@ Task { @MainActor in
     r = await run(seconds: 2) { _ in await nap(0.3); Fake.last.player!.finish() }
     check(r.finished == 1, "przedwczesne zgłoszenie końca nie udaje wysłanego obrazu")
 
+    // raport Tomasza z 31.12: start odtwarzacza kończy się wyjątkiem, bo silnik właśnie stanął
+    Fake.playRefusals = 1
+    r = await run(seconds: 2) { _ in }
+    check(r.finished == 1 && !r.lost && Fake.engines.count == 2, "odrzucony start odtwarzacza: wznowienie na nowym silniku")
+    Fake.playRefusals = 100
+    r = await run(seconds: 5) { _ in }
+    check(r.lost && r.finished == nil && r.after < 3, "start odrzucany stale: nadawanie się kończy")
+    Fake.playRefusals = 0
+
     // STOP: spóźnione zgłoszenie końca nic nie robi
     Fake.engines = []
     let p = TXAudioPlayer(module: "TEST"); var calls = 0

@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Wersja" src="https://img.shields.io/badge/wersja-1.1.0-brightgreen">
+  <img alt="Wersja" src="https://img.shields.io/badge/wersja-1.2.0-brightgreen">
   <img alt="macOS" src="https://img.shields.io/badge/macOS-13%2B-blue">
   <img alt="Swift" src="https://img.shields.io/badge/Swift-5.9-F05138">
   <img alt="Licencja" src="https://img.shields.io/badge/licencja-GPL--3.0-green">
@@ -77,6 +77,7 @@ obsługiwane przez Hamlib) na pasmach od 160 m do 23 cm. Można też logować be
 - Analogowy S-metr ze wskazówką szczytu (przytrzymanie 1–5 s albo do PTT), przy nadawaniu moc i SWR.
 - PTT przez CAT albo linią DTR / RTS (port CAT lub osobny interfejs), z przycisku albo klawisza (spacja, F1–F12),
   limit czasu nadawania, tuner (włącz/wyłącz, strojenie).
+- FT-710: szerokość i przesunięcie filtra w radiu (WIDTH, SHIFT) z ekranu.
 - Kilka radiostacji naraz – spot, przemiennik czy satelita trafia do radia, które obsługuje dane pasmo.
 - **Rotor anteny**: Hamlib `rotctld` albo rotor podłączony do Maca (GS-232, SPID, EasyComm, DCU-1, RT-21…),
   obrót na stację krótką / długą drogą jednym kliknięciem.
@@ -87,8 +88,10 @@ obsługiwane przez Hamlib) na pasmach od 160 m do 23 cm. Można też logować be
   strzałki stroją radio. Alerty o stacjach i krajach.
 - **Czat ON4KST** (UKF, mikrofale, EME) z listą stacji, odległością i azymutem.
 - Bandmapa z planem pasma: spoty z klastra i POTA na skali częstotliwości obok częstotliwości radia; układ poziomy albo pionowy.
-- FT8/FT4 (poziom TX zapamiętywany dla każdego radia i pasma, filtr krajów i znaków, jak w WSJT-X), CW (linia DTR/RTS albo klucz radia przez CAT, podsłuch nadawanych znaków w Macu), RTTY, PSK31/63, SSTV –
+- FT8/FT4 (poziom TX zapamiętywany dla każdego radia i pasma, filtr krajów i znaków, jak w WSJT-X), CW (linia DTR/RTS albo klucz radia przez CAT, podsłuch nadawanych znaków w Macu), JS8 (odbiór, funkcja testowa), RTTY, PSK31/63, SSTV –
   dźwięk przez kodek USB radia.
+- **Filtry odsłuchu** osobno dla każdego radia oraz dla SSB i FM: redukcja szumu (także NR4 i AI), SNB i NB na trzaski, ANF, blokada
+  szumów SSB, BIN i APF dla CW, korektor.
 - SSTV: galeria miniaturek odebranych obrazów, napisy przesuwane myszą na podglądzie, odpowiedź z miniaturką odebranego obrazu.
 - **Przemienniki**: baza przemienniki.net i HearHam, mapa, import CHIRP / KML / GPX, ustawienie w radiu dwuklikiem.
 - **Satelity**: przeloty nad lokatorem, mapa ze śladem i zasięgiem, wykres biegunowy, efekt Dopplera,
@@ -173,7 +176,7 @@ Podziękowania dla **Tomasza SP5BOM** za wsparcie, testy i pomysły w rozwoju ap
 
 ## Licencja
 
-GNU General Public License v3.0 – plik [LICENSE](LICENSE). Komponenty zewnętrzne (RNNoise – BSD, ft8_lib – MIT,
+GNU General Public License v3.0 – plik [LICENSE](LICENSE). Komponenty zewnętrzne (RNNoise – BSD, libspecbleach – LGPL 2.1, ft8_lib – MIT,
 sterowniki i katalog radiostacji z CAT2RIG – MIT, Hamlib – LGPL 2.1, protokół skopu FT-710 z RigControl Web – Apache 2.0) opisuje [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Protokoły FT8/FT4 opracowali K1JT, K9AN i G4WJS
 (WSJT-X); QSO Studio nie zawiera kodu WSJT-X.
 
@@ -193,8 +196,9 @@ control, DX Cluster, POTA, digital modes and station tools.
 - **Log:** QLog-style entry form with country, distance, bearing and local time; QRZ/HamQTH lookup with photo;
   LoTW, eQSL, QRZ Logbook, Club Log, HRDLog, Cloudlog/Wavelog, WRL; awards; DX Stats grid; saved filters;
   station profiles and activities; ADIF; iCloud backup; WSJT-X UDP.
-- **Spots and modes:** DX Cluster (up to 4 nodes), POTA, SOTA, WWFF, ON4KST chat, bandmap with band plan, alerts; FT8/FT4 (TX level remembered per radio and band, country and call filter, as in WSJT-X), CW, RTTY, PSK31/63, SSTV (thumbnail gallery, movable text, reply with a thumbnail of the received picture) over the radio's USB audio; satellites with Doppler; QO-100 NB and WB DATV; repeaters; contests incl. CWT/SST/MST/TTC.
-- **Radio extras:** several radios at once (routing by band), PTT via CAT or DTR/RTS lines, CAT Share (rigctld server for WSJT-X/JTDX), antenna rotator (rotctld or built-in Hamlib), voice keyer.
+- **Spots and modes:** DX Cluster (up to 4 nodes), POTA, SOTA, WWFF, ON4KST chat, bandmap with band plan, alerts; FT8/FT4 (TX level remembered per radio and band, country and call filter, as in WSJT-X), CW, JS8 (receive only, experimental), RTTY, PSK31/63, SSTV (thumbnail gallery, movable text, reply with a thumbnail of the received picture) over the radio's USB audio; satellites with Doppler; QO-100 NB and WB DATV; repeaters; contests incl. CWT/SST/MST/TTC.
+- **Listening filters**, separate for each radio and for SSB and FM: noise reduction (incl. NR4 and AI), SNB and NB, ANF, SSB squelch, BIN and APF for CW, equalizer.
+- **Radio extras:** several radios at once (routing by band), FT-710 WIDTH and SHIFT from the screen, PTT via CAT or DTR/RTS lines, CAT Share (rigctld server for WSJT-X/JTDX), antenna rotator (rotctld or built-in Hamlib), voice keyer.
 - **QSL printing:** paper QSL queue, Avery / Brother labels and 14 × 9 cm cards as PDF.
 - **Tester report** (Help): one ZIP with the problem description, program and CAT logs, crash reports and freeze snapshots – passwords masked.
 - **Windows:** detachable panels, window tabs and saved window layouts; light, dark or system appearance.

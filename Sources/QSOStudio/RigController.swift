@@ -47,7 +47,9 @@ final class RigController: ObservableObject {
     /// Kolejne nieudane próby zmieniają tylko napis na pasku - w dzienniku zostaje pierwsza.
     private var quietStatus = false
     @Published private(set) var rigFreq = 0
-    @Published private(set) var rigMode: RigMode? { didSet { refreshModeCode() } }
+    @Published private(set) var rigMode: RigMode? { didSet { refreshModeCode(); filter.modeChanged(rigMode) } }
+    /// WIDTH i SHIFT radia (FT-710).
+    let filter = RigFilterControl()
     /// Częstotliwość i tryb bez połączenia z radiem (zapamiętywane).
     @Published var manualFreq = UserDefaults.standard.integer(forKey: "manualFreq") {
         didSet { UserDefaults.standard.set(manualFreq, forKey: "manualFreq") }
@@ -139,7 +141,7 @@ final class RigController: ObservableObject {
     }
 
     private var driver: RigDriver? {
-        didSet { if driver !== oldValue { driverChange &+= 1 } }
+        didSet { if driver !== oldValue { driverChange &+= 1; filter.reset() } }
     }
     /// Zmienia się przy każdej zmianie sterownika aktywnego radia (połączenie, rozłączenie, przełączenie radia) -
     /// skop RF przełącza wtedy źródło danych.
@@ -169,6 +171,10 @@ final class RigController: ObservableObject {
         selectedID = profiles.contains { $0.id == savedID } ? savedID : profiles.first?.id
         if manualFreq <= 0 { manualFreq = 14_200_000 }
         modeCode = manualMode.rawValue                          // obserwatory w init nie działają
+        filter.send = { [weak self] code, shift in
+            guard let self, self.isConnected, !self.transmitting else { return }
+            self.driver?.setFilter(code: code, shift: shift)
+        }
     }
 
     private func saveProfiles() {
@@ -466,6 +472,7 @@ final class RigController: ObservableObject {
                 .filter { !$0.hasPrefix(raw.split(separator: " ").first.map(String.init) ?? raw) }
                 .appending(raw).joined(separator: " · ")
         }
+        if reading.filterCode != nil || reading.ifShift != nil { filter.reading(code: reading.filterCode, shift: reading.ifShift) }
         if let power = reading.powerSetting, power != powerSetting { powerSetting = power }
         if let tuner = reading.tunerOn, tuner != tunerOn { tunerOn = tuner }
         if let tx = reading.transmitting, let sent = releaseSentAt {
@@ -715,11 +722,12 @@ final class RigController: ObservableObject {
     }
 
     /// Szeroki filtr odbioru dla FT8/FT4. Z opóźnieniem: po zmianie pasma tryb jest wysyłany drugi raz po 0,35 s,
-    /// a szerokość dotyczy trybu, w którym radio jest w chwili odebrania komendy.
+    /// a szerokość dotyczy trybu, w którym radio jest w chwili odebrania komendy. Szerokości wybranej suwakiem WIDTH nie rusza.
     func widenDataFilter() {
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 700_000_000)
-            guard let self, self.isConnected, self.activeMode == .dataU, !self.transmitting else { return }
+            guard let self, self.isConnected, self.activeMode == .dataU, !self.transmitting,
+                  !self.filter.userDataWidth else { return }
             self.driver?.setWideDataFilter()
         }
     }

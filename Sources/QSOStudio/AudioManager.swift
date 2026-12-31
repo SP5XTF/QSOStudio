@@ -62,6 +62,19 @@ final class AudioManager: ObservableObject {
     @Published var nrAGC = true { didSet { applyNR() } }
     @Published var nrANF = false { didSet { applyNR() } }
     @Published var nrNB = false { didSet { applyNR() } }
+    /// SNB: trzask zastępowany odtworzonym dźwiękiem (NB tylko wycisza).
+    @Published var nrSNB = false { didSet { applyNR() } }
+    /// Głębokość odszumiania NR4 (0…1).
+    @Published var nr4Strength = 0.5 { didSet { applyNR() } }
+    /// BIN: tony CW rozłożone w słuchawkach od lewej do prawej wokół tonu CW. Działa tylko w CW.
+    @Published var binaural = false { didSet { applyNR(); ensureStereo() } }
+    /// Blokada szumów: cisza, dopóki nikt nie mówi. Działa tylko w SSB i AM.
+    @Published var squelch = false { didSet { applyNR() } }
+    @Published var squelchSensitivity = 0.5 { didSet { applyNR() } }
+    /// Kod trybu radia; pusty - nieznany.
+    @Published private(set) var rigMode = "" { didSet { if rigMode != oldValue { applyNR() } } }
+    /// Stan blokady do pokazania w oknie: true - słychać, false - wycisza, nil - nie działa.
+    var squelchOpen: Bool? { listening ? rx.denoiser.squelchOpen : nil }
     /// Siła AI (RNNoise): udział wyniku sieci; reszta to oryginał - słabe stacje nie znikają.
     @Published var aiStrength = 0.7 { didSet { applyNR() } }
     /// APF (wąski filtr szczytowy CW) w odsłuchu; środek podąża za tonem dekodera CW.
@@ -110,16 +123,26 @@ final class AudioManager: ObservableObject {
     func setAPFCenter(_ hz: Double) {
         guard hz > 200, hz < 2000, abs(hz - apfCenter) > 1 else { return }
         apfCenter = hz
-        if apfEnabled { applyNR() }
+        if apfEnabled || binaural { applyNR() }
     }
 
     private func applyNR() {
         rx.denoiser.setConfig(AudioDenoiser.Config(level: nrLevel, voiceBand: nrVoiceBand, agc: nrAGC,
-                                                   anf: nrANF, nb: nrNB, apf: apfEnabled,
+                                                   anf: nrANF, snb: nrSNB, nb: nrNB, apf: apfEnabled,
                                                    apfHz: apfCenter, apfBandwidth: apfBandwidth,
-                                                   aiStrength: aiStrength, eq: eqEnabled, eqGains: eqGains,
+                                                   aiStrength: aiStrength, nr4Strength: nr4Strength, eq: eqEnabled, eqGains: eqGains,
                                                    band: listeningFilter.enabled, bandLow: listeningFilter.low,
-                                                   bandHigh: listeningFilter.high, notches: listeningFilter.notches))
+                                                   bandHigh: listeningFilter.high, notches: listeningFilter.notches,
+                                                   binaural: binaural && RigDSP.allowsBinaural(rigMode), binauralPitch: apfCenter,
+                                                   squelch: squelch && RigDSP.allowsSquelch(rigMode),
+                                                   squelchSensitivity: squelchSensitivity))
+    }
+
+    /// Radio z dźwiękiem mono: BIN potrzebuje odtwarzania stereo, więc odsłuch rusza od nowa (raz, przy włączeniu BIN).
+    private func ensureStereo() {
+        rx.wantsStereo = binaural
+        guard rx.needsStereoRestart, listening, !rxStarting else { return }
+        Task { await startRX { L("Odsłuch: {1}", $0) } }
     }
 
     // MARK: - Filtr odsłuchu (pasmowy FIR + wycięcia ręczne)
@@ -246,6 +269,11 @@ final class AudioManager: ObservableObject {
             nrAGC = saved.nrAGC ?? true
             nrANF = saved.nrANF ?? false
             nrNB = saved.nrNB ?? false
+            nrSNB = saved.nrSNB ?? false
+            nr4Strength = saved.nr4Strength ?? 0.5
+            binaural = saved.binaural ?? false
+            squelch = saved.squelch ?? false
+            squelchSensitivity = saved.squelchSensitivity ?? 0.5
             apfEnabled = saved.apf ?? false
             apfBandwidth = saved.apfBandwidth ?? 100
             aiStrength = saved.aiStrength ?? 0.7
@@ -266,6 +294,13 @@ final class AudioManager: ObservableObject {
     private var activeRigName = ""
     private var rigWatch: AnyCancellable?
     private var changeWatch: AnyCancellable?
+    private var filterWatch: AnyCancellable?
+    private var modeWatch: AnyCancellable?
+    /// Czynny zestaw DSP radia: FM albo SSB (wszystkie pozostałe emisje). Drugi zestaw czeka w `idleDSP`.
+    @Published private(set) var fmDSP = false
+    private var idleDSP = RigDSP.off
+    /// Czy zestawy są rozdzielone (jest radio na liście) - podpis w zakładce Audio.
+    var hasRigDSP: Bool { activeRig != nil }
     private var rememberTask: Task<Void, Never>?
     private var applyingRig = false
     /// Urządzenia wskazane przez użytkownika (UID). Dobór zastępczy, gdy któregoś nie ma, nigdy ich nie zmienia -
@@ -286,24 +321,40 @@ final class AudioManager: ObservableObject {
         rigWatch = rig.$selectedID.removeDuplicates().sink { [weak self, weak rig] id in
             Task { @MainActor in
                 guard let self, let rig, rig.selectedID == id else { return }
-                self.switchRig(to: rig.profiles.first { $0.id == id })
+                self.rigMode = rig.modeCode
+                self.switchRig(to: rig.profiles.first { $0.id == id }, fm: RigDSP.isFM(rig.modeCode))
+            }
+        }
+        modeWatch = rig.$modeCode.removeDuplicates().sink { [weak self, weak rig] code in
+            Task { @MainActor in
+                // w trakcie zmiany radia tryb odczyta `switchRig`
+                guard let self, let rig, rig.modeCode == code, rig.selectedID == self.activeRig else { return }
+                self.rigMode = code
+                if let fm = RigDSP.isFM(code) { self.switchDSP(fm: fm) }
             }
         }
         changeWatch = objectWillChange.sink { [weak self] _ in
             Task { @MainActor in self?.rememberSoon() }
         }
+        filterWatch = listeningFilter.objectWillChange.sink { [weak self] _ in
+            Task { @MainActor in self?.rememberSoon() }
+        }
         AudioDevices.onListChange { [weak self] inputs, outputs in self?.deviceListChanged(inputs, outputs) }
     }
 
-    private func switchRig(to profile: RigProfile?) {
+    private func switchRig(to profile: RigProfile?, fm: Bool?) {
         guard profile?.id != activeRig else { return }
         rememberRig()                                              // ostatnie zmiany poprzedniego radia
         let first = activeRig == nil
         activeRig = profile?.id
         activeRigName = profile?.name ?? ""
         guard let profile else { wantedRadioIn = nil; wantedRadioOut = nil; return }
-        // pierwszy raz w tej wersji: urządzenia zapamiętane dotąd w profilu radia, reszta - bieżące ustawienia
-        let settings = rigMemory[profile.id] ?? RigAudioSettings(radioIn: profile.audioInUID, radioOut: profile.audioOutUID)
+        // Radio bez zapisu: urządzenia z profilu poprzedniej wersji. Pierwsze radio po aktualizacji zachowuje bieżące
+        // ustawienia, a każde następne zaczyna z wyłączonym DSP - nie dziedziczy go po poprzednim radiu.
+        let known = rigMemory[profile.id] != nil
+        let settings = rigMemory[profile.id]
+            ?? (rigMemory.all.isEmpty ? RigAudioSettings(radioIn: profile.audioInUID, radioOut: profile.audioOutUID)
+                                      : .fresh(radioIn: profile.audioInUID, radioOut: profile.audioOutUID))
         applyingRig = true
         defer { applyingRig = false }
         wantedRadioIn = settings.radioIn
@@ -311,22 +362,72 @@ final class AudioManager: ObservableObject {
         let before = (radioIn, radioOut)
         useDevices(inputs: inputs, outputs: outputs)
         apply(settings)
+        // Pierwsze radio po starcie: czego nie ma w zapisie (starsze wersje), zostaje bieżące. Zestaw FM nigdy nie
+        // przejmuje ustawień SSB.
+        var ssb = settings.ssb ?? currentDSP()
+        if ssb.filter == nil {                                       // zapis z 1.1.0: filtr był wspólny
+            let source = first ? currentDSP() : .off
+            ssb.filter = source.filter; ssb.filterLow = source.filterLow; ssb.filterHigh = source.filterHigh; ssb.notches = source.notches
+        }
+        let fmSet = settings.fm ?? .off
+        fmDSP = fm ?? settings.lastFM ?? false
+        idleDSP = fmDSP ? ssb : fmSet
+        apply(fmDSP ? fmSet : ssb)
         // start programu nie włącza odsłuchu, który był wyłączony
         if before != (radioIn, radioOut), !first || listening || rxStarting { restartAudioPaths() }
-        AppLog.info("Audio", "radio \(profile.name): z radia \(radioInName), do radia \(radioOutName)")
+        AppLog.info("Audio", "radio \(profile.name) (\(known ? "zapisane ustawienia" : "bez zapisu")): z radia \(radioInName), do radia \(radioOutName), \(dspSummary)")
         reportMissingDevice()
         rememberRig()
+    }
+
+    /// Zmiana emisji na FM albo z FM (w programie lub na radiu): drugi zestaw DSP tego samego radia.
+    private func switchDSP(fm: Bool) {
+        guard activeRig != nil, fm != fmDSP else { return }
+        let next = idleDSP
+        idleDSP = currentDSP()
+        applyingRig = true
+        fmDSP = fm
+        apply(next)
+        applyingRig = false
+        AppLog.info("Audio", "emisja \(fm ? "FM" : "inna niż FM"): \(dspSummary)")
+        rememberRig()
+    }
+
+    private var dspSummary: String {
+        "zestaw DSP \(fmDSP ? "FM" : "SSB"): redukcja szumu \(nrLevel.rawValue), korektor \(eqEnabled ? eqPreset.rawValue : "wył."), "
+            + "filtr \(listeningFilter.enabled ? "wł." : "wył."), blokada szumów \(squelch ? "wł." : "wył.")"
+    }
+
+    private func currentDSP() -> RigDSP {
+        RigDSP(nrLevel: nrLevel.rawValue, nrVoiceBand: nrVoiceBand, nrAGC: nrAGC, nrANF: nrANF, nrNB: nrNB, aiStrength: aiStrength,
+               apf: apfEnabled, apfBandwidth: apfBandwidth, eq: eqEnabled, eqPreset: eqPreset.rawValue, eqGains: eqGains,
+               filter: listeningFilter.enabled, filterLow: listeningFilter.low, filterHigh: listeningFilter.high,
+               notches: listeningFilter.notches,
+               nrSNB: nrSNB, nr4Strength: nr4Strength, binaural: binaural, squelch: squelch, squelchSensitivity: squelchSensitivity)
     }
 
     private func apply(_ s: RigAudioSettings) {
         if let v = s.inputChannel.flatMap(InputChannel.init(rawValue:)) { inputChannel = v }
         if let v = s.rxVolume { rxVolume = v }
         if let v = s.txVolume { txVolume = v }
+        if let v = s.txEQPreset.flatMap(TXEQPreset.init(rawValue:)) { txEQPreset = v }
+        if let v = s.txEQGains, v.count == TXEqualizer.bands.count { txEQGains = v }
+        if let v = s.txEQ { txEQEnabled = v }
+        if let v = s.txOverUSB { txOverUSB = v }
+    }
+
+    private func apply(_ set: RigDSP) {
+        let s = set.filled
         if let v = s.nrLevel.flatMap(AudioDenoiser.Level.init(rawValue:)) { nrLevel = v }
         if let v = s.nrVoiceBand { nrVoiceBand = v }
         if let v = s.nrAGC { nrAGC = v }
         if let v = s.nrANF { nrANF = v }
         if let v = s.nrNB { nrNB = v }
+        if let v = s.nrSNB { nrSNB = v }
+        if let v = s.nr4Strength { nr4Strength = v }
+        if let v = s.binaural { binaural = v }
+        if let v = s.squelch { squelch = v }
+        if let v = s.squelchSensitivity { squelchSensitivity = v }
         if let v = s.aiStrength { aiStrength = v }
         if let v = s.apf { apfEnabled = v }
         if let v = s.apfBandwidth { apfBandwidth = v }
@@ -334,10 +435,9 @@ final class AudioManager: ObservableObject {
         if let v = s.eqPreset.flatMap(EQPreset.init(rawValue:)) { eqPreset = v }
         if let v = s.eqGains, v.count == eqGains.count { eqGains = v }
         if let v = s.eq { eqEnabled = v }
-        if let v = s.txEQPreset.flatMap(TXEQPreset.init(rawValue:)) { txEQPreset = v }
-        if let v = s.txEQGains, v.count == TXEqualizer.bands.count { txEQGains = v }
-        if let v = s.txEQ { txEQEnabled = v }
-        if let v = s.txOverUSB { txOverUSB = v }
+        if let on = s.filter {
+            listeningFilter.restore(enabled: on, low: s.filterLow ?? 300, high: s.filterHigh ?? 2700, notches: s.notches ?? [])
+        }
     }
 
     /// Zapis chwilę po ostatniej zmianie (suwaki zmieniają się wiele razy na sekundę).
@@ -358,10 +458,9 @@ final class AudioManager: ObservableObject {
         guard let activeRig else { return }
         rigMemory.store(RigAudioSettings(
             radioIn: wantedRadioIn, radioOut: wantedRadioOut, inputChannel: inputChannel.rawValue,
-            rxVolume: rxVolume, txVolume: txVolume, txOverUSB: txOverUSB, nrLevel: nrLevel.rawValue,
-            nrVoiceBand: nrVoiceBand, nrAGC: nrAGC, nrANF: nrANF, nrNB: nrNB, aiStrength: aiStrength,
-            apf: apfEnabled, apfBandwidth: apfBandwidth, eq: eqEnabled, eqPreset: eqPreset.rawValue, eqGains: eqGains,
-            txEQ: txEQEnabled, txEQPreset: txEQPreset.rawValue, txEQGains: txEQGains), for: activeRig)
+            rxVolume: rxVolume, txVolume: txVolume, txOverUSB: txOverUSB,
+            txEQ: txEQEnabled, txEQPreset: txEQPreset.rawValue, txEQGains: txEQGains,
+            ssb: fmDSP ? idleDSP : currentDSP(), fm: fmDSP ? currentDSP() : idleDSP, lastFM: fmDSP), for: activeRig)
         var general = currentSettings()
         general.listening = saved?.listening ?? false
         if general != saved { general.store(); saved = general }
@@ -424,7 +523,9 @@ final class AudioManager: ObservableObject {
                              rxVolume: rxVolume, txVolume: txVolume, txOverUSB: txOverUSB, listening: listening,
                              nrLevel: nrLevel.rawValue, nrVoiceBand: nrVoiceBand, nrAGC: nrAGC,
                              nrANF: nrANF, nrNB: nrNB, apf: apfEnabled, apfBandwidth: apfBandwidth,
-                             eq: eqEnabled, eqPreset: eqPreset.rawValue, eqGains: eqGains, aiStrength: aiStrength)
+                             eq: eqEnabled, eqPreset: eqPreset.rawValue, eqGains: eqGains, aiStrength: aiStrength,
+                             nrSNB: nrSNB, nr4Strength: nr4Strength, binaural: binaural, squelch: squelch,
+                             squelchSensitivity: squelchSensitivity)
     }
 
     private func startListeningIfStopped() {
@@ -643,12 +744,17 @@ final class AudioManager: ObservableObject {
         }
         rxStarts += 1
         defer { rxStarts -= 1 }
+        rx.wantsStereo = binaural
         do {
             try await rx.start(inputID: radioIn, outputID: speakerOut)
             guard rx.running else { return }                         // zatrzymany, zanim wróciliśmy na wątek główny
             rx.muted = keyed
             listening = true
             message = nil
+            if rx.needsStereoRestart {                               // BIN włączony, gdy tor mono już się uruchamiał
+                try await rx.start(inputID: radioIn, outputID: speakerOut)
+                rx.muted = keyed
+            }
         } catch AudioError.superseded {
             return
         } catch {
@@ -875,6 +981,11 @@ struct AudioSettings: Codable, Equatable {
     var eqPreset: String?
     var eqGains: [Double]?
     var aiStrength: Double?
+    var nrSNB: Bool?
+    var nr4Strength: Double?
+    var binaural: Bool?
+    var squelch: Bool?
+    var squelchSensitivity: Double?
 
     private static let key = "audioSettings"
 

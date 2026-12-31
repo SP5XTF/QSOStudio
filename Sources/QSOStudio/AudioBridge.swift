@@ -1,6 +1,7 @@
 import Foundation
 import AVFoundation
 import CoreAudio
+import AudioGuard
 
 enum AudioError: LocalizedError {
     case noDevice
@@ -41,6 +42,15 @@ final class AudioBridge: @unchecked Sendable {
         var input: AVAudioInputNode?                          // z założonym odczytem próbek
         var observers: [NSObjectProtocol] = []
         let startedAt = CFAbsoluteTimeGetCurrent()
+        /// Odtwarzanie stereo z wejścia mono (BIN); nil - format wejścia.
+        var stereo: AVAudioFormat?
+        var inputIsMono = false
+        /// Format wejścia, do którego podłączony jest odtwarzacz (pod blokadą AudioBridge).
+        var rate = 0.0
+        var channels: AVAudioChannelCount = 0
+        var reconnecting = false
+        /// Formaty z chwili startu - do dziennika.
+        var details = ""
         /// Bufory w kolejce odtwarzacza (pod blokadą AudioBridge).
         var pending = 0
 
@@ -68,7 +78,8 @@ final class AudioBridge: @unchecked Sendable {
     /// Numer ostatniego uruchomienia albo zatrzymania - starsze uruchomienie, które skończy się później, jest odrzucane.
     private var generation = 0
 
-    init(label: String, startTimeout: Double = 30) {
+    init(label: String, startTimeout: Double = 30, retryDelays: [Double] = [0.3, 0.7, 1.5]) {
+        self.retryDelays = retryDelays
         lane = AudioLane(label: label)
         self.startTimeout = startTimeout
     }
@@ -123,6 +134,18 @@ final class AudioBridge: @unchecked Sendable {
         set { lock.lock(); channelSelection = newValue; lock.unlock() }
     }
     private var channelSelection = 0
+    /// Odtwarzanie ma mieć dwa kanały, także gdy radio podaje mono (BIN). Działa od następnego uruchomienia toru.
+    var wantsStereo: Bool {
+        get { lock.lock(); defer { lock.unlock() }; return stereoWanted }
+        set { lock.lock(); stereoWanted = newValue; lock.unlock() }
+    }
+    private var stereoWanted = false
+    /// Działający tor odtwarza mono, a potrzebne jest stereo.
+    var needsStereoRestart: Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard stereoWanted, let path else { return false }
+        return path.inputIsMono && path.stereo == nil
+    }
     var onLevel: (@Sendable (Float) -> Void)?
     /// Próbki kanału 0 i częstotliwość próbkowania (wątek audio - tylko kopiuj i kolejkuj).
     var onSamples: (@Sendable ([Float], Double) -> Void)?
@@ -183,11 +206,42 @@ final class AudioBridge: @unchecked Sendable {
         lane.post(after: 1) { old.releaseEngines() }          // wątek audio mógł jeszcze oddawać ostatni bufor
     }
 
+    /// Przerwy przed kolejnymi próbami. Tuż po włączeniu radia macOS prawdopodobnie jeszcze ustala format jego dźwięku i odrzuca
+    /// podłączenie odczytu - na nowym silniku chwilę później zwykle już nie.
+    private let retryDelays: [Double]
+
     /// W kolejce `lane`.
     private func open(_ token: Int, inputID: AudioDeviceID, outputID: AudioDeviceID) throws {
-        guard isCurrent(token) else { throw AudioError.superseded }
-        guard AudioDevices.isAlive(inputID), AudioDevices.isAlive(outputID) else { throw AudioError.deviceNotReady }
-        let new = Path()
+        var attempt = 0
+        while true {
+            guard isCurrent(token) else { throw AudioError.superseded }
+            guard AudioDevices.isAlive(inputID), AudioDevices.isAlive(outputID) else { throw AudioError.deviceNotReady }
+            let new = Path(), began = CFAbsoluteTimeGetCurrent()
+            do {
+                try assemble(new, inputID: inputID, outputID: outputID, attempt: attempt)
+                if attempt > 0 { AppLog.info("Audio", "dźwięk uruchomiony za \(attempt + 1). razem") }
+                try activate(new, token)
+                return
+            } catch AudioError.superseded {
+                throw AudioError.superseded
+            } catch {
+                discard(new)
+                AppLog.warn("Audio", "uruchamianie dźwięku, próba \(attempt + 1): \(error.localizedDescription) [\(new.details)]")
+                // powolna próba: system audio jest zajęty, przerwę wyznacza `AudioRecoveryPolicy`
+                guard attempt < retryDelays.count, CFAbsoluteTimeGetCurrent() - began < 4 else {
+                    throw (error as NSError).domain == QSOAudioExceptionDomain ? AudioError.deviceNotReady : error
+                }
+                Thread.sleep(forTimeInterval: retryDelays[attempt])
+                attempt += 1
+            }
+        }
+    }
+
+    /// Składa i uruchamia oba silniki. Wywołania, które potrafią rzucić wyjątek Objective-C, idą przez `AudioGuard`.
+    /// Nowy silnik zaczyna od domyślnego wejścia Maca i po wskazaniu innego urządzenia potrafi dalej podawać stary format
+    /// (np. AirPods jako wejście systemu). Odczyt w formacie innym niż w urządzeniu macOS odrzuca, więc każda próba
+    /// bierze go z innego źródła: urządzenie według silnika, Core Audio, wyjście węzła, wybór systemu.
+    private func assemble(_ new: Path, inputID: AudioDeviceID, outputID: AudioDeviceID, attempt: Int) throws {
         guard let capture = new.capture, let play = new.play else { return }
         for engine in [capture, play] {
             new.observers.append(NotificationCenter.default.addObserver(
@@ -199,31 +253,50 @@ final class AudioBridge: @unchecked Sendable {
                     }
                 })
         }
-        do {
-            let input = capture.inputNode
-            try input.auAudioUnit.setDeviceID(inputID)
-            let format = input.outputFormat(forBus: 0)
-            guard format.sampleRate > 0, format.channelCount > 0 else { throw AudioError.badFormat }
+        new.details = "wybór wejścia"
+        if let error = QSOAudioSetInput(capture, inputID) { throw error }
+        let input = capture.inputNode
+        let node = input.outputFormat(forBus: 0), hardware = input.inputFormat(forBus: 0)
+        let rate = AudioDevices.sampleRate(inputID)
+        new.details = "węzeł \(Int(node.sampleRate)) Hz / \(node.channelCount) kan., "
+            + "silnik \(Int(hardware.sampleRate)) Hz / \(hardware.channelCount) kan., urządzenie \(Int(rate)) Hz"
+        let reported = hardware.sampleRate > 0 && hardware.channelCount > 0 ? hardware : node
+        var format = node
+        if attempt == 0 { format = reported }
+        if attempt == 1, rate > 0, reported.channelCount > 0,
+           let actual = AVAudioFormat(standardFormatWithSampleRate: rate, channels: reported.channelCount) { format = actual }
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw AudioError.badFormat }
 
-            try play.outputNode.auAudioUnit.setDeviceID(outputID)
-            play.attach(new.player)
-            play.connect(new.player, to: play.mainMixerNode, format: format)
-            play.mainMixerNode.outputVolume = volume
-            play.prepare()
-            try play.start()
-            new.player.play()
+        // odczyt zaraz po sprawdzeniu formatu - start odtwarzania trwa i format mógłby się w tym czasie zmienić
+        if let error = QSOAudioInstallTap(input, 1024, attempt < 3 ? format : nil, { [weak self, weak new] buffer, _ in
+            guard let self, let new else { return }
+            self.forward(buffer, new)
+        }) { throw error }
+        new.input = input
 
-            input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self, weak new] buffer, _ in
-                guard let self, let new else { return }
-                self.forward(buffer, new)
-            }
-            new.input = input
-            capture.prepare()
-            try capture.start()
-        } catch {
-            discard(new)
-            throw error
-        }
+        if let error = QSOAudioSetOutput(play, outputID) { throw error }
+        play.attach(new.player)
+        try connectPlayer(new, play, input: format)
+        play.mainMixerNode.outputVolume = volume
+        if let error = QSOAudioStart(play) { throw error }
+        if let error = QSOAudioPlay(new.player, nil) { throw error }
+        if let error = QSOAudioStart(capture) { throw error }
+    }
+
+    /// Odtwarzacz w formacie dźwięku z wejścia (mono z BIN - stereo).
+    private func connectPlayer(_ target: Path, _ play: AVAudioEngine, input format: AVAudioFormat) throws {
+        let mono = format.channelCount == 1
+        let stereo = mono && wantsStereo ? AVAudioFormat(standardFormatWithSampleRate: format.sampleRate, channels: 2) : nil
+        if let error = QSOAudioConnect(play, target.player, stereo ?? format) { throw error }
+        lock.lock()
+        target.inputIsMono = mono
+        target.stereo = stereo
+        target.rate = format.sampleRate
+        target.channels = format.channelCount
+        lock.unlock()
+    }
+
+    private func activate(_ new: Path, _ token: Int) throws {
         lock.lock()
         let wanted = generation == token
         if wanted {
@@ -234,6 +307,28 @@ final class AudioBridge: @unchecked Sendable {
         guard wanted else {
             discard(new)
             throw AudioError.superseded
+        }
+    }
+
+    /// Wejście podaje dźwięk w innym formacie, niż zgłosiło przy starcie. Odtwarzacz nie przyjmuje takich buforów
+    /// (wyjątek na wątku audio), więc podłączamy go od nowa, a do tego czasu dźwięk nie idzie do słuchawek.
+    private func reconnectPlayer(_ target: Path, input format: AVAudioFormat) {
+        lane.post { [weak self] in
+            guard let self, let play = target.play else { return }
+            self.lock.lock()
+            let active = self.path === target
+            self.lock.unlock()
+            guard active else { return }
+            AppLog.info("Audio", "wejście podaje \(Int(format.sampleRate)) Hz / \(format.channelCount) kan. - odtwarzanie podłączone od nowa [\(target.details)]")
+            target.player.stop()
+            do {
+                try self.connectPlayer(target, play, input: format)
+                if !play.isRunning, let error = QSOAudioStart(play) { throw error }
+                if let error = QSOAudioPlay(target.player, nil) { throw error }
+                self.lock.lock(); target.reconnecting = false; self.lock.unlock()
+            } catch {                                          // `reconnecting` zostaje - bez prób przy każdym buforze
+                AppLog.warn("Audio", "odtwarzanie: \(error.localizedDescription)")
+            }
         }
     }
 
@@ -289,14 +384,21 @@ final class AudioBridge: @unchecked Sendable {
         lock.lock()
         let queued = source.pending, stillActive = path === source
         let priming = CFAbsoluteTimeGetCurrent() < primeUntil
+        let fits = source.rate == input.format.sampleRate && source.channels == input.format.channelCount
+        let reconnect = stillActive && !fits && !source.reconnecting
+        if reconnect { source.reconnecting = true }
+        let stereo = source.stereo
         lock.unlock()
-        guard stillActive else { return }
+        if reconnect { reconnectPlayer(source, input: input.format) }
+        guard stillActive, fits else { return }
         if queued > 8 { return }   // różnica zegarów urządzeń: gubimy nadmiar zamiast narastać opóźnienie
 
-        guard let copy = Self.copy(of: buffer) else { return }
+        guard let copy = Self.copy(of: buffer, as: stereo) else { return }
         if let data = copy.floatChannelData, copy.frameLength > 0 {
             let count = Int(copy.frameLength)
-            var processed = denoiser.process(data[0], count: count, sampleRate: copy.format.sampleRate)
+            let right = copy.format.channelCount > 1 ? data[1] : nil
+            var processed = denoiser.process(data[0], right: right, count: count, sampleRate: copy.format.sampleRate)
+            let written = denoiser.producedStereo ? 2 : 1                // BIN zapisał już prawy kanał
             if appliesTXEqualizer, let gains = TXEqualizerConfig.shared.activeGains {
                 txEqualizer.process(data[0], count: count, gains: gains, sampleRate: copy.format.sampleRate)
                 processed = true
@@ -307,7 +409,7 @@ final class AudioBridge: @unchecked Sendable {
                 // płynne narastanie po nadawaniu (bez skoku głośności i trzasku)
                 let step = Float(1 / (max(recoveryFade, 0.01) * max(copy.format.sampleRate, 1)))
                 for i in 0..<count {
-                    data[0][i] *= fade
+                    for channel in 0..<written { data[channel][i] *= fade }
                     fade = min(1, fade + step)
                 }
                 processed = true
@@ -315,7 +417,7 @@ final class AudioBridge: @unchecked Sendable {
             }
             if processed || remapped {
                 // mono - wynik kanału 0 do pozostałych kanałów
-                for channel in 1..<max(Int(copy.format.channelCount), 1) {
+                for channel in written..<max(Int(copy.format.channelCount), written) {
                     data[channel].update(from: data[0], count: count)
                 }
             }
@@ -329,15 +431,18 @@ final class AudioBridge: @unchecked Sendable {
         }
     }
 
-    private static func copy(of source: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+    /// `target`: format z większą liczbą kanałów - dodatkowe dostają kanał 0.
+    private static func copy(of source: AVAudioPCMBuffer, as target: AVAudioFormat? = nil) -> AVAudioPCMBuffer? {
+        let format = target ?? source.format
         guard !source.format.isInterleaved,
-              let destination = AVAudioPCMBuffer(pcmFormat: source.format, frameCapacity: source.frameLength),
+              let destination = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: source.frameLength),
               let src = source.floatChannelData,
               let dst = destination.floatChannelData else { return nil }
         destination.frameLength = source.frameLength
         let bytes = Int(source.frameLength) * MemoryLayout<Float>.size
-        for channel in 0..<Int(source.format.channelCount) {
-            memcpy(dst[channel], src[channel], bytes)
+        let channels = Int(source.format.channelCount)
+        for channel in 0..<Int(format.channelCount) {
+            memcpy(dst[channel], src[channel < channels ? channel : 0], bytes)
         }
         return destination
     }

@@ -177,6 +177,14 @@ final class ListeningFilterState: ObservableObject {
         if enabled { onChange?() }
     }
 
+    /// Cały stan naraz - ustawienia innego radia.
+    func restore(enabled on: Bool, low newLow: Double, high newHigh: Double, notches newNotches: [Double]) {
+        set(low: newLow, high: newHigh)
+        notches = Array(newNotches.prefix(ListeningFilters.maxNotches))
+        UserDefaults.standard.set(notches, forKey: "audio.filter.notches")
+        enabled = on                                               // na końcu - wywołuje onChange
+    }
+
     /// Dwuklik na widmie: dodaje wycięcie albo usuwa istniejące w pobliżu (± tolerancja Hz).
     func toggleNotch(at hz: Double, tolerance: Double) {
         if let index = notches.firstIndex(where: { abs($0 - hz) <= tolerance }) {

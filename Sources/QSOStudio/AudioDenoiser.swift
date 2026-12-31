@@ -1,6 +1,7 @@
 import Foundation
 import Accelerate
 import RNNoise
+import SpecBleach
 
 /// Redukcja szumu w odbieranym dźwięku (między wyjściem audio radia a słuchawkami).
 /// STFT (okno sqrt-Hann, krok 1/4 okna), szum z minimum wygładzonej mocy (~1 s), filtr Wienera
@@ -9,8 +10,8 @@ import RNNoise
 /// Wywoływane tylko z wątku audio (obróbka w miejscu); konfiguracja ustawiana z dowolnego wątku.
 final class AudioDenoiser: @unchecked Sendable {
     enum Level: Int, CaseIterable, Codable {
-        // kolejność na liście: …, Maks., Głos DX, AI (wartości liczbowe zapisane w ustawieniach - bez zmian)
-        case off = 0, light = 1, medium = 2, strong = 3, maximum = 4, dx = 6, ai = 5
+        // kolejność na liście: …, Maks., Głos DX, NR4, AI (wartości liczbowe zapisane w ustawieniach - bez zmian)
+        case off = 0, light = 1, medium = 2, strong = 3, maximum = 4, dx = 6, nr4 = 7, ai = 5
 
         var name: String {
             switch self {
@@ -20,6 +21,7 @@ final class AudioDenoiser: @unchecked Sendable {
             case .strong: return L("Mocny")
             case .maximum: return L("Maks.")
             case .dx: return L("Głos DX")
+            case .nr4: return "NR4"
             case .ai: return "AI"
             }
         }
@@ -33,6 +35,7 @@ final class AudioDenoiser: @unchecked Sendable {
             case .strong: return (2.3, -20, 0.98)
             case .maximum: return (3.2, -26, 0.985)
             case .ai: return (1, 0, 0.96)                 // AI = sieć RNNoise, bez filtru Wienera
+            case .nr4: return (1, 0, 0.96)                // NR4 = biblioteka libspecbleach
             case .dx: return (1.6, -15, 0.97)             // Głos DX = OM-LSA (osobny algorytm)
             }
         }
@@ -43,20 +46,28 @@ final class AudioDenoiser: @unchecked Sendable {
         var voiceBand = true
         var agc = true
         var anf = false                                   // wycinanie gwizdów i nośnych
+        var snb = false                                   // naprawa trzasków (odtworzenie dźwięku)
         var nb = false                                    // wygaszanie trzasków (impulsów)
         var apf = false                                   // wąski filtr szczytowy CW (APF)
         var apfHz = 700.0
         var apfBandwidth = 100.0
         var aiStrength = 0.7                              // AI: udział wyniku sieci (reszta - oryginał)
+        var nr4Strength = 0.5                             // NR4: głębokość odszumiania
         var eq = false                                    // korektor 8-pasmowy
         var eqGains: [Double] = [0, 0, 0, 0, 0, 0, 0, 0]
         var band = false                                  // filtr pasmowy odsłuchu (FIR, liniowa faza)
         var bandLow = 300.0
         var bandHigh = 2700.0
         var notches: [Double] = []                        // wycięcia ręczne (Hz)
-        var active: Bool { level != .off || voiceBand || anf || nb || apf || eq || band || !notches.isEmpty }
+        var binaural = false                              // BIN: tony CW od lewej do prawej (dźwięk stereo)
+        var binauralPitch = 700.0
+        var squelch = false                               // blokada szumów SSB
+        var squelchSensitivity = 0.5
+        var active: Bool {
+            level != .off || voiceBand || anf || snb || nb || apf || eq || band || !notches.isEmpty || binaural || squelch
+        }
         /// Filtr Wienera (poziomy 1–4) albo pasmo głosu - etap widmowy (STFT).
-        var spectral: Bool { (level != .off && level != .ai) || voiceBand }
+        var spectral: Bool { (level != .off && level != .ai && level != .nr4) || voiceBand }
     }
 
     private let lock = NSLock()
@@ -104,13 +115,16 @@ final class AudioDenoiser: @unchecked Sendable {
     }
 
     /// Obróbka w miejscu. Opóźnienie stałe: n próbek (~21 ms przy 48 kHz).
+    /// `right`: miejsce na prawy kanał (BIN); bez niego BIN nie działa. Gdy `producedStereo`, `samples` to lewy kanał.
     /// Zwraca true, gdy dźwięk został przetworzony (false = obejście, próbki bez zmian).
     @discardableResult
-    func process(_ samples: UnsafeMutablePointer<Float>, count: Int, sampleRate rate: Double) -> Bool {
+    func process(_ samples: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>? = nil, count: Int, sampleRate rate: Double) -> Bool {
+        producedStereo = false
         lock.lock()
         let wanted = pendingConfig
         lock.unlock()
         guard wanted.active else {
+            setSquelchState(nil)
             if config.active { config = wanted; sampleRate = 0 }   // przy ponownym włączeniu - od nowa
             return false
         }
@@ -118,15 +132,22 @@ final class AudioDenoiser: @unchecked Sendable {
         if wanted.level != config.level { agcGain = 1 }
         if wanted.level == .dx, config.level != .dx { resetOMLSA() }   // od świeżego oszacowania szumu
         // etapy włączane w trakcie pracy startują od czystego stanu
+        if wanted.snb, !config.snb || repairer == nil { repairer = ImpulseRepair(sampleRate: rate) }
         if wanted.nb, !config.nb || blanker == nil { blanker = ImpulseBlanker(sampleRate: rate) }
         if wanted.anf, !config.anf || notch == nil { notch = AdaptiveNotch(sampleRate: rate) }
         if wanted.level == .ai, config.level != .ai || neural == nil { neural = rate == 48_000 ? NeuralDenoiser() : nil }
+        if wanted.level == .nr4, config.level != .nr4 || bleach == nil { bleach = SpectralBleach(sampleRate: rate, strength: wanted.nr4Strength) }
+        if wanted.binaural, !config.binaural || spread == nil { spread = BinauralSpread(sampleRate: rate, pitch: wanted.binauralPitch) }
+        if wanted.squelch, !config.squelch || squelch == nil { squelch = VoiceSquelch(sampleRate: rate) }
         if wanted.spectral, !config.spectral { resetSpectral() }
         config = wanted
 
-        // Łańcuch: NB → ANF → AI (RNNoise) → APF → filtr pasmowy → wycięcia → widmowy filtr / pasmo głosu →
-        // korektor → wyrównanie głośności
+        // Łańcuch: SNB → NB → (ocena głosu dla blokady szumów) → ANF → AI (RNNoise) → APF → filtr pasmowy → wycięcia →
+        // NR4 → widmowy filtr / pasmo głosu → korektor → wyrównanie głośności → blokada szumów → BIN
+        if config.snb { repairer?.process(samples, count: count) }
         if config.nb { blanker?.process(samples, count: count) }
+        // głos rozpoznawany przed ANF i redukcją szumu: ANF osłabia też okresowe głoski
+        if config.squelch { squelch?.analyze(samples, count: count, sensitivity: config.squelchSensitivity) }
         if config.anf { notch?.process(samples, count: count) }
         if config.level == .ai { neural?.process(samples, count: count, strength: Float(config.aiStrength)) }   // RNNoise tylko przy 48 kHz
         if config.apf {
@@ -144,10 +165,33 @@ final class AudioDenoiser: @unchecked Sendable {
         if !config.notches.isEmpty {
             listening.processNotches(samples, count: count, frequencies: config.notches, rate: sampleRate)
         }
+        if config.level == .nr4 { bleach?.process(samples, count: count, strength: config.nr4Strength) }
         if config.spectral { spectralStage(samples, count: count) }
         if config.eq { equalizer.process(samples, count: count, gains: config.eqGains, sampleRate: sampleRate) }
         if config.agc, config.level != .off { applyAGC(samples, count: count) }
+        if config.squelch { squelch?.gate(samples, count: count) }
+        setSquelchState(config.squelch ? squelch?.isOpen : nil)
+        if config.binaural, let right {
+            spread?.process(samples, right: right, count: count, pitch: config.binauralPitch)
+            producedStereo = true
+        }
         return true
+    }
+
+    /// Ostatnie `process` zapisało też prawy kanał (tylko wątek audio).
+    private(set) var producedStereo = false
+
+    /// Stan blokady szumów do pokazania w oknie: true - otwarta, false - wycisza, nil - wyłączona. Z dowolnego wątku.
+    var squelchOpen: Bool? {
+        lock.lock(); defer { lock.unlock() }
+        return squelchState
+    }
+    private var squelchState: Bool?
+
+    private func setSquelchState(_ state: Bool?) {
+        lock.lock()
+        squelchState = state
+        lock.unlock()
     }
 
     /// Etap widmowy (STFT): filtr Wienera (poziomy 1–4) i pasmo głosu.
@@ -186,6 +230,10 @@ final class AudioDenoiser: @unchecked Sendable {
     private var apfRunning = false
     private let listening = ListeningFilters()
     private var bandRunning = false
+    private var repairer: ImpulseRepair?
+    private var bleach: SpectralBleach?
+    private var spread: BinauralSpread?
+    private var squelch: VoiceSquelch?
     private var blanker: ImpulseBlanker?
     private var notch: AdaptiveNotch?
     private var neural: NeuralDenoiser?
@@ -195,6 +243,10 @@ final class AudioDenoiser: @unchecked Sendable {
         blanker = nil
         notch = nil
         neural = nil
+        repairer = nil
+        bleach = nil
+        spread = nil
+        squelch = nil
         n = rate > 50_000 ? 2048 : 1024
         hop = n / 4
         bins = n / 2 + 1
@@ -300,7 +352,7 @@ final class AudioDenoiser: @unchecked Sendable {
         var gain = [Float](repeating: 1, count: bins)
         if level == .dx {
             gain = omlsaGains(power)
-        } else if level != .off, level != .ai {
+        } else if level != .off, level != .ai, level != .nr4 {
             let p = level.parameters
             // szum: minimum wygładzonej mocy w ostatniej ~1 s (mowa ma przerwy, szum - nie)
             if smoothedPower.isEmpty { smoothedPower = power }
@@ -377,7 +429,14 @@ final class AudioDenoiser: @unchecked Sendable {
         let h = width / 2, n = v.count
         var prefix = [Float](repeating: 0, count: n + 1)
         for i in 0..<n { prefix[i + 1] = prefix[i] + v[i] }
-        return (0..<n).map { k in (prefix[min(k + h + 1, n)] - prefix[max(k - h, 0)]) / Float(width) }
+        // rozpisane krokami: w jednym wyrażeniu część kompilatorów przekracza limit czasu sprawdzania typów
+        let scale = Float(width)
+        var out = [Float](repeating: 0, count: n)
+        for k in 0..<n {
+            let sum: Float = prefix[min(k + h + 1, n)] - prefix[max(k - h, 0)]
+            out[k] = sum / scale
+        }
+        return out
     }
 
     private func omlsaGains(_ power: [Float]) -> [Float] {
@@ -465,12 +524,18 @@ private final class ImpulseBlanker {
     private var position = 0
     private var average: Float = 1e-3
     private var hold = 0
+    /// Średnia ze wszystkich próbek i czas ciągłego wyciszenia. Po cyfrowej ciszy (średnia bliska zeru) każda próbka
+    /// wyglądała na trzask i odsłuch zostawał wyciszony na stałe - po 50 ms średnia ustawia się od nowa.
+    private var overall: Float = 1e-3
+    private var blanked = 0
+    private let longest: Int
     private var gain: Float = 1
 
     init(sampleRate: Double) {
         alpha = Float(1 / (sampleRate * 0.002))
         ramp = Float(1 / max(1, sampleRate * 0.0005))
         hang = Int(sampleRate * 0.002)
+        longest = Int(sampleRate * 0.05)
         delay = [Float](repeating: 0, count: max(1, Int(sampleRate * 0.002)))
     }
 
@@ -479,13 +544,15 @@ private final class ImpulseBlanker {
         for i in 0..<count {
             let v = samples[i]
             let a = abs(v)
+            overall += alpha * (a - overall)
+            if blanked > longest { average = max(overall, average); blanked = 0 }
             if a > threshold * average {
                 hold = length + hang                                  // opóźniona próbka i chwila po impulsie
             } else {
                 average += alpha * (a - average)                      // średnia tylko z „czystych” próbek
             }
             let target: Float
-            if hold > 0 { hold -= 1; target = 0 } else { target = 1 }
+            if hold > 0 { hold -= 1; blanked += 1; target = 0 } else { blanked = 0; target = 1 }
             gain += max(-ramp, min(ramp, target - gain))
             let delayed = delay[position]
             delay[position] = v
@@ -578,5 +645,38 @@ private final class NeuralDenoiser {
         outQueue.removeFirst(available)
         dryQueue.removeFirst(available)
         if available < count { (samples + available).update(repeating: 0, count: count - available) }
+    }
+}
+
+/// NR4: biblioteka libspecbleach (Luciano Dato, LGPL 2.1), ta sama, której używa Thetis. Szum śledzony na bieżąco.
+private final class SpectralBleach {
+    private static let frameMS: Float = 20
+    private let handle: OpaquePointer?
+    private var loaded = -1.0
+
+    init(sampleRate: Double, strength: Double) {
+        handle = specbleach_denoiser_initialize(UInt32(sampleRate), Self.frameMS, 1)      // 1 = SPECBLEACH_INIT_LOW_LATENCY
+        load(strength)
+    }
+
+    deinit { specbleach_denoiser_free(handle) }
+
+    private func load(_ strength: Double) {
+        guard let handle, strength != loaded else { return }
+        loaded = strength
+        var p = specbleach_denoiser_get_default_parameters()
+        p.adaptive_noise = true
+        p.noise_estimation_method = SPECBLEACH_NOISE_ESTIMATION_MARTIN                     // pomiar: najlepszy na mowie w szumie
+        p.noise_profile_scale = 1.5
+        let depth = Float(8 + 20 * min(max(strength, 0), 1))                              // 8...28 dB
+        p.reduction_gain = powf(10, -depth / 20)
+        p.tonal_reduction_gain = p.reduction_gain
+        _ = specbleach_denoiser_load_parameters(handle, &p, UInt32(MemoryLayout<SpecbleachDenoiserParameters>.size))
+    }
+
+    func process(_ samples: UnsafeMutablePointer<Float>, count: Int, strength: Double) {
+        guard let handle, count > 0 else { return }
+        load(strength)
+        _ = specbleach_denoiser_process(handle, UInt32(count), samples, samples)
     }
 }

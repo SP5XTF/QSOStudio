@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import AudioGuard
 import CoreAudio
 
 /// Dźwięk z programu do radia (SSTV, RTTY, PSK): poziom działa na żywo, a gdy system zatrzyma silnik audio, dźwięk
@@ -134,7 +135,10 @@ final class TXAudioPlayer {
                 self.react(monitor.completed(now: Self.now))
             }
         }
-        player.play()
+        if let error = QSOAudioPlay(player, nil) {              // silnik stanął tuż przed startem - nowy silnik
+            AppLog.warn(module, "odtwarzanie do radia: \(error.localizedDescription)")
+            recover()
+        }
     }
 
     /// Silnik stanął: nowy silnik na tym samym urządzeniu i dalszy ciąg sygnału.

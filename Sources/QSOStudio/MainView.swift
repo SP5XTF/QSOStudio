@@ -9,7 +9,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
     case log, sideLogs
     case addQSO, stats, map, awards, qsl, qslPrint, services, importADIF, exportADIF, backup, restore
     case cluster, pota, bandmap, kst, alerts
-    case ft8, cw, rtty, psk, sstv, dvk, contest
+    case ft8, js8, cw, rtty, psk, sstv, dvk, contest
     case propagation, heard, swr
     case rigs, audio, spectrum, rfscope, satellites, qo100, repeaters, rotator, catlog
     case profile, config
@@ -63,6 +63,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .bandmap: return L("Bandmapa")
         case .alerts: return L("Alerty")
         case .ft8: return "FT8 / FT4"
+        case .js8: return "JS8"
         case .cw: return "CW"
         case .rtty: return "RTTY"
         case .psk: return "PSK31 / PSK63"
@@ -107,6 +108,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
         case .bandmap: return "ruler"
         case .alerts: return "bell.badge"
         case .ft8: return "square.grid.3x3"
+        case .js8: return "text.bubble"
         case .cw: return "dot.radiowaves.right"
         case .rtty: return "character.textbox"
         case .psk: return "waveform.path"
@@ -140,7 +142,7 @@ enum SidebarItem: String, CaseIterable, Identifiable {
     static let sections: [Group] = [
         Group(title: "Dziennik", items: [.log, .sideLogs, .addQSO, .contest, .stats, .map, .awards, .qsl, .qslPrint, .services]),
         Group(title: "Spoty", items: [.cluster, .pota, .bandmap, .kst, .alerts]),
-        Group(title: "Emisje", items: [.ft8, .cw, .rtty, .psk, .sstv, .dvk]),
+        Group(title: "Emisje", items: [.ft8, .js8, .cw, .rtty, .psk, .sstv, .dvk]),
         Group(title: "Narzędzia", items: [.rfscope, .satellites, .qo100, .repeaters, .rotator, .propagation, .heard, .swr, .spectrum]),
         Group(title: "Ustawienia", items: [.profile, .rigs, .audio, .catlog, .config]),
         Group(title: "Plik", items: [.importADIF, .exportADIF, .backup, .restore])
@@ -974,6 +976,7 @@ struct RigBar: View {
             WrapLayout(spacing: 4, lineSpacing: 4) {
                 BandButtons(rig: rig)
             }
+            if rig.isFT710 { RigFilterBar(rig: rig, filter: rig.filter) }
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .padding(10)

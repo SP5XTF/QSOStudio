@@ -1,11 +1,24 @@
 # Plan i otwarte sprawy
 
-Stan na 30 grudnia 2026, wersja 1.1.0. Usuń punkt, gdy jest załatwiony, a zmianę opisz w `CHANGELOG.md`.
+Stan na 31 grudnia 2026, wersja 1.2.0. Usuń punkt, gdy jest załatwiony, a zmianę opisz w `CHANGELOG.md`.
 
 ## Do sprawdzenia na Macu i z radiem
 
 Kod jest gotowy, brakuje potwierdzenia.
 
+- **Program zamykał się po włączeniu radia** (1.2.0): kompilacja nowego modułu `AudioGuard` (Objective-C); u Pawła
+  SP5DNA (FTX-1) włączenie radia przy działającym programie i start programu przy włączonym radiu; u Toma AirPods
+  jako wejście systemu i wybrane w programie, także start programu z podłączonymi AirPods; uśpienie i wyłączenie
+  monitora z głośnikami przy włączonym odsłuchu. Jeśli odsłuch nie ruszy,
+  w `qsostudio.log` są wpisy „uruchamianie dźwięku, próba …” z treścią błędu macOS i formatami.
+- **JS8, odbiór** (1.2.0): wygląd panelu w obu motywach, dekodowanie z prawdziwego radia obok JS8Call, zużycie
+  procesora przy czterech prędkościach, klikanie stacji i widma, wpis do dziennika, zgłoszenia „JS8” w PSKReporter.
+- **SNB, BIN, blokada szumów i NR4** (1.2.0): wygląd zakładki Audio w obu motywach i wąskim oknie; SNB na prawdziwych
+  trzaskach; BIN w słuchawkach przy radiu z dźwiękiem mono i stereo (przy mono włączenie BIN uruchamia odsłuch od nowa);
+  blokada na słabych stacjach SSB i po nadawaniu; NR4 obok *Głosu DX*; zużycie procesora.
+- **WIDTH i SHIFT w FT-710** (1.2.0): wygląd paska w obu motywach i w wąskim oknie, suwaki i gałki radia w USB, LSB,
+  CW i DATA, w którą stronę SHIFT odcina zakłócenie w USB i LSB, *Normalny*, wejście w FT8 po zwężeniu w SSB. Komendy
+  `SH` i `IS` są z instrukcji CAT FT-710; w Dzienniku CAT nie powinno być `?`.
 - **Uruchamianie dźwięku w tle** (1.1.0): odsłuch, zmiana głośników i radia w trakcie odsłuchu, mikrofon do radia, PTT;
   odłączenie i podłączenie kabla USB radia przy włączonym odsłuchu, uśpienie monitora z głośnikami. Okno ma cały czas działać.
 - **Wskazówka S-metra** (1.1.0): kierunek i zakres ruchu, szczyt, moc przy nadawaniu, oba motywy, zużycie procesora.
@@ -41,7 +54,7 @@ Kod jest gotowy, brakuje potwierdzenia.
 - **Zawieszenia** po poprawkach z 1.0.2 (pęk kluczy, tabela dziennika): czy w `qsostudio.log` nadal są wpisy
   „[Zawieszenie]”.
 - **Poziom TX w FT8** pamiętany osobno dla radia i pasma, także po przełączeniu radia.
-- **Sprawdzanie aktualizacji** przy każdym starcie i co 24 godziny.
+- **Sprawdzanie aktualizacji** przy każdym starcie i co 12 godzin.
 - **IC-9700, IC-705, IC-905:** jedno pytanie o tuner zamiast stałych odmów w Dzienniku CAT.
 - **FTX-1:** rozpoznanie wzmacniacza SPA-1, moc, tuner, *Strój*, S-metr i MAIN/SUB. Potrzebny Dziennik CAT.
 - **QO-100 NB:** WebSDR grający w tle, dźwięk do dekoderów, praca z prawdziwym konwerterem.
@@ -49,7 +62,7 @@ Kod jest gotowy, brakuje potwierdzenia.
 - **Kalendarz zawodów i 14 nowych zawodów:** widok na Macu, plik .ics w Kalendarzu, log PGA-TEST w ROBOCIE i nazwa
   `SPDX-RTTY` w Cabrillo (organizator jej nie podaje).
 - **Filtr krajów FT8/FT4:** okienko na Macu i praca na paśmie (wołający z filtra po CQ i po zakończonym QSO).
-- **Ustawienia audio dla każdego radia** (1.1.0): dwa radia na Macu – przełączanie, wyłączenie i włączenie radia, uśpienie Maca, restart programu.
+- **Ustawienia audio i DSP dla każdego radia** (1.1.1): dwa radia na Macu – przełączanie, redukcja szumu, korektory i filtr, zmiana SSB / FM w programie i na radiu, wyłączenie i włączenie radia, uśpienie Maca, restart programu.
 - **Strzałki przy cyfrach częstotliwości** (1.1.0): wygląd na Macu, szybkie klikanie i strojenie prawdziwego radia.
 - **Poziomy układ bandmapy:** wygląd w dolnym panelu i w osobnym oknie, przewijanie kółkiem i gładzikiem.
 - **Druk QSL, klucznik głosowy i rotor** na prawdziwym sprzęcie.
@@ -59,6 +72,8 @@ Kod jest gotowy, brakuje potwierdzenia.
 
 ## Funkcje niezaczęte
 
+- **JS8, nadawanie:** CQ, heartbeat, wiadomości do stacji, automatyczne odpowiedzi (SNR?, GRID?), kolejkowanie ramek. Koder
+  tonów jest już w `Sources/JS8`; brakuje pakowania tekstu w ramki i sterowania cyklem. PTT przez `txArmed` jak w FT8.
 - **DMR:** dane stacji i grup z RadioID / Brandmeister przy przemiennikach i w karcie stacji.
 - **RepeaterBook:** trzecia baza przemienników, wymaga tokena API.
 - **Poziom TX osobno dla pasma** także w RTTY, PSK i SSTV, jeśli będzie potrzebny.

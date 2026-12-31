@@ -148,6 +148,7 @@ struct CWView: View {
                 .disabled(!audio.apfEnabled)
             }
             .controlSize(.small)
+            BinauralToggle(audio: audio).controlSize(.small)
             Toggle(L("APF dla dekodera (100 Hz)"), isOn: $cw.decoderAPF)
                 .controlSize(.small)
                 .help(L("Wąski filtr tylko na torze odczytu znaków - pomaga przy bardzo słabych sygnałach; wyszukiwanie stacji dalej widzi całe pasmo"))

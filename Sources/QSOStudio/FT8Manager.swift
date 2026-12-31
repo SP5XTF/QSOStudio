@@ -534,17 +534,23 @@ final class FT8Manager: ObservableObject {
     /// Zgłoszenie nadawców z cyklu do PSKReporter: tylko znaki odczytane wprost (bez rozwinięć skrótów <…>),
     /// bez własnych komunikatów; częstotliwość = dial + ton.
     private func reportToPSK(_ items: [FTDecode]) {
-        guard pskEnabled, let cat, cat.isConnected, cat.activeFreq > 0, let logbook else { return }
+        guard let cat, cat.isConnected, cat.activeFreq > 0 else { return }
+        let dial = cat.activeFreq
+        reportToPSK(items.compactMap { d -> PSKSpot? in
+            guard !d.isTX, let call = d.info.from, FTMessageInfo.isCallsign(call),
+                  !d.text.contains("<" + call + ">") else { return nil }
+            return PSKSpot(call: call, freqHz: dial + d.freq, snr: d.snr, mode: d.mode.rawValue,
+                           grid: d.info.grid ?? "", time: d.slot)
+        })
+    }
+
+    /// Stacje odebrane w FT8/FT4 i JS8 - jedno połączenie z PSKReporter i wspólne ustawienia; bez własnego znaku.
+    func reportToPSK(_ received: [PSKSpot]) {
+        guard pskEnabled, let logbook else { return }
         let myCall = logbook.myCall.uppercased().trimmingCharacters(in: .whitespaces)
         guard !myCall.isEmpty else { return }
         let myBase = QRZClient.baseCall(myCall)
-        let dial = cat.activeFreq
-        let spots: [PSKSpot] = items.compactMap { d in
-            guard !d.isTX, let call = d.info.from, FTMessageInfo.isCallsign(call),
-                  !d.text.contains("<" + call + ">"), QRZClient.baseCall(call) != myBase else { return nil }
-            return PSKSpot(call: call, freqHz: dial + d.freq, snr: d.snr, mode: d.mode.rawValue,
-                           grid: d.info.grid ?? "", time: d.slot)
-        }
+        let spots = received.filter { QRZClient.baseCall($0.call) != myBase }
         guard !spots.isEmpty else { return }
         psk.receiverCall = myCall
         psk.receiverGrid = logbook.myGrid.uppercased().trimmingCharacters(in: .whitespaces)

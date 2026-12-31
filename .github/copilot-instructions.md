@@ -1,7 +1,7 @@
 # QSO Studio – instrukcje dla GitHub Copilot
 
 QSO Studio to natywny dziennik krótkofalarski na macOS (Swift / SwiftUI, GPL-3.0), wydzielony z FT710Control.
-Obejmuje dziennik, sterowanie wieloma radiostacjami przez CAT, FT8/FT4, CW, RTTY, PSK, SSTV, spoty, satelity,
+Obejmuje dziennik, sterowanie wieloma radiostacjami przez CAT, FT8/FT4, JS8, CW, RTTY, PSK, SSTV, spoty, satelity,
 QO-100, przemienniki i propagację. Autor: Tomasz SP5XTF.
 
 Odpowiadaj po polsku. Komentarze w kodzie, CHANGELOG i opisy commitów też są po polsku.
@@ -43,7 +43,8 @@ wynik kompilacji pokazuje workflow **Build** (zadanie „Build macOS”).
 ## Układ kodu
 
 - `Sources/QSOStudio/` – program; jeden płaski katalog, widok zwykle w pliku `…View.swift`, logika obok.
-- `Sources/FTX/` – ft8_lib i warstwa `ftxw.c`; `Sources/RNNoise/` – redukcja szumu. To kod obcy: zmiany
+- `Sources/JS8/` – dekoder JS8 w C na podstawie JS8Call (GPL-3.0); po zmianie uruchom `Tests/Linux/js8`.
+- `Sources/FTX/` – ft8_lib i warstwa `ftxw.c`; `Sources/RNNoise/` i `Sources/SpecBleach/` (NR4) – redukcja szumu. To kod obcy: zmiany
   rób w `ftxw.c`, a nie w plikach biblioteki.
 - `Tests/Linux/` – testy; `scripts/`, `build_app.sh` – budowanie; `docs/release-*.md` – opisy wydań.
 - Punkt wejścia: `QSOStudioApp.swift`. Obiekty wspólne: `AppServices.shared`. Okno główne: `MainView.swift`.

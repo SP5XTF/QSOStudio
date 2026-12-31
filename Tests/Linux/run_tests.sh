@@ -26,6 +26,12 @@ step "Filtr krajów FT8/FT4: reguły i sekwencer"
 mkdir -p "$W/filter" && python3 "$HERE/filter/extract.py" "$W/filter" && cp "$HERE/filter/Shims.swift" "$HERE/filter/main.swift" "$W/filter/" \
   && swiftc "$W/filter"/*.swift -o "$W/filter/t" 2>&1 | grep -E "error" ; "$W/filter/t" || FAIL=1
 
+step "JS8: dekoder, składanie wiadomości, odbiór w programie"
+"$HERE/js8/run.sh" "$W/js8" || FAIL=1
+
+step "Filtry odsłuchu: SNB, BIN, blokada szumów, NR4"
+"$HERE/dsp/run.sh" "$W/dsp" || FAIL=1
+
 step "Bandmapa pozioma: rozmieszczenie spotów"
 mkdir -p "$W/bandmap" && cp "$SRC/BandmapLayout.swift" "$HERE/bandmap/main.swift" "$W/bandmap/" \
   && swiftc -O "$W/bandmap"/*.swift -o "$W/bandmap/t" 2>&1 | grep -E "error" ; "$W/bandmap/t" || FAIL=1
@@ -161,10 +167,14 @@ PY
 swiftc "$W/hang"/*.swift -o "$W/hang/t" 2>&1 | grep -E "error"; "$W/hang/t" || FAIL=1
 
 step "Łączenie z radiem: wyłączone radio, odstępy prób, powrót radia"
-mkdir -p "$W/rigretry" && python3 "$HERE/rigretry/extract.py" "$W/rigretry" && cp "$SRC/AppLog.swift" "$SRC/TXLock.swift" "$HERE/rigretry/Shims.swift" "$HERE/rigretry/main.swift" "$W/rigretry/" \
+mkdir -p "$W/rigretry" && python3 "$HERE/rigretry/extract.py" "$W/rigretry" && cp "$SRC/AppLog.swift" "$SRC/TXLock.swift" "$SRC/RigFilter.swift" "$HERE/rigretry/Shims.swift" "$HERE/rigretry/main.swift" "$W/rigretry/" \
   && { printf 'import Foundation\nimport Glibc\n'; sed -n '/^func L(/,/^}/p;/^\/\/ MARK: Zamiennik Network/,$p' "$HERE/kst/Shims.swift" \
        | sed 's/case setup, ready, failed/case setup, ready, waiting(NWError), failed/;s/@escaping @Sendable (Data/@escaping (Data/'; } > "$W/rigretry/Common.swift" \
   && swiftc "$W/rigretry"/*.swift -o "$W/rigretry/t" 2>&1 | grep -E "error:" ; timeout 60 "$W/rigretry/t" || FAIL=1
+
+step "FT-710: WIDTH i SHIFT (prawdziwy sterownik i RigController, podstawione radio)"
+mkdir -p "$W/rigfilter" && python3 "$HERE/rigfilter/extract.py" "$W/rigfilter" && cp "$SRC/AppLog.swift" "$SRC/TXLock.swift" "$SRC/RigFilter.swift" "$HERE/rigfilter/Shims.swift" "$HERE/rigfilter/main.swift" "$W/rigfilter/" \
+  && swiftc "$W/rigfilter"/*.swift -o "$W/rigfilter/t" 2>&1 | grep -E "error:" ; timeout 60 "$W/rigfilter/t" || FAIL=1
 
 step "CW: sprawdzenie i poprawienie ustawień radia, zgoda na nadawanie"
 mkdir -p "$W/cwkeying" && sed -e '/^import AppKit/d' -e '/^import CoreAudio/d' "$SRC/CWManager.swift" > "$W/cwkeying/CWManager.swift" \

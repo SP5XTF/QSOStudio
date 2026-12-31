@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import AudioGuard
 import CoreLocation
 
 /// Nadawanie FT8/FT4 (etap 2): komunikaty Tx1…Tx6 jak w WSJT-X, automatyczna sekwencja QSO,
@@ -346,8 +347,12 @@ extension FT8Manager {
         }
         player.volume = Float(txGain)
         player.scheduleBuffer(buffer, at: nil, options: .loops)
+        if let error = QSOAudioPlay(player, nil) {              // przed PTT - bez dźwięku nie nadajemy
+            engine.stop()
+            txStatus = L("Audio TX: {1}", error.localizedDescription)
+            return
+        }
         cat.ptt(true)
-        player.play()
         tuneEngine = engine
         txPlayer = player                                       // suwak poziomu TX zmienia głośność na żywo
         tuning = true
@@ -528,7 +533,9 @@ extension FT8Manager {
                 self.finishTX(sent: text, index: index, slot: slot)
             }
         }
-        player.play(at: AVAudioTime(hostTime: hostTime))
+        if let error = QSOAudioPlay(player, AVAudioTime(hostTime: hostTime)) {
+            haltTX(L("Audio TX: {1}", error.localizedDescription))
+        }
     }
 
     /// Koniec nadawania komunikatu: PTT off, wpis na liście, zapis QSO po RR73 / 73.

@@ -1,4 +1,5 @@
 import Foundation
+setvbuf(stdout, nil, _IONBF, 0)
 
 // Uruchamianie dźwięku poza wątkiem głównym: silnik, który nie wraca, zatrzymanie w trakcie, kolejność uruchomień.
 @MainActor var passed = 0
@@ -11,6 +12,13 @@ func pause(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_
     let end = Date().addingTimeInterval(limit)
     while Date() < end { if done() { return true }; await pause(0.01) }
     return done()
+}
+
+/// Poziomy kanałów ostatniego bufora po podaniu dźwięku z radia.
+@MainActor func heard() -> [Float] {
+    Fake.captures.last!.deliver()
+    let b = AVAudioPlayerNode.last!
+    return (0..<Int(b.format.channelCount)).map { (b.floatChannelData![$0][63] * 100).rounded() / 100 }
 }
 
 @MainActor func tests() async {
@@ -93,6 +101,82 @@ func pause(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_
     n.restartAudioPaths()
     check(await until { n.message?.contains("nie jest gotowe") == true } && Fake.captures.count == before, "niegotowe urządzenie: komunikat, silnik nie rusza")
     Fake.dead = []
+
+    // BIN: dwa kanały w słuchawkach
+    n.restartAudioPaths(); await pause(0.05); _ = await until { n.listening && n.rx.running }
+    let mono = heard()
+    check(mono == [0.1] && Fake.playChannels == 1, "radio mono bez BIN: odtwarzanie jak dotąd")
+    let runs = Fake.captures.count
+    n.binaural = true; n.ensureStereo()
+    check(await until { n.rx.running && Fake.captures.count == runs + 1 } && Fake.playChannels == 2, "włączenie BIN przy radiu mono: jeden restart, odtwarzanie stereo")
+    let centre = heard()
+    check(centre == [0.1, 0.1], "BIN w innej emisji niż CW: ten sam dźwięk w obu uszach")
+    Fake.binaural = true
+    let spread = heard()
+    check(spread == [0.5, 0.25], "BIN w CW: lewy i prawy kanał osobno")
+    n.binaural = false; n.ensureStereo(); n.binaural = true; n.ensureStereo(); await pause(0.1)
+    check(Fake.captures.count == runs + 1, "kolejne przełączanie BIN nie przerywa odsłuchu")
+    n.binaural = false; n.restartAudioPaths(); await pause(0.05)
+    _ = await until { n.rx.running }
+    n.binaural = true; Fake.inputChannels = 2; Fake.binaural = false
+    n.restartAudioPaths(); await pause(0.05); _ = await until { n.rx.running }
+    let stereo = heard()
+    check(stereo == [0.1, 0.2] && !n.rx.needsStereoRestart, "radio ze stereo: BIN bez restartu, dźwięk bez zmian")
+    n.rx.inputChannel = 1
+    let sub = heard()
+    check(sub == [0.2, 0.2], "kanał SUB w obu uszach")
+    n.rx.inputChannel = 0; n.binaural = false; Fake.inputChannels = 1
+
+    // raport Pawła SP5DNA z 31.12: macOS odrzuca odczyt dźwięku tuż po włączeniu radia
+    Fake.delay = 0
+    let p = Manager()
+    var tries = Fake.tapAttempts
+    Fake.tapRefusals = 2
+    p.startListeningIfStopped()
+    check(await until { p.listening && p.rx.running } && Fake.tapAttempts == tries + 3 && p.message == nil, "odrzucony odczyt: ponowne próby na nowym silniku, odsłuch rusza")
+    let good = Fake.captures.last!
+    good.deliver(rate: 44100)
+    check(Fake.rejectedBuffers == 0, "inny format niż przy starcie: bufor nie trafia do odtwarzacza")
+    await pause(0.05)
+    let queued2 = AVAudioPlayerNode.last
+    good.deliver(rate: 44100)
+    check(Fake.rejectedBuffers == 0 && AVAudioPlayerNode.last !== queued2 && AVAudioPlayerNode.last?.format.sampleRate == 44100, "odtwarzacz podłączony w nowym formacie, dźwięk wraca")
+    // zgłoszenie Toma z 31.12: AirPods (24 kHz) - silnik podaje format innego urządzenia
+    for (node, engine, device, expected, name) in [
+        (24000.0, 48000.0, 48000.0, 1, "AirPods jako wejście systemu, radio 48 kHz: odsłuch rusza za pierwszym razem"),
+        (48000.0, 24000.0, 24000.0, 1, "AirPods wybrane w programie: odsłuch rusza za pierwszym razem"),
+        (24000.0, 24000.0, 48000.0, 2, "oba formaty silnika nieaktualne: druga próba z próbkowaniem urządzenia")] {
+        Fake.nodeRate = node; Fake.engineRate = engine; Fake.deviceRate = device
+        tries = Fake.tapAttempts
+        p.restartAudioPaths(); await pause(0.02)
+        let ok = await until { p.rx.running }
+        let rejected = Fake.rejectedBuffers
+        if ok { Fake.captures.last!.deliver(rate: device) }
+        check(ok && Fake.tapAttempts == tries + expected && Fake.rejectedBuffers == rejected
+              && AVAudioPlayerNode.last?.format.sampleRate == device, name)
+    }
+    Fake.nodeRate = 48000; Fake.engineRate = 48000; Fake.deviceRate = 48000
+    // raport Tomasza z 31.12: głośniki monitora zniknęły w trakcie ponownego uruchamiania odsłuchu
+    Fake.playRefusals = 1
+    p.recovery.didWake(); p.recoverAudio("test")
+    check(await until { Fake.playRefusals == 0 && !p.recoveringAudio && p.rx.running } && p.listening && p.message == nil, "odtwarzacz odrzucony przy wznawianiu: druga próba, odsłuch wraca")
+    Fake.playRefusals = 100
+    p.recovery.didWake(); p.recoverAudio("test")
+    check(await until { p.message?.contains("nie jest gotowe") == true } && p.listening && !p.rx.running, "odtwarzacz odrzucany stale: komunikat, odsłuch czeka na następną próbę")
+    Fake.playRefusals = 0
+    _ = await until { !p.recoveringAudio }
+    p.recovery.didWake(); p.recoverAudio("test")
+    check(await until { p.rx.running } && p.message == nil, "głośniki wróciły: następna próba przywraca odsłuch")
+    let q = Manager()
+    tries = Fake.tapAttempts
+    Fake.tapRefusals = 100
+    q.startListeningIfStopped()
+    check(await until { q.message?.contains("nie jest gotowe") == true } && !q.listening && Fake.tapAttempts == tries + 4, "odczyt odrzucany stale: cztery próby i komunikat")
+    Fake.tapRefusals = 0
+    q.toggleListening()
+    check(await until { q.listening && q.rx.running }, "po komunikacie odsłuch można włączyć ręcznie")
+    p.stopAll(); q.stopAll()
+    Fake.delay = 0.2
 
     // mikrofon do radia
     n.updateTXPath(armed: true)

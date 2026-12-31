@@ -9,6 +9,7 @@ typealias AVAudioFrameCount = UInt32
 enum Fake {
     static var engines: [AVAudioEngine] = []
     static var deviceMissing = false
+    static var playRefusals = 0                  // start odtwarzacza kończy się wyjątkiem
     static var last: AVAudioEngine { engines.last! }
 }
 
@@ -57,6 +58,10 @@ final class AVAudioPlayerNode {
     func finish() { let call = done; done = nil; call?(0) }
 }
 
+func QSOAudioPlay(_ p: AVAudioPlayerNode, _ when: AVAudioTime?) -> Error? {
+    if Fake.playRefusals > 0 { Fake.playRefusals -= 1; return CocoaError(.featureUnsupported) }
+    p.play(); return nil
+}
 struct FakeUnit { func setDeviceID(_ id: AudioDeviceID) throws { if Fake.deviceMissing { throw CocoaError(.fileNoSuchFile) } } }
 struct FakeOutput { let auAudioUnit = FakeUnit() }
 final class AVAudioEngine: NSObject {
